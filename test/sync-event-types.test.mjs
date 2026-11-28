@@ -176,7 +176,7 @@ test("a new-type event for another client's remote_id is still rejected", async 
 });
 
 test("register and heartbeat advertise server_capabilities.events = EVENT_TYPES", async () => {
-	assert.deepEqual(hub.body.server_capabilities, { events: EVENT_TYPES });
+	assert.deepEqual(hub.body.server_capabilities, { events: EVENT_TYPES, ingest_encodings: ["gzip+base64"] });
 	assert.ok("owner" in hub.body);
 
 	const res = await fetch(`${base}/api/sync/heartbeat`, {
@@ -187,7 +187,7 @@ test("register and heartbeat advertise server_capabilities.events = EVENT_TYPES"
 	assert.equal(res.status, 200);
 	const body = await res.json();
 	assert.ok("owner" in body);
-	assert.deepEqual(body.server_capabilities, { events: EVENT_TYPES });
+	assert.deepEqual(body.server_capabilities, { events: EVENT_TYPES, ingest_encodings: ["gzip+base64"] });
 	for (const type of NEW_TYPES) assert.ok(body.server_capabilities.events.includes(type), type);
 });
 

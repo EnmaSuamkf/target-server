@@ -39,6 +39,7 @@ import {
 	verifyOAuthState,
 } from "./google-oauth.mjs";
 import { EVENT_TYPES, validate, validateSyncEventBatch } from "./blueprint.mjs";
+import { INGEST_ENCODINGS, decodeIngestBatch } from "./ingest-encoding.mjs";
 import { parsePipeline } from "./pipeline-yaml.mjs";
 import { estimate } from "./estimates.mjs";
 import {
@@ -556,6 +557,11 @@ async function handleIngest(req, res) {
 	} catch {
 		return sendJson(res, 400, { error: "invalid JSON" });
 	}
+	// Hubs that saw `ingest_encodings` in server_capabilities send the events
+	// gzip+base64-encoded so the edge WAF cannot block transcripts (ingest-encoding.mjs).
+	const decoded = decodeIngestBatch(batch);
+	if (!decoded.ok) return sendJson(res, 400, { error: decoded.error });
+	batch = decoded.batch;
 	if (!batch || typeof batch.instance_id !== "string" || !Array.isArray(batch.events)) {
 		return sendJson(res, 422, { error: "missing instance_id or events[]" });
 	}
@@ -2284,7 +2290,11 @@ async function requireSyncClient(req, res) {
  * register and heartbeat. The hub may only emit a type listed here: one
  * unknown type makes the whole batch fail with 400, which stalls all sync.
  */
-const SERVER_SYNC_CAPABILITIES = Object.freeze({ events: Object.freeze([...EVENT_TYPES]) });
+const SERVER_SYNC_CAPABILITIES = Object.freeze({
+	events: Object.freeze([...EVENT_TYPES]),
+	// /ingest accepts `events_encoding` + `events_encoded` (see ingest-encoding.mjs).
+	ingest_encodings: Object.freeze([...INGEST_ENCODINGS]),
+});
 
 async function handleSyncRoute(req, res, pathname, url) {
 	if (isOperatorSyncPath(pathname, req.method)) return false;
