@@ -458,6 +458,15 @@ All `GET /api/*` routes below require a session unless noted.
   acks them. Token/open ingest of an `instance_id` already owned by a linked hub is
   `403 { "error": "instance_owned_by_device" }`. Workflow ownership rules:
   [`docs/device-linking-v1.md`](docs/device-linking-v1.md).
+  The events may also come encoded: `"events_encoding": "gzip+base64"` plus
+  `"events_encoded": "<base64 of gzip(JSON events[])>"` instead of `events`. The server
+  advertises it as `server_capabilities.ingest_encodings` (sync register/heartbeat), and hubs
+  that see it always encode. Reason: the edge in front of the server (Render/Cloudflare WAF)
+  answers `403` with an HTML "Blocked" page to plain bodies whose agent transcripts contain
+  shell commands such as `` `curl -s `` — before the request reaches this process. A bad
+  encoding is `400 { "error": "unsupported_events_encoding" | "invalid_events_encoded" |
+  "events_encoded_too_large" | "events_and_events_encoded_both_set" }`
+  (decoded size is capped at 64 MiB). See `ingest-encoding.mjs`.
 - `GET /api/stats?from=&to=&user=&instance=&workflow=&kind=&agent=&sandbox=` — totals,
   events-by-kind, versions, usage sums, plus `agents`/`sandboxes` (the distinct values ever
   reported, unfiltered, for the filter dropdowns). All filters optional; `from`/`to` are ISO
