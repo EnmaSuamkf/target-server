@@ -1,5 +1,7 @@
 import { useState } from "react";
 import type { SyncRemoteWorkflowRow, SyncScheduleSeriesRow, WorkflowRow } from "../api/types.ts";
+import { useMediaQuery } from "../hooks/useMediaQuery.ts";
+import { PHONE_QUERY } from "../lib/breakpoints.ts";
 import { compactTokens, formatUsd, shortId, timeAgo } from "../lib/format.ts";
 import { isWorkingWorkflowStatus } from "../lib/workflowStatus.ts";
 import { DEFAULT_SCHEDULE_FILTER, matchesScheduleFilter, type ScheduleFilter } from "../lib/scheduleView.ts";
@@ -8,6 +10,23 @@ import { ScheduleBadges } from "./ScheduleBadges.tsx";
 import { ScheduleFilterBar } from "./ScheduleFilterBar.tsx";
 
 const COLUMNS = ["Workflow", "User", "Agent", "Sandbox", "Status", "Steps", "Tokens (in / out)", "Est. cost", "Last activity"];
+
+/** Tooltip for the cost cell: why the number is missing, a lower bound, or an estimate. */
+function costTitle(w: WorkflowRow): string {
+	return w.costUsd == null
+		? "No pricing rule matches this workflow's usage. Add one in Settings."
+		: w.costPartial
+			? "Lower bound: some sessions have no pricing rule and are not included."
+			: "Estimated from the pricing table, or the hub's own cost when it reports one.";
+}
+
+function costText(w: WorkflowRow): string {
+	return w.costUsd == null ? "-" : `${w.costPartial ? ">=" : ""}${formatUsd(w.costUsd)}`;
+}
+
+function tokensText(w: WorkflowRow): string {
+	return `${compactTokens(w.tokens.input)} / ${compactTokens(w.tokens.output)}`;
+}
 
 /** Steps cell: `done/total` plus the hub's thin progress bar. */
 export function StepsProgress({ workflow: w }: { workflow: WorkflowRow }) {
@@ -40,6 +59,9 @@ interface WorkflowsTableProps {
 /** The workflow-centric fleet view: one row per reported workflow. */
 export function WorkflowsTable({ workflows, selectedId, onSelect, remoteWorkflows = null, series = null }: WorkflowsTableProps) {
 	const [filter, setFilter] = useState<ScheduleFilter>(DEFAULT_SCHEDULE_FILTER);
+	// At or below the phone breakpoint each workflow is a labelled card: nine
+	// columns cannot share 390px without breaking names over six lines.
+	const phone = useMediaQuery(PHONE_QUERY);
 	if (!workflows || workflows.length === 0) return <div className="empty">No workflows reported in this range.</div>;
 	const remoteByLocalId = new Map((remoteWorkflows ?? []).filter((r) => r.local_id).map((r) => [r.local_id as string, r]));
 	const seriesById = new Map((series ?? []).map((s) => [s.id, s]));
@@ -54,7 +76,69 @@ export function WorkflowsTable({ workflows, selectedId, onSelect, remoteWorkflow
 	return (
 		<>
 		{remoteWorkflows ? <ScheduleFilterBar value={filter} onChange={setFilter} /> : null}
-		{visible.length === 0 ? <div className="empty">No workflows match this filter.</div> : (
+		{visible.length === 0 ? <div className="empty">No workflows match this filter.</div> : phone ? (
+		<ul className="wf-cards" aria-label="Workflows">
+			{visible.map((w) => {
+				const remote = remoteByLocalId.get(w.workflowId);
+				const selected = w.workflowId === selectedId;
+				const toggle = () => onSelect(selected ? "" : w.workflowId);
+				return (
+					<li key={w.workflowId} className={`wf-card-item${selected ? " wf-card-item--selected" : ""}`} onClick={toggle}>
+						<div className="wf-card-item__head">
+							<button
+								type="button"
+								className="wf-card-item__open"
+								aria-expanded={selected}
+								title={selected ? "Close the detail" : "Inspect this workflow"}
+								onClick={(e) => {
+									e.stopPropagation();
+									toggle();
+								}}
+							>
+								<span className="wf-name">{w.name}</span>
+							</button>
+							<span className="mono wf-id">{shortId(w.workflowId)}</span>
+							{remote ? <ScheduleBadges workflow={remote} series={remote.series_id ? seriesById.get(remote.series_id) : null} /> : null}
+						</div>
+						<dl className="wf-card-item__facts">
+							<div className="wf-card-item__fact">
+								<dt>Status</dt>
+								<dd><StatusBadge status={w.status} /></dd>
+							</div>
+							<div className="wf-card-item__fact">
+								<dt>User</dt>
+								<dd>{w.user || <span className="badge badge--neutral">anonymous</span>}</dd>
+							</div>
+							<div className="wf-card-item__fact">
+								<dt>Agent</dt>
+								<dd><AgentBadge agent={w.agent} /></dd>
+							</div>
+							<div className="wf-card-item__fact">
+								<dt>Sandbox</dt>
+								<dd><SandboxBadge sandbox={w.sandbox} image={w.image} /></dd>
+							</div>
+							<div className="wf-card-item__fact wf-card-item__fact--wide">
+								<dt>Steps</dt>
+								<dd><StepsProgress workflow={w} /></dd>
+							</div>
+							<div className="wf-card-item__fact">
+								<dt>Tokens (in / out)</dt>
+								<dd className="mono">{tokensText(w)}</dd>
+							</div>
+							<div className="wf-card-item__fact">
+								<dt>Est. cost</dt>
+								<dd className="mono" title={costTitle(w)}>{costText(w)}</dd>
+							</div>
+							<div className="wf-card-item__fact">
+								<dt>Last activity</dt>
+								<dd className="mono">{timeAgo(w.lastActivityAt)}</dd>
+							</div>
+						</dl>
+					</li>
+				);
+			})}
+		</ul>
+		) : (
 		<table className="wf-table">
 			<thead>
 				<tr>
@@ -94,18 +178,9 @@ export function WorkflowsTable({ workflows, selectedId, onSelect, remoteWorkflow
 							<td>
 								<StepsProgress workflow={w} />
 							</td>
-							<td className="mono">{`${compactTokens(w.tokens.input)} / ${compactTokens(w.tokens.output)}`}</td>
-							<td
-								className="mono"
-								title={
-									w.costUsd == null
-										? "No pricing rule matches this workflow's usage. Add one in Settings."
-										: w.costPartial
-											? "Lower bound: some sessions have no pricing rule and are not included."
-											: "Estimated from the pricing table, or the hub's own cost when it reports one."
-								}
-							>
-								{w.costUsd == null ? "-" : `${w.costPartial ? ">=" : ""}${formatUsd(w.costUsd)}`}
+							<td className="mono">{tokensText(w)}</td>
+							<td className="mono" title={costTitle(w)}>
+								{costText(w)}
 							</td>
 							<td className="mono">{timeAgo(w.lastActivityAt)}</td>
 						</tr>

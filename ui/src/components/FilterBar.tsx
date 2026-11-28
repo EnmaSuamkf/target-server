@@ -1,6 +1,9 @@
+import { useId, useState } from "react";
 import { KIND_INFO, kindLabel, kindTip } from "../api/kinds.ts";
 import type { Filters, InstanceRow, RangeId, UserRow, WorkflowRow } from "../api/types.ts";
 import { EMPTY_FILTERS } from "../api/types.ts";
+import { useMediaQuery } from "../hooks/useMediaQuery.ts";
+import { PHONE_QUERY } from "../lib/breakpoints.ts";
 import { shortId } from "../lib/format.ts";
 import { Combobox } from "./Combobox.tsx";
 
@@ -61,16 +64,55 @@ interface FilterBarProps {
 	matched: number | null;
 }
 
+/**
+ * How many filters narrow the view right now. A custom date window counts once
+ * (its From/To belong to the "Date range" filter), like any preset range.
+ */
+export function activeFilterCount(filters: Filters): number {
+	return (
+		(filters.range !== "all" ? 1 : 0) +
+		[filters.user, filters.instance, filters.workflow, filters.kind, filters.agent, filters.sandbox].filter(Boolean).length
+	);
+}
+
 export function FilterBar({ filters, onChange, users, instances, workflows, kinds, agents, sandboxes, matched }: FilterBarProps) {
 	const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch });
 	const active =
 		filters.range !== "all" ||
 		Boolean(filters.user || filters.instance || filters.workflow || filters.kind || filters.agent || filters.sandbox || filters.from || filters.to);
+	const activeCount = activeFilterCount(filters);
+	// On a phone eight stacked filters fill a whole screen before any data, so
+	// they fold behind one "Filters" toggle that says how many are on. The
+	// desktop panel is unchanged.
+	const phone = useMediaQuery(PHONE_QUERY);
+	const [open, setOpen] = useState(false);
+	const bodyId = useId();
 
 	return (
-		<div className="panel">
-			<h2>Filters</h2>
-			<div className="filters">
+		<div className={phone ? "panel filters-panel filters-panel--phone" : "panel"}>
+			{phone ? (
+				<button
+					type="button"
+					className="filters-toggle"
+					aria-expanded={open}
+					aria-controls={bodyId}
+					onClick={() => setOpen((was) => !was)}
+				>
+					<span className="filters-toggle__label">Filters</span>
+					<span
+						className={`filters-toggle__count${activeCount ? " filters-toggle__count--on" : ""}`}
+						data-active-filters={activeCount}
+					>
+						{activeCount === 0 ? "none active" : `${activeCount} active`}
+					</span>
+					<span className="filters-toggle__chevron" aria-hidden="true">
+						{open ? "▴" : "▾"}
+					</span>
+				</button>
+			) : (
+				<h2>Filters</h2>
+			)}
+			<div className="filters" id={bodyId} hidden={phone && !open}>
 				<div className="field">
 					<TipLabel htmlFor="f-range" text="Date range" tip={FILTER_TIPS.range} />
 					<select

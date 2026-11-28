@@ -242,6 +242,7 @@ export function OrganizationsPanel() {
 			) : orgs && orgs.length === 0 ? (
 				<div className="empty">No organizations yet.</div>
 			) : orgs ? (
+				<div className="table-scroll">
 				<table>
 					<thead>
 						<tr>
@@ -320,6 +321,7 @@ export function OrganizationsPanel() {
 						})}
 					</tbody>
 				</table>
+				</div>
 			) : null}
 
 			<Modal

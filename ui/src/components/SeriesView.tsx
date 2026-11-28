@@ -47,6 +47,7 @@ export function SeriesView({
 					})}
 				</ul>
 			) : null}
+			<div className="table-scroll">
 			<table className="series-instances">
 				<thead>
 					<tr>
@@ -79,6 +80,7 @@ export function SeriesView({
 					))}
 				</tbody>
 			</table>
+			</div>
 		</section>
 	);
 }

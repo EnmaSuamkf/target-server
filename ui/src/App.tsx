@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { kindLabel, kindTip } from "./api/kinds.ts";
-import { logout, requestPasswordReset, selectOrg } from "./api/auth.ts";
 import type {
 	AuthUser,
 	PermissionCatalog,
@@ -30,7 +29,7 @@ import { Kpi } from "./components/Kpi.tsx";
 import { OtelPanel } from "./components/OtelPanel.tsx";
 import { PricingPanel } from "./components/PricingPanel.tsx";
 import { Pagination } from "./components/Pagination.tsx";
-import { TargetMark } from "./components/TargetMark.tsx";
+import { ChangePasswordButton, Topbar } from "./components/Topbar.tsx";
 import { RemoteWorkflowsPanel } from "./components/RemoteWorkflowsPanel.tsx";
 import { SyncClientsPanel } from "./components/SyncClientsPanel.tsx";
 import { DevicesPanel } from "./components/DevicesPanel.tsx";
@@ -40,6 +39,8 @@ import { OrganizationsPanel } from "./components/OrganizationsPanel.tsx";
 import { WorkflowDetail } from "./components/WorkflowDetail.tsx";
 import { WorkflowsTable } from "./components/WorkflowsTable.tsx";
 import { useApi } from "./hooks/useApi.ts";
+import { useMediaQuery } from "./hooks/useMediaQuery.ts";
+import { PHONE_QUERY } from "./lib/breakpoints.ts";
 import { hasPermission } from "./api/permissions.ts";
 import { compactNumber, formatUsd, localToIso } from "./lib/format.ts";
 
@@ -47,123 +48,6 @@ const POLL_MS = 4000;
 const DEFAULT_PAGE_SIZE = 25;
 
 type DashboardTab = "activity" | "users" | "remote" | "library" | "settings";
-
-function ChangePasswordButton() {
-	const rootRef = useRef<HTMLSpanElement>(null);
-	const [open, setOpen] = useState(false);
-	const [busy, setBusy] = useState(false);
-	const [feedback, setFeedback] = useState<null | "sent" | "copied">(null);
-	const [error, setError] = useState<string | null>(null);
-
-	const closeMenu = useCallback(() => {
-		setOpen(false);
-		setError(null);
-	}, []);
-
-	useEffect(() => {
-		if (!open) return;
-		function onKeyDown(e: KeyboardEvent) {
-			if (e.key === "Escape") closeMenu();
-		}
-		function onPointerDown(e: MouseEvent) {
-			const root = rootRef.current;
-			if (root && !root.contains(e.target as Node)) closeMenu();
-		}
-		document.addEventListener("keydown", onKeyDown);
-		document.addEventListener("mousedown", onPointerDown);
-		return () => {
-			document.removeEventListener("keydown", onKeyDown);
-			document.removeEventListener("mousedown", onPointerDown);
-		};
-	}, [open, closeMenu]);
-
-	async function onSendEmail() {
-		setBusy(true);
-		setError(null);
-		try {
-			const res = await requestPasswordReset("email");
-			if (!res.ok) {
-				setError(res.error === "no_password" ? "This account has no password (Google sign-in only)." : "Could not send reset email.");
-				return;
-			}
-			closeMenu();
-			setFeedback("sent");
-		} catch {
-			setError("Could not send reset email.");
-		} finally {
-			setBusy(false);
-		}
-	}
-
-	async function onCopyLink() {
-		setBusy(true);
-		setError(null);
-		try {
-			const res = await requestPasswordReset("link");
-			if (!res.ok) {
-				setError(res.error === "no_password" ? "This account has no password (Google sign-in only)." : "Could not get reset link.");
-				return;
-			}
-			if (res.deliver !== "link") return;
-			await navigator.clipboard.writeText(res.reset.resetUrl);
-			closeMenu();
-			setFeedback("copied");
-		} catch {
-			setError("Could not copy reset link.");
-		} finally {
-			setBusy(false);
-		}
-	}
-
-	if (feedback === "sent") {
-		return (
-			<span className="topbar-pw-sent" title="Open the link in your email (or the server mail outbox in dev) to set a new password">
-				Reset link sent
-			</span>
-		);
-	}
-
-	if (feedback === "copied") {
-		return (
-			<span className="topbar-pw-sent" title="Reset link expires in 1 hour">
-				Link copied
-			</span>
-		);
-	}
-
-	return (
-		<span ref={rootRef} className="topbar-pw-dropdown">
-			<button
-				type="button"
-				className="btn btn--ghost btn--sm"
-				disabled={busy}
-				aria-expanded={open}
-				aria-haspopup="menu"
-				onClick={() => {
-					setOpen((was) => !was);
-					if (open) setError(null);
-				}}
-			>
-				Change password
-			</button>
-			{open ? (
-				<div className="topbar-pw-menu" role="menu" aria-label="Change password options">
-					<button type="button" role="menuitem" className="topbar-pw-menuitem" disabled={busy} onClick={() => void onSendEmail()}>
-						Send reset email
-					</button>
-					<button type="button" role="menuitem" className="topbar-pw-menuitem" disabled={busy} onClick={() => void onCopyLink()}>
-						Copy reset link
-					</button>
-					{error ? (
-						<p className="topbar-pw-error" role="alert">
-							{error}
-						</p>
-					) : null}
-				</div>
-			) : null}
-		</span>
-	);
-}
 
 /**
  * The dashboard shell.
@@ -177,26 +61,7 @@ export function App({ user, catalog = null, onSignOut }: { user: AuthUser; catal
 	if (user.superuser) {
 		return (
 			<>
-				<header className="topbar">
-					<div className="topbar-inner">
-						<div className="brand">
-							<span className="mark">
-								<TargetMark />
-							</span>
-							<span className="name">The Target Project</span>
-							<span className="sub">· Organizations</span>
-						</div>
-						<span className="live">
-							<span className="dot" />
-							{user.email}
-							{" · superuser"}
-						</span>
-						<ChangePasswordButton />
-						<button type="button" className="btn btn--ghost btn--sm topbar-signout" onClick={() => void logout().then(onSignOut)}>
-							Sign out
-						</button>
-					</div>
-				</header>
+				<Topbar user={user} subtitle="· Organizations" status="superuser" showOrg={false} onSignOut={onSignOut} />
 				<main className="shell">
 					<nav className="dash-tabs" aria-label="Dashboard sections">
 						<button type="button" className="dash-tab dash-tab--active">
@@ -370,55 +235,36 @@ export function App({ user, catalog = null, onSignOut }: { user: AuthUser; catal
 		return list;
 	}, [wfNames, filters.workflow, wfDetail]);
 
-	const selectWorkflow = (id: string) => setFilters((f) => ({ ...f, workflow: id }));
+	// Picking a workflow brings its detail into view — it renders below the whole
+	// list, which on a phone is thousands of pixels down. On a phone the detail
+	// also takes the list's place, with a "Back to workflows" control.
+	const phone = useMediaQuery(PHONE_QUERY);
+	const listPanelRef = useRef<HTMLDivElement>(null);
+	const detailPanelRef = useRef<HTMLDivElement>(null);
+	const [scrollTarget, setScrollTarget] = useState<null | "detail" | "list">(null);
+	useEffect(() => {
+		if (!scrollTarget) return;
+		const el = scrollTarget === "detail" ? detailPanelRef.current : listPanelRef.current;
+		setScrollTarget(null);
+		if (!el) return;
+		const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+		el.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+	}, [scrollTarget, filters.workflow, tab]);
+
+	const selectWorkflow = (id: string) => {
+		setFilters((f) => ({ ...f, workflow: id }));
+		setScrollTarget(id ? "detail" : phone ? "list" : null);
+	};
 
 	return (
 		<>
-			<header className="topbar">
-				<div className="topbar-inner">
-					<div className="brand">
-						<span className="mark">
-							<TargetMark />
-						</span>
-						<span className="name">The Target Project</span>
-						<span className="sub">· Report Dashboard</span>
-					</div>
-					<span className="live">
-						<span className="dot" />
-						{user.email}
-						{" · "}
-						{`live · refresh ${POLL_MS / 1000}s`}
-					</span>
-					{user.organizations && user.organizations.length > 1 && user.org ? (
-						<label className="topbar-org">
-							<span className="visually-hidden">Organization</span>
-							<select
-								className="input input--sm"
-								value={user.org.id}
-								onChange={(e) => {
-									const id = e.target.value;
-									if (id === user.org?.id) return;
-									void selectOrg(id).then((res) => {
-										if (res.ok) location.reload();
-									});
-								}}
-							>
-								{user.organizations.map((org) => (
-									<option key={org.id} value={org.id}>
-										{org.name}
-									</option>
-								))}
-							</select>
-						</label>
-					) : user.org ? (
-						<span className="topbar-org-name">{user.org.name}</span>
-					) : null}
-					<ChangePasswordButton />
-					<button type="button" className="btn btn--ghost btn--sm topbar-signout" onClick={() => void logout().then(onSignOut)}>
-						Sign out
-					</button>
-				</div>
-			</header>
+			<Topbar
+				user={user}
+				subtitle="· Report Dashboard"
+				status={`live · refresh ${POLL_MS / 1000}s`}
+				showOrg
+				onSignOut={onSignOut}
+			/>
 
 			{user.usesDefaultPassword ? (
 				<div className="default-pw-banner">
@@ -532,7 +378,7 @@ export function App({ user, catalog = null, onSignOut }: { user: AuthUser; catal
 							/>
 						</div>
 
-						<div className="panel">
+						<div className="panel wf-list" ref={listPanelRef} hidden={phone && Boolean(filters.workflow)}>
 							<h2>Workflows</h2>
 							<WorkflowsTable
 								workflows={wfs?.workflows ?? null}
@@ -557,7 +403,12 @@ export function App({ user, catalog = null, onSignOut }: { user: AuthUser; catal
 						</div>
 
 						{filters.workflow ? (
-							<div className="panel wf-detail">
+							<div className="panel wf-detail" ref={detailPanelRef}>
+								{phone ? (
+									<button type="button" className="btn wf-back" onClick={() => selectWorkflow("")}>
+										<span aria-hidden="true">←</span> Back to workflows
+									</button>
+								) : null}
 								<h2>Workflow detail</h2>
 								<WorkflowDetail detail={wfDetail} error={wfDetailErr} onClose={() => selectWorkflow("")} />
 							</div>
@@ -666,6 +517,7 @@ export function App({ user, catalog = null, onSignOut }: { user: AuthUser; catal
 								onOpenInActivity={(localId) => {
 									setTab("activity");
 									setFilters((f) => ({ ...f, workflow: localId }));
+									setScrollTarget("detail");
 								}}
 							/>
 						</div> : null}

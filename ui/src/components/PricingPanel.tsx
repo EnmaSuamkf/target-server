@@ -209,6 +209,7 @@ export function PricingPanel({ canEdit, canImport, canExport }: { canEdit: boole
 				<div className="empty">No pricing rules yet. Costs show as “-” until a rule matches.</div>
 			) : null}
 			{rules.length > 0 ? (
+				<div className="table-scroll">
 				<table>
 					<thead>
 						<tr>
@@ -246,12 +247,14 @@ export function PricingPanel({ canEdit, canImport, canExport }: { canEdit: boole
 						))}
 					</tbody>
 				</table>
+				</div>
 			) : null}
 
 			<h3>Unpriced usage</h3>
 			<div className="panel-note">Agent and model pairs that reported usage but match no rule, so their cost is unknown.</div>
 			{data && unpriced.length === 0 ? <div className="empty">Every session that reported usage has a price.</div> : null}
 			{unpriced.length > 0 ? (
+				<div className="table-scroll">
 				<table>
 					<thead>
 						<tr>
@@ -280,6 +283,7 @@ export function PricingPanel({ canEdit, canImport, canExport }: { canEdit: boole
 						))}
 					</tbody>
 				</table>
+				</div>
 			) : null}
 
 			<Modal

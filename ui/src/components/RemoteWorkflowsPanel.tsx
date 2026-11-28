@@ -946,6 +946,7 @@ export function RemoteWorkflowsPanel({
 				{visibleWorkflows.length === 0 ? (
 					<div className="empty">No remote workflows match this filter.</div>
 				) : (
+				<div className="table-scroll">
 				<table>
 					<thead>
 						<tr>
@@ -998,6 +999,7 @@ export function RemoteWorkflowsPanel({
 						))}
 					</tbody>
 				</table>
+				</div>
 				)}
 				{allSeries.length > 0 ? (
 					<div className="series-list">

@@ -277,7 +277,8 @@ export function UsersPanel({ currentUser, catalog = null }: { currentUser: AuthU
 			) : users && users.length === 0 ? (
 				<div className="empty">No accounts yet.</div>
 			) : users ? (
-				<table>
+				// On a phone each row becomes a labelled card (.table-cards, data-label); desktop keeps the table.
+				<table className="users-table table-cards">
 					<thead>
 						<tr>
 							<th>Email</th>
@@ -299,8 +300,8 @@ export function UsersPanel({ currentUser, catalog = null }: { currentUser: AuthU
 							const disableDelete = u.id === currentUser.id || lastUser;
 							return (
 								<tr key={u.id}>
-									<td>{u.email}</td>
-									<td>
+									<td data-label="Email" className="users-email">{u.email}</td>
+									<td data-label="Status">
 										{pending ? (
 											<span className="badge badge--warn" title="Invitation not completed">
 												Pending invitation
@@ -310,7 +311,7 @@ export function UsersPanel({ currentUser, catalog = null }: { currentUser: AuthU
 											<span className="badge badge--success">Active</span>
 										)}
 									</td>
-									<td>
+									<td data-label="Role">
 										<select
 											className="input"
 											aria-label={`Role for ${u.email}`}
@@ -321,9 +322,9 @@ export function UsersPanel({ currentUser, catalog = null }: { currentUser: AuthU
 											{roles?.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}
 										</select>
 									</td>
-									<td className="mono">{timeAgo(u.createdAt)}</td>
-									<td className="mono">{u.lastLoginAt ? timeAgo(u.lastLoginAt) : "—"}</td>
-									<td className="users-actions">
+									<td data-label="Created" className="mono">{timeAgo(u.createdAt)}</td>
+									<td data-label="Last login" className="mono">{u.lastLoginAt ? timeAgo(u.lastLoginAt) : "—"}</td>
+									<td data-label="Actions" className="users-actions">
 										{pending && setupUrl ? (
 											<button
 												type="button"
