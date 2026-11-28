@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { WorkflowStep } from "../api/types.ts";
 import type { CanvasEdge, CanvasNode, CanvasStep } from "../lib/canvasLayout.ts";
 import { edgePath, layoutWorkflow } from "../lib/canvasLayout.ts";
+import { recoveringStepId, recoveryMarkerLabel, recoveryMarkerTitle } from "../lib/recovery.ts";
 import { retryCanvasLabel } from "../lib/retryCountdown.ts";
 
 /**
@@ -43,7 +44,7 @@ function cls(...names: Array<string | false | undefined>): string {
  * values. The defaults chosen here are the hub's own: a step delegates unless
  * it says otherwise, and an unknown order sorts last rather than first.
  */
-function toCanvasStep(step: WorkflowStep, fallbackOrder: number, planMode: boolean): CanvasStep {
+function toCanvasStep(step: WorkflowStep, fallbackOrder: number, planMode: boolean, recovering = false): CanvasStep {
 	return {
 		id: step.stepId,
 		kind: step.kind ?? "task",
@@ -66,22 +67,39 @@ function toCanvasStep(step: WorkflowStep, fallbackOrder: number, planMode: boole
 		onSuccessTask: step.onSuccessTask ?? null,
 		onFailureTask: step.onFailureTask ?? null,
 		branchFailed: step.branchFailed === true,
+		...(recovering && !planMode ? { recovering: true } : {}),
 	};
 }
 
 export function WorkflowCanvas({
 	steps,
 	planMode = false,
+	workflowStatus = null,
 }: {
 	steps: WorkflowStep[] | null;
 	/** Structural preview only — nodes stay neutral; live run state belongs in Client activity. */
 	planMode?: boolean;
+	/** The workflow's status: `recovering` draws the failed step being recovered in the recovery violet. */
+	workflowStatus?: string | null;
 }) {
 	const [zoomIndex, setZoomIndex] = useState(DEFAULT_ZOOM_INDEX);
 	const zoom = ZOOM_STEPS[zoomIndex] ?? 1;
-	const graph = useMemo(
-		() => layoutWorkflow((steps ?? []).map((s, i) => toCanvasStep(s, i, planMode))),
-		[steps, planMode],
+	const graph = useMemo(() => {
+		const list = steps ?? [];
+		const recoveringId = planMode ? null : recoveringStepId(list, workflowStatus);
+		return layoutWorkflow(list.map((s, i) => toCanvasStep(s, i, planMode, s.stepId === recoveringId)));
+	}, [steps, planMode, workflowStatus]);
+	// Each step's Failure recovery marker ("Recovery", "Recovery 1/1"), by step id: the layout does not carry it.
+	const recoveryByStep = useMemo(
+		() =>
+			new Map(
+				(steps ?? []).flatMap((s) => {
+					if (s.kind === "context") return [];
+					const label = recoveryMarkerLabel(s);
+					return label ? [[s.stepId, { label, title: recoveryMarkerTitle(s) }] as const] : [];
+				}),
+			),
+		[steps],
 	);
 	// The retry time of each step in its wait, by step id: the layout knows only the state, the card needs the time.
 	const retryAtByStep = useMemo(
@@ -188,6 +206,7 @@ export function WorkflowCanvas({
 									node={node}
 									planMode={planMode}
 									retryAt={node.state === "retrying" ? (retryAtByStep.get(node.stepId) ?? null) : null}
+									recovery={recoveryByStep.get(node.stepId) ?? null}
 								/>
 							),
 						)}
@@ -201,6 +220,9 @@ export function WorkflowCanvas({
 					<li><span className="wf-swatch wf-swatch--done" aria-hidden="true" /> done</li>
 					<li><span className="wf-swatch wf-swatch--waiting" aria-hidden="true" /> waiting for a human</li>
 					<li><span className="wf-swatch wf-swatch--failed" aria-hidden="true" /> failed</li>
+					{graph.nodes.some((n) => n.state === "recovering") ? (
+						<li><span className="wf-swatch wf-swatch--recovering" aria-hidden="true" /> being recovered</li>
+					) : null}
 					<li><span className="wf-swatch wf-swatch--judge" aria-hidden="true" /> judged step</li>
 					<li><span className="wf-swatch wf-swatch--subagent" aria-hidden="true" /> runs in a subagent</li>
 					{graph.nodes.some((n) => n.kind === "branch_success") ? (
@@ -239,7 +261,18 @@ function clockTime(iso: string): string | null {
 	return Number.isFinite(ms) ? new Date(ms).toLocaleTimeString() : null;
 }
 
-function StepCard({ node, planMode, retryAt }: { node: CanvasNode; planMode: boolean; retryAt: string | null }) {
+function StepCard({
+	node,
+	planMode,
+	retryAt,
+	recovery,
+}: {
+	node: CanvasNode;
+	planMode: boolean;
+	retryAt: string | null;
+	/** The step's Failure recovery marker, or null when the toggle is off and none was used. */
+	recovery: { label: string; title: string } | null;
+}) {
 	const isContext = node.kind === "context";
 	// A step in its retry wait names its countdown, with the same words as the step list.
 	const stateText = retryAt !== null ? retryCanvasLabel(retryAt, Date.now()) : node.state;
@@ -284,11 +317,16 @@ function StepCard({ node, planMode, retryAt }: { node: CanvasNode; planMode: boo
 				)}
 			</span>
 			<span className="wf-card-body">{node.description}</span>
-			{!isContext && (node.manualReview || node.inline || node.selected || subtitle !== null) && (
+			{!isContext && (node.manualReview || node.inline || node.selected || subtitle !== null || recovery !== null) && (
 				<span className="wf-card-foot">
 					{subtitle !== null && <span className="wf-card-sub">{subtitle}</span>}
 					{node.selected && <span className="wf-flag">selected</span>}
 					{node.manualReview && <span className="wf-flag">manual review</span>}
+					{recovery !== null && (
+						<span className="wf-flag wf-flag--recovery" title={recovery.title} data-recovery-marker>
+							{recovery.label}
+						</span>
+					)}
 					{node.inline && <span className="wf-flag">inline</span>}
 				</span>
 			)}
@@ -372,5 +410,12 @@ function JudgeCircle({ node, planMode }: { node: CanvasNode; planMode: boolean }
 
 function isLiveState(state: CanvasNode["state"]): boolean {
 	// `retrying` is live for the dot (a job that will run), drawn steady: see wf-dot--steady.
-	return state === "running" || state === "queued" || state === "judging" || state === "waiting" || state === "retrying";
+	return (
+		state === "running" ||
+		state === "queued" ||
+		state === "judging" ||
+		state === "waiting" ||
+		state === "retrying" ||
+		state === "recovering"
+	);
 }

@@ -63,8 +63,12 @@ export interface Stats {
 	usage: { inputTokens: number; outputTokens: number; costUsd: number | null; unpricedSessions: number };
 }
 
-/** Run state as the server derives it; anything else degrades to a neutral badge. */
-export type WorkflowStatus = "running" | "completed" | "failed" | "cancelled" | "draft" | string;
+/**
+ * Run state as the server derives it; anything else degrades to a neutral badge.
+ * `recovering`: a Failure recovery agent is fixing the plan of a step that failed
+ * for good (an active status, see lib/workflowStatus.ts).
+ */
+export type WorkflowStatus = "running" | "recovering" | "completed" | "failed" | "cancelled" | "draft" | string;
 export type StepStatus = "pending" | "running" | "done" | "failed" | string;
 
 /** One aggregate row per workflow, folded from its event stream. */
@@ -96,6 +100,11 @@ export interface WorkflowRow {
 	 * never ran — so the canvas would be drawing a guess, and says so instead.
 	 */
 	hasPlan?: boolean;
+	/**
+	 * The model Failure recovery runs with (the hub's `recovery_model`). Null =
+	 * the CLI default, which is also what a hub from before the feature reads as.
+	 */
+	recoveryModel?: string | null;
 }
 
 /**
@@ -141,8 +150,39 @@ export interface WorkflowStep {
 	onFailureTask?: string | null;
 	/** The branch agent itself failed (not the pipeline). */
 	branchFailed?: boolean;
+	/**
+	 * Failure recovery (plan `recover_on_failure` / `max_recoveries` /
+	 * `recovery_count`): the per-step toggle, its budget and how much is used.
+	 * Optional: an older server omits them; read as false / 1 / 0.
+	 */
+	recoverOnFailure?: boolean;
+	maxRecoveries?: number;
+	recoveryCount?: number;
 	/** Sticky notes reconstructed from step.note.* events. */
 	notes?: StepNote[];
+}
+
+/** What a `step.recovery` event says happened (the hub's docs/failure-recovery.md). */
+export type StepRecoveryAction = "started" | "relaunched" | "gave_up";
+
+/**
+ * The `data` of a `step.recovery` event, as the hub sends it. `reason` is why
+ * the step failed (started / relaunched) or why the recovery gave up; `changes`
+ * is the plan changes joined with "; " (empty at `started`). The rest is
+ * optional context.
+ */
+export interface StepRecoveryEventData {
+	step_id?: string;
+	order_index?: number;
+	action: StepRecoveryAction;
+	reason: string;
+	changes: string;
+	recovery_id?: string;
+	failure_kind?: "judge_rejected" | "command_failed" | "timeout" | string;
+	recovery_count?: number;
+	max_recoveries?: number;
+	/** The recovery agent's own explanation, on `relaunched`. */
+	summary?: string;
 }
 
 export type StepNoteTheme = "warning" | "success" | "neutral";
@@ -413,6 +453,8 @@ export interface SyncRemoteWorkflowRow {
 	local_id: string | null;
 	sandbox: string | null;
 	agent: string | null;
+	/** The recovery model sent on `workflow.create`; null = none (the CLI default). */
+	recovery_model?: string | null;
 	conversation_context: string | null;
 	step_count: number;
 	steps_pending_sync: number;
@@ -483,6 +525,9 @@ export interface SyncRemoteStepRow {
 	use_subagent: boolean;
 	max_retries: number;
 	retry_interval_seconds: number;
+	/** Failure recovery: the toggle and its budget (false / 1 from an older server). */
+	recover_on_failure?: boolean;
+	max_recoveries?: number;
 	status: string;
 	on_client: boolean;
 	run_selected: boolean;
@@ -575,6 +620,9 @@ export interface TemplateStep {
 	useSubagent: boolean;
 	maxRetries: number;
 	retryIntervalSeconds: number;
+	/** Failure recovery: the toggle and its budget. Absent in an older template = false / 1. */
+	recoverOnFailure?: boolean;
+	maxRecoveries?: number;
 	notes?: TemplateStepNote[];
 	pipelineId?: string | null;
 	pipelineInputs?: Record<string, string>;

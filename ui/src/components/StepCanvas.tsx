@@ -1,8 +1,9 @@
 import type { WorkflowStep } from "../api/types.ts";
 import { commandName, commandTitle } from "../lib/canvasLayout.ts";
 import { formatDuration } from "../lib/format.ts";
+import { recoveryDetails, recoveryMarkerLabel } from "../lib/recovery.ts";
 import { retryListLabel } from "../lib/retryCountdown.ts";
-import { StatusBadge } from "./Badges.tsx";
+import { RecoveryMarker, StatusBadge } from "./Badges.tsx";
 import { StepTimeline } from "./StepTimeline.tsx";
 
 /**
@@ -47,6 +48,8 @@ function StepCard({ step, planMode }: { step: WorkflowStep; planMode: boolean })
 	const retryCount = step.retryCount ?? 0;
 	// A pending step with a retry time is waiting to run again: it keeps its status and shows the wait.
 	const retryAt = step.status === "pending" && step.retryAt ? step.retryAt : null;
+	// Failure recovery: the marker and the details show while the toggle is on, or once a recovery was used.
+	const recovery = !isContext && recoveryMarkerLabel(step) !== null;
 	const cardClass = [
 		"step-card",
 		!planMode && step.status === "running" ? "step-card--running" : "",
@@ -77,6 +80,7 @@ function StepCard({ step, planMode }: { step: WorkflowStep; planMode: boolean })
 				delegated ||
 				inline ||
 				command ||
+				recovery ||
 				step.manualRun ||
 				(step.durationMs != null && (step.status === "done" || step.status === "failed"))) && (
 				<div className="step-card__meta">
@@ -89,6 +93,7 @@ function StepCard({ step, planMode }: { step: WorkflowStep; planMode: boolean })
 						</span>
 					) : null}
 					{step.manualReview ? <span className="step-card__meta-item">manual review</span> : null}
+					{recovery ? <RecoveryMarker step={step} /> : null}
 					{command ? (
 						<span className="step-card__meta-item step-card__command" data-step-command title={commandTitle(step)}>
 							<span className="step-card__command-name">{`Pipeline: ${commandName(step)}`}</span>
@@ -131,6 +136,17 @@ function StepCard({ step, planMode }: { step: WorkflowStep; planMode: boolean })
 						) : null,
 					)}
 				</ul>
+			) : null}
+
+			{recovery ? (
+				<dl className="step-card__recovery" data-step-recovery aria-label="Failure recovery">
+					{recoveryDetails(step).map((line) => (
+						<div key={line.label} className="step-card__recovery-line">
+							<dt>{line.label}</dt>
+							<dd className="mono">{line.value}</dd>
+						</div>
+					))}
+				</dl>
 			) : null}
 
 			{step.acceptanceCriteria ? (

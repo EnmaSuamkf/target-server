@@ -65,6 +65,10 @@ export const KIND_INFO: Record<string, KindInfo> = {
 		label: "Step reviewed",
 		tip: "An automated review checked the step's result against its acceptance criteria and passed or failed it.",
 	},
+	"step.recovery": {
+		label: "Failure recovery",
+		tip: "A step with \"Recover on failure\" failed for good, and a recovery agent is fixing the workflow's plan: started, relaunched the workflow, or gave up. Carries the reason and the plan changes.",
+	},
 	"step.note.added": {
 		label: "Note added",
 		tip: "A sticky note was attached to a workflow step.",
@@ -102,6 +106,8 @@ export function kindTip(kind: string): string {
 /** Event kind → the badge tone the hub would give that state. */
 export function badgeClass(kind: string): string {
 	if (kind === "step.failed" || kind === "workflow.failed") return "badge badge--danger";
+	// Failure recovery has its own violet, like the `recovering` status badge.
+	if (kind === "step.recovery") return "badge badge--recovering";
 	if (kind === "step.done" || kind === "step.completed" || kind === "step.judged" || kind === "workflow.completed") return "badge badge--success";
 	if (kind.startsWith("step") || kind.startsWith("workflow")) return "badge badge--info";
 	if (kind.startsWith("usage") || kind.startsWith("conversation")) return "badge badge--warn";

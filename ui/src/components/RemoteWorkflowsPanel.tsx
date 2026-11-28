@@ -32,6 +32,8 @@ import type {
 import { useApi } from "../hooks/useApi.ts";
 import { sameResourceSelections } from "../lib/rciSelection.ts";
 import { sameTcpSelections } from "../lib/tcpSelection.ts";
+import { DEFAULT_MAX_RECOVERIES } from "../lib/recovery.ts";
+import { isActiveWorkflowStatus } from "../lib/workflowStatus.ts";
 import {
 	describeSchedule,
 	draftFromSeries,
@@ -43,6 +45,7 @@ import {
 import { CollapsibleSection } from "./CollapsibleSection.tsx";
 import { Field } from "./Field.tsx";
 import { Modal } from "./Modal.tsx";
+import { RecoveryFields } from "./RecoveryFields.tsx";
 import { ResourceSelectionEditor } from "./ResourceSelectionEditor.tsx";
 import { ScheduleBadges } from "./ScheduleBadges.tsx";
 import type { EstimateQuery } from "../api/types.ts";
@@ -58,6 +61,7 @@ import {
 	AgentBadge,
 	ClientSyncBadge,
 	countStepsPendingSync,
+	RecoveryMarker,
 	SandboxBadge,
 	StatusBadge,
 	StepClientBadge,
@@ -124,6 +128,8 @@ function remoteStepsToCanvas(steps: SyncRemoteStepRow[], context: string | null)
 			kind: "task",
 			useSubagent: s.use_subagent,
 			maxRetries: s.max_retries,
+			recoverOnFailure: s.recover_on_failure === true,
+			maxRecoveries: s.max_recoveries ?? 1,
 			manualRun: false,
 			notes: [],
 		});
@@ -138,6 +144,9 @@ interface StepFormState {
 	useSubagent: boolean;
 	maxRetries: string;
 	retryInterval: string;
+	/** Failure recovery: the toggle and its budget (default 1, min 0). */
+	recoverOnFailure: boolean;
+	maxRecoveries: number;
 }
 
 const RUNNER_LABELS: Record<string, string> = {
@@ -152,7 +161,8 @@ const POLL_MS = 4000;
 /** Scheduling makes the hub run the workflow unattended, so the server requires both (D22). */
 const SCHEDULE_COMMAND = "workflow.set_schedule";
 /** A run in progress; the server refuses to change its schedule (409 remote_workflow_busy). */
-const SCHEDULE_BUSY_STATUSES = new Set(["running", "waiting", "paused", "deleting"]);
+// `recovering` is a run in progress too: a Failure recovery is fixing its plan (the server refuses it as well).
+const SCHEDULE_BUSY_STATUSES = new Set(["running", "recovering", "waiting", "paused", "deleting"]);
 
 /** Why scheduling cannot be used for `client`, or null when it can. */
 function scheduleUnavailableReason(
@@ -238,6 +248,9 @@ function describeRunState({
 			message: `${pendingRun.type.replace("workflow.", "")} ${waiting} — waiting for the client to apply it (poll ~30s).`,
 		};
 	}
+	if (status === "recovering") {
+		return { tone: "warn", message: "A step failed for good — a Failure recovery agent is fixing the plan on the client." };
+	}
 	if (status === "running" || status === "waiting") {
 		return { tone: "success", message: `Running on the client — status ${status}.` };
 	}
@@ -257,6 +270,8 @@ const EMPTY_STEP: StepFormState = {
 	useSubagent: true,
 	maxRetries: "0",
 	retryInterval: "0",
+	recoverOnFailure: false,
+	maxRecoveries: DEFAULT_MAX_RECOVERIES,
 };
 
 interface WorkflowPermissions {
@@ -672,6 +687,9 @@ export function RemoteWorkflowsPanel({
 			retry_interval_seconds: intervalEnabled
 				? Math.max(0, Number.parseInt(form.retryInterval, 10) || 0)
 				: 0,
+			// Failure recovery: the form always shows the step's values, so both are sent.
+			recover_on_failure: form.recoverOnFailure,
+			max_recoveries: Math.max(0, Math.floor(form.maxRecoveries)),
 		};
 	};
 
@@ -699,7 +717,8 @@ export function RemoteWorkflowsPanel({
 	const selectedStepsPendingSync = selected
 		? countStepsPendingSync(steps, Boolean(selected.local_id))
 		: 0;
-	const isRunningOnClient = selected?.status === "running" || selected?.status === "waiting";
+	// Any active status (running, recovering, waiting, paused) is a run the client is still on.
+	const isRunningOnClient = isActiveWorkflowStatus(selected?.status) && selected?.status !== "paused";
 	const pendingRunCommand = pendingCommands.some((c) => RUN_LIFECYCLE_COMMANDS.has(c.type));
 	const selectedStepsForRun = steps.filter((s) => selectedStepKeys.has(s.step_key));
 	const runAction = selected ? computeRunAction(selected.status, selectedStepsForRun) : "start";
@@ -1427,6 +1446,8 @@ export function RemoteWorkflowsPanel({
 															useSubagent: step.use_subagent,
 															maxRetries: String(step.max_retries),
 															retryInterval: String(step.retry_interval_seconds),
+															recoverOnFailure: step.recover_on_failure === true,
+															maxRecoveries: step.max_recoveries ?? DEFAULT_MAX_RECOVERIES,
 														});
 													}}
 												>
@@ -1451,6 +1472,10 @@ export function RemoteWorkflowsPanel({
 										{step.use_subagent ? <span className="badge badge--neutral">subagent</span> : null}
 										{step.max_retries > 0 ? (
 											<span className="badge badge--neutral">{`retries ${step.max_retries}`}</span>
+										) : null}
+										<RecoveryMarker step={{ recoverOnFailure: step.recover_on_failure === true, maxRecoveries: step.max_recoveries ?? DEFAULT_MAX_RECOVERIES }} />
+										{step.recover_on_failure ? (
+											<span className="badge badge--neutral" title="Max recoveries">{`max recoveries ${step.max_recoveries ?? DEFAULT_MAX_RECOVERIES}`}</span>
 										) : null}
 									</div>
 									{permissions.editStep && editingKey === step.step_key ? (
@@ -1646,6 +1671,11 @@ function StepEditorForm({
 					)}
 				</Field>
 			</div>
+			<RecoveryFields
+				recoverOnFailure={form.recoverOnFailure}
+				maxRecoveries={form.maxRecoveries}
+				onChange={(next) => setForm({ ...form, ...next })}
+			/>
 			<div className="sync-step-form__actions">
 				<button type="submit" className="btn btn--sm btn--on" disabled={busy || !form.description.trim()}>
 					{submitLabel}

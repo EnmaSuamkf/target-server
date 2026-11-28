@@ -1,5 +1,6 @@
 import { badgeClass, kindLabel, kindTip } from "../api/kinds.ts";
 import type { StepStatus, WorkflowStatus } from "../api/types.ts";
+import { recoveryMarkerLabel, recoveryMarkerTitle, type StepRecoveryFields } from "../lib/recovery.ts";
 
 /** Kind badge: friendly label + explanation tooltip, raw kind kept in title. */
 export function KindBadge({ kind }: { kind: string }) {
@@ -60,6 +61,8 @@ export function SandboxBadge({ sandbox, image }: { sandbox: string | null; image
 
 const STATUS_TONES: Record<string, string> = {
 	running: "badge badge--info",
+	// A Failure recovery agent is fixing the plan: its own violet, like the hub's.
+	recovering: "badge badge--recovering",
 	completed: "badge badge--success",
 	waiting: "badge badge--attention",
 	done: "badge badge--success",
@@ -172,10 +175,30 @@ export function StatusBadge({ status, label }: { status: WorkflowStatus | StepSt
 	const tone = (status && STATUS_TONES[status]) || "badge badge--neutral";
 	return (
 		<span className={tone}>
-			{status === "running" ? <span className="badge__dot" /> : null}
+			{/* Pulsing while work is in flight: the run itself, or a recovery agent fixing its plan. */}
+			{status === "running" || status === "recovering" ? <span className="badge__dot" /> : null}
 			{/* A retry wait has a steady dot: the pulse means "running now", and a retry is not running yet. */}
 			{status === "retrying" ? <span className="badge__dot badge__dot--steady" /> : null}
 			{label ?? status ?? "unknown"}
+		</span>
+	);
+}
+
+/**
+ * A step's Failure recovery marker: shown while "Recover on failure" is on, with
+ * the budget once a recovery has been used ("Recovery 1/1"). Renders nothing for
+ * a step with the toggle off and no recovery used. The same marker as the hub's.
+ */
+export function RecoveryMarker({ step }: { step: StepRecoveryFields }): React.JSX.Element | null {
+	const label = recoveryMarkerLabel(step);
+	if (!label) return null;
+	return (
+		<span className="badge badge--recovery" title={recoveryMarkerTitle(step)} data-recovery-marker>
+			<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+				<path d="M3 12a9 9 0 1 0 3-6.7" />
+				<path d="M3 4v5h5" />
+			</svg>
+			{label}
 		</span>
 	);
 }

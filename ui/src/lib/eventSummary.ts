@@ -83,6 +83,12 @@ const LABELS: Record<string, string> = {
 	manual_review: "Manual review",
 	manual_run: "Manual run",
 	max_retries: "Max retries",
+	max_recoveries: "Max recoveries",
+	recover_on_failure: "Recover on failure",
+	recovery_count: "Recoveries used",
+	recovery_id: "Recovery id",
+	recovery_model: "Recovery model",
+	failure_kind: "Failure kind",
 	mode: "Mode",
 	model: "Model",
 	name: "Name",
@@ -121,6 +127,8 @@ const MONO_KEYS = new Set([
 	"pipeline_id",
 	"model",
 	"agent_name",
+	"recovery_id",
+	"recovery_model",
 	"image",
 	"os",
 	"version",
@@ -161,7 +169,7 @@ function formatValue(key: string, value: unknown): string | null {
  * every step event is noise you learn to skip, which is how a reader starts
  * skipping the line that mattered.
  */
-const ZERO_NOISE = new Set(["retry_count", "max_retries", "queue_pending", "cache_creation", "cache_read", "attempt"]);
+const ZERO_NOISE = new Set(["retry_count", "max_retries", "recovery_count", "queue_pending", "cache_creation", "cache_read", "attempt"]);
 
 /**
  * Every scalar left over after the per-kind headline took what it needed.
@@ -197,6 +205,7 @@ const STATUS_TONES: Record<string, EventTone> = {
 	failed: "danger",
 	cancelled: "warn",
 	running: "info",
+	recovering: "warn",
 	draft: null,
 	pending: null,
 };
@@ -217,6 +226,10 @@ function planBlock(raw: unknown): PlanBlock | null {
 		if (entry.use_subagent === true) notes.push("subagent");
 		const retries = asNum(entry.retry_count);
 		if (retries && retries > 0) notes.push(`${retries} ${retries === 1 ? "retry" : "retries"}`);
+		if (entry.recover_on_failure === true || (asNum(entry.recovery_count) ?? 0) > 0) {
+			const used = asNum(entry.recovery_count) ?? 0;
+			notes.push(used > 0 ? `recovery ${used}/${asNum(entry.max_recoveries) ?? 1}` : "recovers on failure");
+		}
 		steps.push({
 			key: asStr(entry.step_id) ?? `step-${index}`,
 			num: order == null ? "-" : order < 0 ? "Context" : String(order + 1),
@@ -261,6 +274,45 @@ function jobStepsBlock(raw: unknown): PlanBlock | null {
 	if (steps.length === 0) return null;
 	const parts = [...counts.entries()].map(([status, n]) => `${n} ${status}`);
 	return { summary: `${steps.length} job ${steps.length === 1 ? "step" : "steps"} · ${parts.join(" · ")}`, steps };
+}
+
+/** What a `step.recovery` event reads as, one line per action. */
+export interface RecoverySummary {
+	headline: string;
+	tone: EventTone;
+	/** The recovery agent's own explanation (on `relaunched`), shown below the headline. */
+	text: string | null;
+}
+
+/**
+ * A `step.recovery` event as prose:
+ * - started: "Failure recovery started: <reason>"
+ * - relaunched: "Failure recovery relaunched the workflow: <changes>"
+ * - gave_up: "Failure recovery gave up: <reason>"
+ * An unknown (newer) action still gets a readable line.
+ */
+export function recoverySummary(data: Record<string, unknown>): RecoverySummary {
+	const action = asStr(data.action);
+	const reason = asStr(data.reason);
+	const changes = asStr(data.changes);
+	switch (action) {
+		case "started":
+			return { headline: `Failure recovery started${reason ? `: ${reason}` : ""}`, tone: "warn", text: null };
+		case "relaunched":
+			return {
+				headline: `Failure recovery relaunched the workflow: ${changes ?? "no plan changes"}`,
+				tone: "info",
+				text: asStr(data.summary),
+			};
+		case "gave_up":
+			return { headline: `Failure recovery gave up${reason ? `: ${reason}` : ""}`, tone: "danger", text: null };
+		default:
+			return {
+				headline: `Failure recovery${action ? ` ${action.replace(/_/g, " ")}` : ""}${reason ? `: ${reason}` : ""}`,
+				tone: "warn",
+				text: null,
+			};
+	}
 }
 
 /** A payload with nothing in it at all. */
@@ -373,6 +425,22 @@ export function summarizeEvent(kind: string, data: Record<string, unknown> | nul
 			tone = ok ? "success" : "danger";
 			text = asStr(data.acceptance_criteria);
 			take("ok", "acceptance_criteria");
+			break;
+		}
+		case "step.recovery": {
+			// Failure recovery (the hub's docs/failure-recovery.md). `reason` is why the
+			// step failed (started / relaunched) or why the recovery gave up; `changes`
+			// is the plan changes, joined with "; ".
+			const summary = recoverySummary(data);
+			headline = summary.headline;
+			tone = summary.tone;
+			text = summary.text;
+			take("action", "reason", "changes", "summary", "recovery_count", "max_recoveries");
+			const used = asNum(data.recovery_count);
+			const max = asNum(data.max_recoveries);
+			if (used != null && max != null) extra.push({ label: "Recoveries used", value: `${used} of ${max}` });
+			const reason = asStr(data.reason);
+			if (reason && data.action === "relaunched") extra.push({ label: "Why the step failed", value: reason });
 			break;
 		}
 		case "step.waiting": {

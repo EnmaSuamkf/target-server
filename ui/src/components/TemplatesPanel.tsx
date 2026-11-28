@@ -1,6 +1,8 @@
 import { useRef, useState, type FormEvent } from "react";
 import { createTemplate, deleteTemplate, exportCatalog, importTemplateBundle, splitTags, updateTemplate } from "../api/catalog.ts";
+import { DEFAULT_MAX_RECOVERIES } from "../lib/recovery.ts";
 import { CommandStepFields } from "./CommandStepFields.tsx";
+import { RecoveryFields } from "./RecoveryFields.tsx";
 import { SyncRolesPicker, syncRolesCardMeta } from "./SyncRolesPicker.tsx";
 import type {
 	CatalogActions,
@@ -28,6 +30,8 @@ const emptyStep = (): TemplateStep => ({
 	useSubagent: true,
 	maxRetries: 0,
 	retryIntervalSeconds: 0,
+	recoverOnFailure: false,
+	maxRecoveries: DEFAULT_MAX_RECOVERIES,
 });
 
 /** What a template import made, for the report box. `warnings` are already written out in English. */
@@ -279,6 +283,8 @@ function toPayloadStep(step: TemplateStep, pipelines: Pipeline[]): TemplateStep 
 			useSubagent: false,
 			maxRetries: step.maxRetries,
 			retryIntervalSeconds: step.retryIntervalSeconds,
+			recoverOnFailure: step.recoverOnFailure === true,
+			maxRecoveries: step.maxRecoveries ?? DEFAULT_MAX_RECOVERIES,
 			onSuccessTask: step.onSuccessTask?.trim() || null,
 			onFailureTask: step.onFailureTask?.trim() || null,
 			...notes,
@@ -291,6 +297,8 @@ function toPayloadStep(step: TemplateStep, pipelines: Pipeline[]): TemplateStep 
 		useSubagent: step.useSubagent,
 		maxRetries: step.maxRetries,
 		retryIntervalSeconds: step.retryIntervalSeconds,
+		recoverOnFailure: step.recoverOnFailure === true,
+		maxRecoveries: step.maxRecoveries ?? DEFAULT_MAX_RECOVERIES,
 		...notes,
 	};
 }
@@ -543,6 +551,12 @@ function TemplateEditor({
 							/>
 						</label>
 					</div>
+					<RecoveryFields
+						recoverOnFailure={step.recoverOnFailure === true}
+						maxRecoveries={step.maxRecoveries ?? DEFAULT_MAX_RECOVERIES}
+						disabled={!canWrite}
+						onChange={(next) => updateStep(index, next)}
+					/>
 				</div>
 			))}
 			<div className="sync-step-form__actions">

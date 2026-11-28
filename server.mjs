@@ -203,6 +203,7 @@ import {
 	mirrorScheduleSyncEvent,
 	listScheduleNotices,
 	normalizeNoteSource,
+	normalizeMaxRecoveries,
 } from "./db.mjs";
 import {
 	assertMultiOrgDeviceLinkingMode,
@@ -1858,6 +1859,7 @@ function remoteWorkflowToApi(rwf) {
 		step_count: rwf.stepCount ?? 0,
 		steps_pending_sync: rwf.stepsPendingSync ?? 0,
 		agent: rwf.agent ?? null,
+		recovery_model: rwf.recoveryModel ?? null,
 		tcp_selections: rwf.tcpSelections ?? [],
 		resource_selections: rwf.resourceSelections ?? [],
 		series_id: rwf.seriesId ?? null,
@@ -1908,7 +1910,7 @@ function scheduleNoticeToApi(notice) {
 const SCHEDULE_PERMISSIONS = ["client.workflows.execute", "client.workflows.manage"];
 const SCHEDULE_COMMANDS = new Set(["workflow.set_schedule", "workflow.cancel_schedule"]);
 /** A run in progress; changing its schedule would race the hub's own fire (409). */
-const SCHEDULE_BUSY_STATUSES = new Set(["running", "waiting", "paused"]);
+const SCHEDULE_BUSY_STATUSES = new Set(["running", "waiting", "paused", "recovering"]);
 
 async function requireScheduleCapabilities(req, res) {
 	for (const permission of SCHEDULE_PERMISSIONS) {
@@ -2091,10 +2093,59 @@ function remoteStepToApi(step) {
 		use_subagent: step.useSubagent,
 		max_retries: step.maxRetries,
 		retry_interval_seconds: step.retryIntervalSeconds,
+		recover_on_failure: step.recoverOnFailure === true,
+		max_recoveries: step.maxRecoveries ?? 1,
 		status: step.status,
 		on_client: step.onClient,
 		run_selected: step.runSelected !== false,
 	};
+}
+
+/**
+ * A template step's Failure recovery fields on the wire (the hub's step.add):
+ * `recover_on_failure` and `max_recoveries`, with the step defaults (off, 1) for
+ * a template stored before them. A hub from before Failure recovery ignores both.
+ */
+function templateStepRecoveryPayload(step) {
+	return {
+		recover_on_failure: step.recoverOnFailure === true,
+		max_recoveries: normalizeMaxRecoveries(step.maxRecoveries),
+	};
+}
+
+/**
+ * One step given with a server-side remote create, as its step.add payload. The
+ * Failure recovery fields ride only when given, so the hub applies its own step
+ * defaults otherwise.
+ */
+function remoteCreateStepToAddPayload(step, stepKey) {
+	const payload = {
+		step_key: stepKey,
+		description: step.description,
+		manual_review: step.manual_review === true,
+		use_subagent: step.use_subagent !== false,
+		max_retries: step.max_retries ?? 0,
+		retry_interval_seconds: step.retry_interval_seconds ?? 0,
+	};
+	if (typeof step.acceptance_criteria === "string" && step.acceptance_criteria.trim()) {
+		payload.acceptance_criteria = step.acceptance_criteria.trim();
+	}
+	if (typeof step.recover_on_failure === "boolean") payload.recover_on_failure = step.recover_on_failure;
+	if (typeof step.max_recoveries === "number") payload.max_recoveries = step.max_recoveries;
+	return payload;
+}
+
+/** Queue one step.add per step given with a remote create, after the template's steps. */
+function enqueueCreateStepsOnRemote({ clientId, remoteId, steps }) {
+	const usedKeys = listRemoteSteps(remoteId).map((s) => s.stepKey);
+	return steps.map((step) => {
+		const stepKey = nextRemoteStepKey(usedKeys);
+		usedKeys.push(stepKey);
+		const payload = remoteCreateStepToAddPayload(step, stepKey);
+		const command = enqueueCommand({ clientId, remoteId, type: "step.add", payload });
+		mirrorCommandToPlan({ remoteId, type: "step.add", payload });
+		return command;
+	});
 }
 
 export function templateStepToAddPayload(step, stepKey) {
@@ -2115,6 +2166,7 @@ export function templateStepToAddPayload(step, stepKey) {
 			// that predates them ignores both keys and runs the pipeline alone.
 			...(step.onSuccessTask ? { on_success_task: step.onSuccessTask } : {}),
 			...(step.onFailureTask ? { on_failure_task: step.onFailureTask } : {}),
+			...templateStepRecoveryPayload(step),
 		};
 	}
 	const payload = {
@@ -2124,6 +2176,7 @@ export function templateStepToAddPayload(step, stepKey) {
 		use_subagent: step.useSubagent !== false,
 		max_retries: step.maxRetries ?? 0,
 		retry_interval_seconds: step.retryIntervalSeconds ?? 0,
+		...templateStepRecoveryPayload(step),
 	};
 	if (typeof step.acceptanceCriteria === "string" && step.acceptanceCriteria.trim()) {
 		payload.acceptance_criteria = step.acceptanceCriteria.trim();
@@ -2758,9 +2811,13 @@ async function handleOperatorSyncRoute(req, res, pathname, url) {
 			sandbox: "docker",
 			agent: v.value.agent ?? null,
 			templateId: template?.id ?? null,
+			recoveryModel: v.value.recovery_model?.trim() || null,
 		});
 		const payload = { name: v.value.name, sandbox: "docker" };
 		if (v.value.agent) payload.agent = v.value.agent;
+		// Failure recovery's model rides on workflow.create only when given: the
+		// hub refuses a model its runner has not enabled, and none = the CLI default.
+		if (v.value.recovery_model?.trim()) payload.recovery_model = v.value.recovery_model.trim();
 		let command;
 		let contextCommand = null;
 		let stepCommands = [];
@@ -2795,6 +2852,12 @@ async function handleOperatorSyncRoute(req, res, pathname, url) {
 						resourceSelections: templateResourceSelections,
 					});
 				}
+			}
+			// The steps given with the create itself (each with its Failure recovery fields).
+			if (Array.isArray(v.value.steps) && v.value.steps.length > 0) {
+				stepCommands = stepCommands.concat(
+					enqueueCreateStepsOnRemote({ clientId: client.id, remoteId, steps: v.value.steps }),
+				);
 			}
 			// Last, so the hub has the workflow, its context, steps and selections
 			// before it arms it: the first instance is complete when it can fire.

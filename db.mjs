@@ -558,6 +558,12 @@ function migrateSyncSchema(database) {
 	addColumn("remote_workflows", "resource_selections", "TEXT NOT NULL DEFAULT '[]'");
 	addColumn("remote_workflow_steps", "on_client", "INTEGER NOT NULL DEFAULT 0");
 	addColumn("remote_workflow_steps", "run_selected", "INTEGER NOT NULL DEFAULT 1");
+	// Failure recovery (the hub's docs/failure-recovery.md): the per-step toggle
+	// and its budget, with the hub's step defaults (off, 1) for rows from before.
+	addColumn("remote_workflow_steps", "recover_on_failure", "INTEGER NOT NULL DEFAULT 0");
+	addColumn("remote_workflow_steps", "max_recoveries", "INTEGER NOT NULL DEFAULT 1");
+	// The recovery model a server-created workflow was created with (null = none sent).
+	addColumn("remote_workflows", "recovery_model", "TEXT");
 	// Scheduled series (D21). created_by DEFAULT 'server': every pre-existing
 	// remote workflow was created by an operator on this server; only instances
 	// a hub clones when a series fires are 'hub'.
@@ -2611,6 +2617,11 @@ function latestPlans(workflowIds, ownerUserId = null) {
 	return out;
 }
 
+/** A reported recovery model: a non-blank string, else null. */
+function readRecoveryModel(value) {
+	return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
+}
+
 /** A plan's task steps — the context step is real, but it is not one of the N. */
 function planTaskSteps(plan) {
 	return plan ? plan.steps.filter((s) => s && s.kind !== "context") : null;
@@ -3108,7 +3119,8 @@ function workflowAggregates({
 	const ownI = ownerScope(ownerUserId, "i");
 	const ownS = ownerScope(ownerUserId, "s");
 	const ownL = ownerScope(ownerUserId, "l");
-	const subOwnParams = [...ownC.params, ...ownA.params, ...ownB.params, ...ownI.params, ...ownS.params, ...ownL.params];
+	const ownM = ownerScope(ownerUserId, "m");
+	const subOwnParams = [...ownC.params, ...ownA.params, ...ownB.params, ...ownI.params, ...ownS.params, ...ownL.params, ...ownM.params];
 	// Paging is applied to the GROUP BY above, not to the result — everything
 	// below this query (the plan snapshots, the usage totals, the lifecycle fold)
 	// runs per row, so a page of 25 costs a page of 25 regardless of how many
@@ -3143,7 +3155,11 @@ function workflowAggregates({
 			          ORDER BY s.received_at DESC, s.rowid DESC LIMIT 1) AS statusTo,
 			        (SELECT l.instance_id FROM events l
 			          WHERE l.workflow_id = e.workflow_id${ownL.and}
-			          ORDER BY l.received_at DESC, l.rowid DESC LIMIT 1) AS instanceId
+			          ORDER BY l.received_at DESC, l.rowid DESC LIMIT 1) AS instanceId,
+			        (SELECT json_extract(m.data, '$.recovery_model') FROM events m
+			          WHERE m.workflow_id = e.workflow_id AND m.kind IN ('workflow.created', 'workflow.updated')
+			            AND json_type(m.data, '$.recovery_model') IS NOT NULL${ownM.and}
+			          ORDER BY m.received_at DESC, m.rowid DESC LIMIT 1) AS recoveryModel
 			 FROM events e
 			 ${and("e.workflow_id IS NOT NULL")}
 			 GROUP BY e.workflow_id
@@ -3276,6 +3292,10 @@ function workflowAggregates({
 						: (r.statusTo ?? "draft"),
 			/** Whether this row's shape came from a snapshot — the canvas needs one. */
 			hasPlan: !!planSteps,
+			// The model Failure recovery runs with (null = the CLI default, or a hub
+			// from before it). The snapshot is the present tense; else the latest
+			// workflow.created / workflow.updated that carried the key.
+			recoveryModel: readRecoveryModel(plan && "recovery_model" in plan ? plan.recovery_model : r.recoveryModel),
 		};
 	});
 }
@@ -3419,7 +3439,86 @@ function foldStepNotes(workflowId, ownerUserId = null) {
 			[...notes.values()].filter((n) => n.content !== ""),
 		);
 	}
+	for (const [stepId, derived] of recoveryTraceNotes(workflowId, own)) {
+		const reported = out.get(stepId) ?? [];
+		// A hub that reports its own "Recovery…" notes as note events wins: the
+		// derived trace is only the fallback, so the two never show twice.
+		if (reported.some((n) => n.content.startsWith("Recovery"))) continue;
+		out.set(stepId, [...reported, ...derived]);
+	}
 	return out;
+}
+
+/** Splits a `step.recovery` `changes` string ("step 1 x: a → b; step 2 y: c → d") into its lines. */
+export function splitRecoveryChanges(changes) {
+	if (typeof changes !== "string" || changes.trim() === "") return [];
+	return changes
+		.split(/;\s+(?=step \d+ )/)
+		.map((line) => line.trim())
+		.filter((line) => line !== "");
+}
+
+/**
+ * The recovery trace of each step, rebuilt from its `step.recovery` events.
+ *
+ * The hub writes a "Recovery: <field>: <before> → <after>" note on the step for
+ * every plan change, but it does not report those notes as `step.note.*` events.
+ * The same lines ride in the events' `changes`, so the server shows them as
+ * read-only agent notes: one "Recovery:" note with the change lines and the
+ * reason, then the relaunch (or give-up) note, in event order.
+ */
+function recoveryTraceNotes(workflowId, own) {
+	const rows = open()
+		.prepare(
+			`SELECT id, data, created_at AS createdAt
+			 FROM events
+			 WHERE workflow_id = ? AND kind = 'step.recovery'${own.and}
+			 ORDER BY received_at ASC, created_at ASC, rowid ASC`,
+		)
+		.all(workflowId, ...own.params);
+	/** stepId → derived notes */
+	const byStep = new Map();
+	for (const r of rows) {
+		let data;
+		try {
+			data = JSON.parse(r.data ?? "{}");
+		} catch {
+			continue;
+		}
+		const stepId = typeof data.step_id === "string" ? data.step_id : null;
+		if (!stepId) continue;
+		const reason = typeof data.reason === "string" ? data.reason.trim() : "";
+		const note = (suffix, theme, content) => ({
+			id: `recovery:${r.id}:${suffix}`,
+			theme,
+			content,
+			source: "agent",
+			createdAt: r.createdAt,
+			updatedAt: r.createdAt,
+		});
+		// "step 1 description: a → b" on step 1 reads "Recovery: description: a → b",
+		// like the hub's note; a line about another step keeps its "step N".
+		const ownN = typeof data.order_index === "number" ? data.order_index + 1 : null;
+		const changeLines = (changes) =>
+			splitRecoveryChanges(changes).map((line) => {
+				const m = /^step (\d+) (.*)$/s.exec(line);
+				return `Recovery: ${m && ownN !== null && Number(m[1]) === ownN ? m[2] : line}`;
+			});
+		const notes = [];
+		if (data.action === "relaunched") {
+			const lines = changeLines(data.changes);
+			if (lines.length > 0) notes.push(note("changes", "neutral", `${lines.join("\n")}${reason ? `\nReason: ${reason}` : ""}`));
+			const summary = typeof data.summary === "string" && data.summary.trim() ? data.summary.trim() : "relaunched by the recovery";
+			notes.push(note("relaunched", "success", `Recovery relaunched the workflow: ${summary}`));
+		} else if (data.action === "gave_up") {
+			const changes = changeLines(data.changes);
+			if (changes.length > 0) notes.push(note("changes", "neutral", `${changes.join("\n")}${reason ? `\nReason: ${reason}` : ""}`));
+			notes.push(note("gave_up", "warning", `Recovery gave up: ${reason || "no reason given"}`));
+		}
+		if (notes.length === 0) continue;
+		byStep.set(stepId, [...(byStep.get(stepId) ?? []), ...notes]);
+	}
+	return byStep;
 }
 
 export function workflowDetail(workflowId, { ownerUserId } = {}) {
@@ -3432,7 +3531,7 @@ export function workflowDetail(workflowId, { ownerUserId } = {}) {
 			`SELECT kind, data, created_at AS createdAt
 			 FROM events
 			 WHERE workflow_id = ?
-			   AND kind IN ('step.added', 'step.started', 'step.waiting', 'step.done', 'step.failed', 'step.judged')${own.and}
+			   AND kind IN ('step.added', 'step.started', 'step.waiting', 'step.done', 'step.failed', 'step.judged', 'step.recovery')${own.and}
 			 ORDER BY received_at ASC, rowid ASC`,
 		)
 		.all(workflowId, ...own.params);
@@ -3470,6 +3569,10 @@ export function workflowDetail(workflowId, { ownerUserId } = {}) {
 				acceptanceCriteria: null,
 				useSubagent: true,
 				selected: true,
+				// Failure recovery, with the step defaults an older hub implies.
+				recoverOnFailure: false,
+				maxRecoveries: 1,
+				recoveryCount: 0,
 				seq: steps.size,
 			};
 			steps.set(stepId, acc);
@@ -3523,6 +3626,12 @@ export function workflowDetail(workflowId, { ownerUserId } = {}) {
 				if (typeof data.error.started_at === "string") acc.startedAt = data.error.started_at;
 				if (typeof data.error.finished_at === "string") acc.finishedAt = data.error.finished_at;
 			}
+		} else if (r.kind === "step.recovery") {
+			// Only a step with the toggle on is ever recovered, and each event carries
+			// the budget and how much of it is used.
+			acc.recoverOnFailure = true;
+			if (typeof data.recovery_count === "number") acc.recoveryCount = data.recovery_count;
+			if (typeof data.max_recoveries === "number") acc.maxRecoveries = data.max_recoveries;
 		} else if (r.kind === "step.judged") {
 			acc.judged = data.ok === true ? "pass" : "fail";
 			if (typeof data.acceptance_criteria === "string" && data.acceptance_criteria) {
@@ -3588,6 +3697,11 @@ export function workflowDetail(workflowId, { ownerUserId } = {}) {
 						onSuccessTask: command && typeof s.on_success_task === "string" && s.on_success_task ? s.on_success_task : null,
 						onFailureTask: command && typeof s.on_failure_task === "string" && s.on_failure_task ? s.on_failure_task : null,
 						branchFailed: command && s.branch_failed === true,
+						// Failure recovery (the hub's planStep). Absent from an older hub's
+						// plan: the step defaults, off with a budget of one, none used.
+						recoverOnFailure: s.recover_on_failure === true,
+						maxRecoveries: typeof s.max_recoveries === "number" ? s.max_recoveries : (past.maxRecoveries ?? 1),
+						recoveryCount: typeof s.recovery_count === "number" ? s.recovery_count : (past.recoveryCount ?? 0),
 					};
 				})
 				.sort((a, b) => (a.orderIndex ?? Number.MAX_SAFE_INTEGER) - (b.orderIndex ?? Number.MAX_SAFE_INTEGER))
@@ -3663,6 +3777,7 @@ function rowToRemoteWorkflow(r) {
 		stepsPendingSync: r.steps_pending_sync ?? undefined,
 		agent: r.agent ?? null,
 		templateId: r.template_id ?? null,
+		recoveryModel: r.recovery_model ?? null,
 		tcpSelections: normalizeCatalogTcpSelections(parseRemoteSelectionJson(r.tcp_selections)),
 		resourceSelections: normalizeCatalogResourceSelections(parseRemoteSelectionJson(r.resource_selections)),
 		seriesId: r.series_id ?? null,
@@ -3688,6 +3803,8 @@ function rowToRemoteStep(r) {
 		useSubagent: r.use_subagent !== 0,
 		maxRetries: r.max_retries ?? 0,
 		retryIntervalSeconds: r.retry_interval_seconds ?? 0,
+		recoverOnFailure: r.recover_on_failure === 1,
+		maxRecoveries: r.max_recoveries ?? 1,
 		status: r.status ?? "pending",
 		onClient: Boolean(r.on_client),
 		runSelected: r.run_selected !== 0,
@@ -4019,16 +4136,17 @@ export function createRemoteWorkflow({
 	sandbox = "docker",
 	agent = null,
 	templateId = null,
+	recoveryModel = null,
 	createdAt = null,
 }) {
 	const remoteId = id ?? randomUUID();
 	const now = createdAt ?? new Date().toISOString();
 	open()
 		.prepare(
-			`INSERT INTO remote_workflows (id, client_id, name, status, local_id, conversation_context, sandbox, agent, template_id, created_at)
-			 VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)`,
+			`INSERT INTO remote_workflows (id, client_id, name, status, local_id, conversation_context, sandbox, agent, template_id, recovery_model, created_at)
+			 VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)`,
 		)
-		.run(remoteId, clientId, name, status, conversationContext, sandbox, agent, templateId, now);
+		.run(remoteId, clientId, name, status, conversationContext, sandbox, agent, templateId, recoveryModel, now);
 	return getRemoteWorkflowById(remoteId);
 }
 
@@ -4239,14 +4357,16 @@ export function upsertRemoteStep({
 	useSubagent = true,
 	maxRetries = 0,
 	retryIntervalSeconds = 0,
+	recoverOnFailure = false,
+	maxRecoveries = 1,
 	status = "pending",
 }) {
 	const id = randomUUID();
 	open()
 		.prepare(
 			`INSERT INTO remote_workflow_steps
-			 (id, remote_id, step_key, order_index, description, acceptance_criteria, manual_review, use_subagent, max_retries, retry_interval_seconds, status)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			 (id, remote_id, step_key, order_index, description, acceptance_criteria, manual_review, use_subagent, max_retries, retry_interval_seconds, recover_on_failure, max_recoveries, status)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			 ON CONFLICT(remote_id, step_key) DO UPDATE SET
 			   order_index = excluded.order_index,
 			   description = excluded.description,
@@ -4255,6 +4375,8 @@ export function upsertRemoteStep({
 			   use_subagent = excluded.use_subagent,
 			   max_retries = excluded.max_retries,
 			   retry_interval_seconds = excluded.retry_interval_seconds,
+			   recover_on_failure = excluded.recover_on_failure,
+			   max_recoveries = excluded.max_recoveries,
 			   status = COALESCE(excluded.status, remote_workflow_steps.status)`,
 		)
 		.run(
@@ -4268,6 +4390,8 @@ export function upsertRemoteStep({
 			useSubagent ? 1 : 0,
 			maxRetries,
 			retryIntervalSeconds,
+			recoverOnFailure ? 1 : 0,
+			normalizeMaxRecoveries(maxRecoveries),
 			status,
 		);
 	return open()
@@ -4336,6 +4460,8 @@ export function mirrorCommandToPlan({ remoteId, type, payload = {} }) {
 			useSubagent: payload.use_subagent !== false,
 			maxRetries: payload.max_retries ?? 0,
 			retryIntervalSeconds: payload.retry_interval_seconds ?? 0,
+			recoverOnFailure: payload.recover_on_failure === true,
+			maxRecoveries: normalizeMaxRecoveries(payload.max_recoveries),
 		});
 		return;
 	}
@@ -4365,6 +4491,13 @@ export function mirrorCommandToPlan({ remoteId, type, payload = {} }) {
 				typeof payload.retry_interval_seconds === "number"
 					? payload.retry_interval_seconds
 					: existing.retry_interval_seconds,
+			// Failure recovery: an edit that omits them keeps the stored values, as on the hub.
+			recoverOnFailure:
+				typeof payload.recover_on_failure === "boolean"
+					? payload.recover_on_failure
+					: existing.recover_on_failure === 1,
+			maxRecoveries:
+				typeof payload.max_recoveries === "number" ? payload.max_recoveries : (existing.max_recoveries ?? 1),
 			status: existing.status,
 		});
 		return;
@@ -4792,6 +4925,9 @@ export function applyScheduleInstanceCreated({ clientId, remoteId, payload = {} 
 				maxRetries: Number.isInteger(step.max_retries) && step.max_retries >= 0 ? step.max_retries : 0,
 				retryIntervalSeconds:
 					Number.isInteger(step.retry_interval_seconds) && step.retry_interval_seconds >= 0 ? step.retry_interval_seconds : 0,
+				// Failure recovery: an older hub's snapshot has neither, so the step defaults.
+				recoverOnFailure: step.recover_on_failure === true,
+				maxRecoveries: normalizeMaxRecoveries(step.max_recoveries),
 			});
 			// The hub already has these steps: they came from the clone.
 			markRemoteStepOnClient(remoteId, stepKeys[index]);
@@ -5123,9 +5259,22 @@ function normalizeCatalogCommandStep(obj) {
 		useSubagent: false,
 		maxRetries: Math.max(0, Math.floor(Number(obj.maxRetries ?? 0)) || 0),
 		retryIntervalSeconds: Math.max(0, Math.floor(Number(obj.retryIntervalSeconds ?? 0)) || 0),
+		recoverOnFailure: obj.recoverOnFailure === true,
+		maxRecoveries: normalizeMaxRecoveries(obj.maxRecoveries),
 		...branchTask("onSuccessTask", obj.onSuccessTask),
 		...branchTask("onFailureTask", obj.onFailureTask),
 	};
+}
+
+/**
+ * A step's Failure recovery budget, as the hub reads it (normalizeMaxRecoveries
+ * in the hub's db.ts): absent, null or blank = 1, the step default; otherwise a
+ * whole number ≥ 0.
+ */
+export function normalizeMaxRecoveries(value) {
+	if (value === undefined || value === null || value === "") return 1;
+	const n = Math.floor(Number(value));
+	return Number.isFinite(n) ? Math.max(0, n) : 1;
 }
 
 /** `{ [key]: task }` for a non-blank task, `{}` otherwise, so a template without branch agents keeps its old shape. */
@@ -5152,6 +5301,10 @@ function normalizeCatalogTemplateSteps(steps) {
 				useSubagent: obj.useSubagent !== false,
 				maxRetries: Math.max(0, Math.floor(Number(obj.maxRetries ?? 0)) || 0),
 				retryIntervalSeconds: Math.max(0, Math.floor(Number(obj.retryIntervalSeconds ?? 0)) || 0),
+				// Failure recovery, with the hub's step defaults when a template or a
+				// bundle from before it omits them: off, and a budget of one.
+				recoverOnFailure: obj.recoverOnFailure === true,
+				maxRecoveries: normalizeMaxRecoveries(obj.maxRecoveries),
 				...(notes.length > 0 ? { notes } : {}),
 			};
 		})

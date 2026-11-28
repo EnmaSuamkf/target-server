@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { WorkflowDetailResponse } from "../api/types.ts";
 import { compactNumber, shortId } from "../lib/format.ts";
+import { recoveryModelLabel } from "../lib/recovery.ts";
 import { AgentBadge, SandboxBadge, StatusBadge } from "./Badges.tsx";
 import { EventFeed } from "./EventFeed.tsx";
 import { StepCanvas } from "./StepCanvas.tsx";
@@ -56,6 +57,14 @@ export function WorkflowDetail({ detail, error, onClose, embedded = false }: Wor
 				<AgentBadge agent={w.agent} />
 				<SandboxBadge sandbox={w.sandbox} image={w.image} />
 				{w.user ? <span className="wf-user">{w.user}</span> : null}
+				<span
+					className="wf-recovery-model"
+					data-recovery-model
+					title="The model a Failure recovery agent runs with when a step with Recover on failure fails for good. CLI default = the agent CLI's own default model."
+				>
+					<span className="wf-recovery-model__label">Recovery model</span>
+					<span className={`mono${w.recoveryModel ? "" : " wf-recovery-model__default"}`}>{recoveryModelLabel(w.recoveryModel)}</span>
+				</span>
 				{embedded ? null : (
 					<button type="button" className="btn btn--ghost wf-close" onClick={onClose}>
 						Close
@@ -85,7 +94,7 @@ export function WorkflowDetail({ detail, error, onClose, embedded = false }: Wor
 			{view === "list" ? (
 				<StepCanvas steps={detail.steps} />
 			) : canDrawCanvas ? (
-				<WorkflowCanvas steps={detail.steps} />
+				<WorkflowCanvas steps={detail.steps} workflowStatus={w.status} />
 			) : (
 				<div className="wf-no-plan">
 					This workflow has not reported a plan snapshot, so its canvas cannot be drawn faithfully — the
