@@ -51,6 +51,14 @@
 	--info-200: #bfdbfe;
 	--info-500: #3b82f6;
 	--info-700: #1d4ed8;
+	/* Recovery: a Failure recovery agent is fixing the plan of a step that failed
+	   for good. Violet, its own hue (the hub's tokens.css): neither the engine
+	   running (info blue) nor a stop that waits on a person (attention orange),
+	   and never the failure it is trying to undo (danger red). */
+	--recovery-50: #f5f3ff;
+	--recovery-200: #ddd6fe;
+	--recovery-500: #8b5cf6;
+	--recovery-700: #6d28d9;
 
 	/* Surface roles */
 	--bg: var(--gray-50);
@@ -404,6 +412,10 @@ tr:last-child td { border-bottom: none; }
 .badge--danger { background: var(--danger-50); border-color: var(--danger-200); color: var(--danger-700); }
 /* A step waiting to retry: the amber ramp, with a dashed edge so it is not the plain warn badge. */
 .badge--retrying { background: var(--warn-50); border-color: var(--warn-500); border-style: dashed; color: var(--warn-700); }
+/* A Failure recovery is fixing the plan: the recovery violet, with a pulsing dot. */
+.badge--recovering { background: var(--recovery-50); border-color: var(--recovery-200); color: var(--recovery-700); }
+/* The step's "Recover on failure" marker ("Recovery 1/1"): the same hue, quieter. */
+.badge--recovery { background: var(--surface); border-color: var(--recovery-200); color: var(--recovery-700); gap: 4px; }
 /* Agent badge: the accent hue, since the agent is the workflow's identity. */
 .badge--agent { background: var(--accent-50); border-color: var(--accent-200); color: var(--accent-700); }
 
@@ -631,6 +643,37 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 	margin: 0;
 }
 
+/* The workflow detail's recovery model: a quiet labelled fact in the header. */
+.wf-recovery-model {
+	display: inline-flex;
+	align-items: baseline;
+	gap: var(--space-1);
+	font-size: var(--text-xs);
+	color: var(--recovery-700);
+	white-space: nowrap;
+}
+.wf-recovery-model__label { color: var(--text-muted); }
+.wf-recovery-model__default { color: var(--text-subtle); }
+
+/* Failure recovery details: the toggle, the budget and its use, beside the criteria. */
+.step-card__recovery {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-1) var(--space-4);
+	margin: 0 0 0 calc(1.375rem + var(--space-3));
+	padding: var(--space-2) var(--space-3);
+	border-left: 2px solid var(--recovery-200);
+	background: var(--recovery-50);
+	border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+	font-size: var(--text-xs);
+	color: var(--gray-600);
+}
+.step-card__recovery-line { display: flex; gap: var(--space-1); align-items: baseline; min-width: 0; }
+.step-card__recovery-line dt { font-weight: 600; color: var(--recovery-700); }
+.step-card__recovery-line dt::after { content: ":"; }
+.step-card__recovery-line dd { margin: 0; }
+/* No narrow-screen override: the block keeps the criteria's indent at every width, so the two line up. */
+
 .step-notes {
 	display: grid;
 	gap: var(--space-2);
@@ -651,6 +694,8 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 	gap: var(--space-2);
 }
 
+/* A note Failure recovery left ("Recovery: field: before → after"): the recovery violet edge. */
+.step-note.step-note--recovery { border-left: 3px solid var(--recovery-500); }
 .step-note {
 	min-width: 9rem;
 	max-width: 14rem;
@@ -997,6 +1042,9 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 .wf-state--retrying .wf-card-state { background: var(--warn-50); color: var(--warn-700); box-shadow: inset 0 0 0 1px var(--warn-500); }
 .wf-state--done { border-left-color: var(--success-500); }
 .wf-state--done .wf-card-state { background: var(--success-200); color: var(--success-700); }
+/* The failed step a Failure recovery is fixing: the recovery violet (the hub's canvas). */
+.wf-state--recovering { border-left-color: var(--recovery-500); background: var(--recovery-50); }
+.wf-state--recovering .wf-card-state { background: var(--recovery-200); color: var(--recovery-700); }
 .wf-state--failed { border-left-color: var(--danger-500); background: var(--danger-50); }
 .wf-state--failed .wf-card-state { background: var(--danger-200); color: var(--danger-700); }
 
@@ -1047,6 +1095,9 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 .wf-swatch--done { background: var(--success-500); }
 .wf-swatch--waiting { background: var(--warn-500); }
 .wf-swatch--failed { background: var(--danger-500); }
+.wf-swatch--recovering { background: var(--recovery-500); }
+/* A card's Failure recovery marker, in the foot with the other flags. */
+.wf-flag--recovery { border-color: var(--recovery-200); color: var(--recovery-700); background: var(--surface); }
 .wf-swatch--judge { border: 2px solid var(--border-strong); border-radius: 50%; background: var(--surface); }
 .wf-swatch--subagent { border: 1px dashed var(--border-strong); border-left: 3px solid var(--gray-300); border-radius: 2px; background: var(--surface); }
 .wf-swatch--branch-success { border: 1px solid var(--border-strong); border-left: 3px solid var(--success-500); border-radius: 2px; background: var(--surface); }
@@ -1499,6 +1550,11 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 .sync-step-form__toggles { display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .sync-toggle { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); cursor: pointer; }
 .sync-step-form__grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+/* Failure recovery: the toggle beside its budget, stacked on a narrow screen. */
+.recovery-fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); align-items: start; }
+@media (max-width: 480px) {
+	.recovery-fields { grid-template-columns: 1fr; }
+}
 .sync-step-form__actions { display: flex; gap: var(--space-2); }
 .sync-step-plan { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .sync-step-plan__item {

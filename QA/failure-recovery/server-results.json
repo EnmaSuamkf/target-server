@@ -1,0 +1,2000 @@
+{
+  "startedAt": "2026-11-28T01:11:30.334Z",
+  "finishedAt": "2026-11-28T01:14:16.229Z",
+  "runId": "20261128011130-92cdcc",
+  "linking": {
+    "runId": "20261128011130-92cdcc",
+    "serverUrl": "http://127.0.0.1:8990",
+    "hubUrl": "http://127.0.0.1:8993",
+    "signIn": {
+      "email": "admin@admin.com",
+      "at": "2026-11-28T01:11:30.613Z",
+      "me": "{\"user\":{\"id\":\"82eb7a16-198c-4a56-939c-e6f86f0464a7\",\"email\":\"admin@admin.com\",\"role\":\"admin\",\"permissions\":[\"activity.read\",\"activity.read.own\",\"client.pipelines.create\",\"client.pipelines.delete\",\"client.pipelines.edit\",\"client.pipelines.export\",\"client.pipelines.import\",\"client.pipelines.sync\",\"client.rci.create\",\"client.rci.delete\",\"client.rci.edit\",\"client.rci.export\",\"client.rci.import\",\"client.rci.sync\",\"client.read\",\"client.tcp-tools.create\",\"client.tcp-tools.delete\",\"client.tcp-tools.edit\",\"client.tcp-tools.export\",\"client.tcp-tools.import\",\"client.tcp-tools.sync\",\"client.templates.cre… (10287 chars)"
+    },
+    "report": {
+      "before": {
+        "enabled": false,
+        "url": "",
+        "tokenConfigured": false,
+        "intervalMs": 30000,
+        "includeConversations": "digest",
+        "updatedAt": null,
+        "envConfigured": true
+      },
+      "during": {
+        "enabled": true,
+        "url": "http://127.0.0.1:8990/ingest",
+        "tokenConfigured": true,
+        "intervalMs": 1000,
+        "includeConversations": "digest",
+        "updatedAt": "2026-11-28T01:11:30.622Z",
+        "envConfigured": false
+      },
+      "put": {
+        "body": {
+          "enabled": true,
+          "url": "http://127.0.0.1:8990/ingest",
+          "token": "qa-ing…(14 chars)",
+          "intervalMs": 1000
+        },
+        "status": 200
+      }
+    },
+    "sync": {
+      "before": {
+        "settings": {
+          "enabled": true,
+          "updatedAt": null
+        }
+      },
+      "during": {
+        "settings": {
+          "enabled": true,
+          "updatedAt": "2026-11-28T01:12:46.238Z"
+        }
+      },
+      "envFile": "/tmp/target-qa-8993/target/.env",
+      "envBefore": null,
+      "envDuring": "TARGET_SYNC_URL=http://127.0.0.1:8990\nTARGET_SYNC_TOKEN=sync_1…(69 chars)\n",
+      "clientId": "f790c2b3-fc13-452e-b0b1-530802fd980c",
+      "tokenReused": false,
+      "listedAt": "2026-11-28T01:12:56.377Z",
+      "error": null,
+      "client": {
+        "id": "f790c2b3-fc13-452e-b0b1-530802fd980c",
+        "name": "QA-hub-8993 20261128011130-92cdcc",
+        "instanceId": "e3757e69-1190-421f-a7a0-b994bee3d4be",
+        "lastSeenAt": "2026-11-28T01:12:54.987Z",
+        "runners": [
+          {
+            "id": "claude",
+            "installed": true
+          },
+          {
+            "id": "free-code",
+            "installed": false
+          },
+          {
+            "id": "cursor",
+            "installed": true
+          },
+          {
+            "id": "copilot",
+            "installed": true
+          }
+        ]
+      }
+    },
+    "hubInstanceId": "e3757e69-1190-421f-a7a0-b994bee3d4be"
+  },
+  "cases": [
+    {
+      "id": "S1",
+      "title": "Plan fields stored",
+      "pass": true,
+      "reason": null,
+      "ms": 15134,
+      "details": {
+        "workflowId": "1288eada-fcb2-43e7-8e4e-6c093981740e",
+        "hubSteps": {
+          "on": [
+            true,
+            2,
+            0
+          ],
+          "plain": [
+            false,
+            1,
+            0
+          ]
+        },
+        "reportLatencyMs": 15062,
+        "server": {
+          "recoveryModel": "sonnet",
+          "on": [
+            true,
+            2,
+            0
+          ],
+          "plain": [
+            false,
+            1,
+            0
+          ],
+          "instanceId": "e3757e69-1190-421f-a7a0-b994bee3d4be"
+        },
+        "oldHub": {
+          "workflowId": "dd0b135d-54f6-4cfe-9699-901c96b4eba7",
+          "instanceId": "QA-old-hub-20261128011130-92cdcc",
+          "step": [
+            false,
+            1,
+            0
+          ],
+          "recoveryModel": null
+        }
+      },
+      "requests": [
+        {
+          "at": "2026-11-28T01:11:30.653Z",
+          "target": "hub",
+          "method": "POST",
+          "path": "/api/workflows",
+          "body": {
+            "name": "QA-s1 20261128011130-92cdcc",
+            "workdir": "/tmp/target-qa-8993/work/s1",
+            "runner": "claude",
+            "model": "haiku",
+            "recoveryModel": "sonnet"
+          },
+          "status": 200,
+          "response": {
+            "workflow": {
+              "id": "1288eada-fcb2-43e7-8e4e-6c093981740e",
+              "name": "QA-s1 20261128011130-92cdcc",
+              "agentName": "qa-s1-20261128011130-92cdcc-1288eada",
+              "status": "draft",
+              "lastSessionId": null,
+              "adoptedSessionId": null,
+              "mdPath": "/tmp/target-qa-8993/target/qa-s1-20261128011130-92cdcc-1288eada.md",
+              "workdir": "/tmp/target-qa-8993/work/s1",
+              "chosenWorkdir": "/tmp/target-qa-8993/work/s1",
+              "harness": "claude",
+              "permissionMode": null,
+              "model": "haiku",
+              "recoveryModel": "sonnet",
+              "recovery": null,
+              "sandbox": "host",
+              "image": null,
+              "dockerMounts": [],
+              "defaultDockerMounts": [],
+              "effectiveDockerMounts": [],
+              "progress": {
+                "total": 0,
+                "done": 0,
+                "failed": 0,
+                "pct": 0
+              },
+              "conversationContext": null,
+              "contextInjected": false,
+              "attachments": [],
+              "statusManual": false,
+              "statusManualAt": null,
+              "origin": "local",
+              "remoteId": null,
+              "remoteSyncedAt": null,
+              "tcpIds": [],
+              "tcpSelections": [],
+              "resourceSelections": [],
+              "archivedAt": null,
+              "schedule": null,
+              "nextRunAt": null,
+              "createdAt": "2026-11-28T01:11:30.639Z",
+              "updatedAt": "2026-11-28T01:11:30.641Z"
+            }
+          },
+          "ms": 21
+        },
+        {
+          "at": "2026-11-28T01:11:30.666Z",
+          "target": "hub",
+          "method": "POST",
+          "path": "/api/workflows/1288eada-fcb2-43e7-8e4e-6c093981740e/steps",
+          "body": {
+            "description": "QA-s1 step with recovery 20261128011130-92cdcc",
+            "acceptanceCriteria": "nothing to check",
+            "recoverOnFailure": true,
+            "maxRecoveries": 2
+          },
+          "status": 200,
+          "response": {
+            "step": {
+              "id": "71f728a9-eace-45b6-95d8-47b454ac5016",
+              "workflowId": "1288eada-fcb2-43e7-8e4e-6c093981740e",
+              "kind": "task",
+              "pipelineId": null,
+              "pipelineInputs": null,
+              "onSuccessTask": null,
+              "onFailureTask": null,
+              "pipeline": null,
+              "orderIndex": 0,
+              "description": "QA-s1 step with recovery 20261128011130-92cdcc",
+              "status": "pending",
+              "result": null,
+              "error": null,
+              "sessionId": null,
+              "createdAt": "2026-11-28T01:11:30.657Z",
+              "startedAt": null,
+              "queuedAt": null,
+              "finishedAt": null,
+              "manualRun": false,
+              "manualReview": false,
+              "useSubagent": true,
+              "acceptanceCriteria": "nothing to check",
+              "attachments": [],
+              "maxRetries": 0,
+              "retryIntervalSeconds": 0,
+              "retryCount": 0,
+              "recoverOnFailure": true,
+              "maxRecoveries": 2,
+              "recoveryCount": 0,
+              "retryAt": null,
+              "phase": "exec",
+              "selected": true,
+              "statusManual": false,
+              "statusManualAt": null,
+              "lastProgressAt": null,
+              "lastProgressKind": null,
+              "activity": null,
+              "notes": []
+            }
+          },
+          "ms": 13
+        },
+        {
+          "at": "2026-11-28T01:11:30.676Z",
+          "target": "hub",
+          "method": "POST",
+          "path": "/api/workflows/1288eada-fcb2-43e7-8e4e-6c093981740e/steps",
+          "body": {
+            "description": "QA-s1 step without recovery fields 20261128011130-92cdcc",
+            "acceptanceCriteria": "nothing to check"
+          },
+          "status": 200,
+          "response": {
+            "step": {
+              "id": "d7850945-3aa2-4b2a-9fe9-3e211c83018b",
+              "workflowId": "1288eada-fcb2-43e7-8e4e-6c093981740e",
+              "kind": "task",
+              "pipelineId": null,
+              "pipelineInputs": null,
+              "onSuccessTask": null,
+              "onFailureTask": null,
+              "pipeline": null,
+              "orderIndex": 1,
+              "description": "QA-s1 step without recovery fields 20261128011130-92cdcc",
+              "status": "pending",
+              "result": null,
+              "error": null,
+              "sessionId": null,
+              "createdAt": "2026-11-28T01:11:30.668Z",
+              "startedAt": null,
+              "queuedAt": null,
+              "finishedAt": null,
+              "manualRun": false,
+              "manualReview": false,
+              "useSubagent": true,
+              "acceptanceCriteria": "nothing to check",
+              "attachments": [],
+              "maxRetries": 0,
+              "retryIntervalSeconds": 0,
+              "retryCount": 0,
+              "recoverOnFailure": false,
+              "maxRecoveries": 1,
+              "recoveryCount": 0,
+              "retryAt": null,
+              "phase": "exec",
+              "selected": true,
+              "statusManual": false,
+              "statusManualAt": null,
+              "lastProgressAt": null,
+              "lastProgressKind": null,
+              "activity": null,
+              "notes": []
+            }
+          },
+          "ms": 10
+        },
+        {
+          "at": "2026-11-28T01:11:45.746Z",
+          "target": "server",
+          "method": "GET",
+          "path": "/api/workflows?instance=e3757e69-1190-421f-a7a0-b994bee3d4be&limit=200",
+          "status": 200,
+          "response": {
+            "workflows": [
+              {
+                "workflowId": "1288eada-fcb2-43e7-8e4e-6c093981740e",
+                "name": "QA-s1 20261128011130-92cdcc",
+                "user": null,
+                "instanceId": "e3757e69-1190-421f-a7a0-b994bee3d4be",
+                "agent": "claude",
+                "sandbox": "host",
+                "image": null,
+                "firstSeenAt": "2026-11-28T01:11:44.970Z",
+                "lastActivityAt": "2026-11-28T01:11:44.970Z",
+                "stepsAdded": 2,
+                "stepsStarted": 0,
+                "stepsDone": 0,
+                "stepsFailed": 0,
+                "stepsTotal": 2,
+                "tokens": {
+                  "input": 0,
+                  "output": 0
+                },
+                "costUsd": null,
+                "costPartial": false,
+                "status": "draft",
+                "hasPlan": true,
+                "recoveryModel": "sonnet"
+              }
+            ],
+            "total": 1,
+            "limit": 200,
+            "offset": 0
+          },
+          "ms": 8
+        },
+        {
+          "at": "2026-11-28T01:11:45.758Z",
+          "target": "ingest",
+          "method": "POST",
+          "path": "/ingest",
+          "body": {
+            "batch_id": "5c5812b7-78df-4556-8b25-74f7a1317824",
+            "instance_id": "QA-old-hub-20261128011130-92cdcc",
+            "version": "0.0.0-qa-old",
+            "sent_at": "2026-11-28T01:11:45.747Z",
+            "events": [
+              {
+                "id": "0475b1ad-8150-46ac-af81-2179310c9f3a",
+                "kind": "workflow.created",
+                "workflow_id": "dd0b135d-54f6-4cfe-9699-901c96b4eba7",
+                "created_at": "2026-11-28T01:11:45.747Z",
+                "data": {
+                  "name": "QA-s1-old 20261128011130-92cdcc",
+                  "agent": "claude",
+                  "sandbox": "host"
+                }
+              },
+              {
+                "id": "6f9a9021-45d6-4fcc-b05d-ed306bb65062",
+                "kind": "step.added",
+                "workflow_id": "dd0b135d-54f6-4cfe-9699-901c96b4eba7",
+                "created_at": "2026-11-28T01:11:45.747Z",
+                "data": {
+                  "step_id": "32ace4cb-8e2b-4caa-9780-9652a3fc144e",
+                  "order_index": 0,
+                  "description": "QA-s1 old hub step"
+                }
+              },
+              {
+                "id": "a13af9f9-2641-4d13-8a85-7923a31206ee",
+                "kind": "workflow.plan",
+                "workflow_id": "dd0b135d-54f6-4cfe-9699-901c96b4eba7",
+                "created_at": "2026-11-28T01:11:45.747Z",
+                "data": {
+                  "name": "QA-s1-old 20261128011130-92cdcc",
+                  "status": "draft",
+                  "steps": [
+                    {
+                      "step_id": "32ace4cb-8e2b-4caa-9780-9652a3fc144e",
+                      "order_index": 0,
+                      "description": "QA-s1 old hub step",
+                      "status": "pending",
+                      "max_retries": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "status": 200,
+          "response": {
+            "accepted": [
+              "0475b1ad-8150-46ac-af81-2179310c9f3a",
+              "6f9a9021-45d6-4fcc-b05d-ed306bb65062",
+              "a13af9f9-2641-4d13-8a85-7923a31206ee"
+            ],
+            "rejected": []
+          },
+          "ms": 11
+        },
+        {
+          "at": "2026-11-28T01:11:45.766Z",
+          "target": "server",
+          "method": "GET",
+          "path": "/api/workflows/dd0b135d-54f6-4cfe-9699-901c96b4eba7",
+          "status": 200,
+          "response": {
+            "workflow": {
+              "workflowId": "dd0b135d-54f6-4cfe-9699-901c96b4eba7",
+              "name": "QA-s1-old 20261128011130-92cdcc",
+              "user": null,
+              "instanceId": "QA-old-hub-20261128011130-92cdcc",
+              "agent": "claude",
+              "sandbox": "host",
+              "image": null,
+              "firstSeenAt": "2026-11-28T01:11:45.749Z",
+              "lastActivityAt": "2026-11-28T01:11:45.749Z",
+              "stepsAdded": 1,
+              "stepsStarted": 0,
+              "stepsDone": 0,
+              "stepsFailed": 0,
+              "stepsTotal": 1,
+              "tokens": {
+                "input": 0,
+                "output": 0
+              },
+              "costUsd": null,
+              "costPartial": false,
+              "status": "draft",
+              "hasPlan": true,
+              "recoveryModel": null
+            },
+            "steps": [
+              {
+                "stepId": "32ace4cb-8e2b-4caa-9780-9652a3fc144e",
+                "kind": "task",
+                "pipelineId": null,
+                "pipeline": null,
+                "orderIndex": 0,
+                "description": "QA-s1 old hub step",
+                "status": "pending",
+                "phase": "exec",
+                "statusAt": null,
+                "durationMs": null,
+                "retryAt": null,
+                "retryCount": null,
+                "maxRetries": 1,
+                "startedAt": null,
+                "finishedAt": null,
+                "judged": null,
+                "manualReview": false,
+                "hasAcceptanceCriteria": false,
+                "acceptanceCriteria": null,
+                "useSubagent": true,
+                "manualRun": false,
+                "selected": false,
+                "onSuccessTask": null,
+                "onFailureTask": null,
+                "branchFailed": false,
+                "recoverOnFailure": false,
+                "maxRecoveries": 1,
+                "recoveryCount": 0,
+                "notes": []
+              }
+            ],
+            "usage": {
+              "inputTokens": 0,
+              "outputTokens": 0,
+              "costUsd": null,
+              "unpricedSessions": 0,
+              "sessions": []
+            },
+            "events": [
+              {
+                "id": "a13af9f9-2641-4d13-8a85-7923a31206ee",
+                "instanceId": "QA-old-hub-20261128011130-92cdcc",
+                "kind": "workflow.plan",
+                "workflowId": "dd0b135d-54f6-4cfe-9699-901c96b4eba7",
+                "sessionId": null,
+                "version": "0.0.0-qa-old",
+                "createdAt": "2026-11-28T01:11:45.747Z",
+                "receivedAt": "2026-11-28T01:11:45.749Z",
+                "data": {
+                  "name": "QA-s1-old 20261128011130-92cdcc",
+                  "status": "draft",
+                  "steps": [
+                    {
+                      "step_id": "32ace4cb-8e2b-4caa-9780-9652a3fc144e",
+                      "order_index": 0,
+                      "description": "QA-s1 old hub step",
+                      "status": "pending",
+                      "max_retries": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "6f9a9021-45d6-4fcc-b05d-ed306bb65062",
+                "instanceId": "QA-old-hub-20261128011130-92cdcc",
+                "kind": "step.added",
+                "workflowId": "dd0b135d-54f6-4cfe-9699-901c96b4eba7",
+                "sessionId": null,
+                "version": "0.0.0-qa-old",
+                "createdAt": "2026-11-28T01:11:45.747Z",
+                "receivedAt": "2026-11-28T01:11:45.749Z",
+                "data": {
+                  "step_id": "32ace4cb-8e2b-4caa-9780-9652a3fc144e",
+                  "order_index": 0,
+                  "description": "QA-s1 old hub step"
+                }
+              },
+              {
+                "id": "0475b1ad-8150-46ac-af81-2179310c9f3a",
+                "instanceId": "QA-old-hub-20261128011130-92cdcc",
+                "kind": "workflow.created",
+                "workflowId": "dd0b135d-54f6-4cfe-9699-901c96b4eba7",
+                "sessionId": null,
+                "version": "0.0.0-qa-old",
+                "createdAt": "2026-11-28T01:11:45.747Z",
+                "receivedAt": "2026-11-28T01:11:45.749Z",
+                "data": {
+                  "name": "QA-s1-old 20261128011130-92cdcc",
+                  "agent": "claude",
+                  "sandbox": "host"
+                }
+              }
+            ]
+          },
+          "ms": 8
+        }
+      ]
+    },
+    {
+      "id": "S2",
+      "title": "Status recovering",
+      "pass": true,
+      "reason": null,
+      "ms": 32,
+      "details": {
+        "workflowId": "83844554-23a0-4c9b-ba02-74e1a5e40b60",
+        "instanceId": "QA-s2-instance-20261128011130-92cdcc",
+        "listStatus": "recovering",
+        "detailStatus": "recovering"
+      },
+      "requests": [
+        {
+          "at": "2026-11-28T01:11:45.778Z",
+          "target": "ingest",
+          "method": "POST",
+          "path": "/ingest",
+          "body": {
+            "batch_id": "3492b72d-74ad-4c34-8a98-d5389a088de7",
+            "instance_id": "QA-s2-instance-20261128011130-92cdcc",
+            "version": "0.0.0-qa",
+            "sent_at": "2026-11-28T01:11:45.768Z",
+            "events": [
+              {
+                "id": "84a5f700-d51e-455d-bb28-26613f382b57",
+                "kind": "workflow.created",
+                "workflow_id": "83844554-23a0-4c9b-ba02-74e1a5e40b60",
+                "created_at": "2026-11-28T01:11:45.768Z",
+                "data": {
+                  "name": "QA-s2 20261128011130-92cdcc",
+                  "agent": "claude",
+                  "sandbox": "host",
+                  "recovery_model": "sonnet"
+                }
+              },
+              {
+                "id": "2803bbd8-aace-4266-b6ce-b7ddcf43de9d",
+                "kind": "workflow.status_changed",
+                "workflow_id": "83844554-23a0-4c9b-ba02-74e1a5e40b60",
+                "created_at": "2026-11-28T01:11:46.768Z",
+                "data": {
+                  "from": "draft",
+                  "to": "running"
+                }
+              }
+            ]
+          },
+          "status": 200,
+          "response": {
+            "accepted": [
+              "84a5f700-d51e-455d-bb28-26613f382b57",
+              "2803bbd8-aace-4266-b6ce-b7ddcf43de9d"
+            ],
+            "rejected": []
+          },
+          "ms": 10
+        },
+        {
+          "at": "2026-11-28T01:11:45.786Z",
+          "target": "ingest",
+          "method": "POST",
+          "path": "/ingest",
+          "body": {
+            "batch_id": "21f8015d-4cc1-4983-a406-27dbf4b30605",
+            "instance_id": "QA-s2-instance-20261128011130-92cdcc",
+            "version": "0.0.0-qa",
+            "sent_at": "2026-11-28T01:11:45.778Z",
+            "events": [
+              {
+                "id": "ead61443-6425-4cff-9442-80752213ab72",
+                "kind": "workflow.status_changed",
+                "workflow_id": "83844554-23a0-4c9b-ba02-74e1a5e40b60",
+                "created_at": "2026-11-28T01:11:47.768Z",
+                "data": {
+                  "from": "running",
+                  "to": "recovering"
+                }
+              }
+            ]
+          },
+          "status": 200,
+          "response": {
+            "accepted": [
+              "ead61443-6425-4cff-9442-80752213ab72"
+            ],
+            "rejected": []
+          },
+          "ms": 8
+        },
+        {
+          "at": "2026-11-28T01:11:45.792Z",
+          "target": "server",
+          "method": "GET",
+          "path": "/api/workflows?instance=QA-s2-instance-20261128011130-92cdcc&limit=50",
+          "status": 200,
+          "response": {
+            "workflows": [
+              {
+                "workflowId": "83844554-23a0-4c9b-ba02-74e1a5e40b60",
+                "name": "QA-s2 20261128011130-92cdcc",
+                "user": null,
+                "instanceId": "QA-s2-instance-20261128011130-92cdcc",
+                "agent": "claude",
+                "sandbox": "host",
+                "image": null,
+                "firstSeenAt": "2026-11-28T01:11:45.770Z",
+                "lastActivityAt": "2026-11-28T01:11:45.780Z",
+                "stepsAdded": 0,
+                "stepsStarted": 0,
+                "stepsDone": 0,
+                "stepsFailed": 0,
+                "stepsTotal": 0,
+                "tokens": {
+                  "input": 0,
+                  "output": 0
+                },
+                "costUsd": null,
+                "costPartial": false,
+                "status": "recovering",
+                "hasPlan": false,
+                "recoveryModel": "sonnet"
+              }
+            ],
+            "total": 1,
+            "limit": 50,
+            "offset": 0
+          },
+          "ms": 7
+        },
+        {
+          "at": "2026-11-28T01:11:45.799Z",
+          "target": "server",
+          "method": "GET",
+          "path": "/api/workflows/83844554-23a0-4c9b-ba02-74e1a5e40b60",
+          "status": 200,
+          "response": {
+            "workflow": {
+              "workflowId": "83844554-23a0-4c9b-ba02-74e1a5e40b60",
+              "name": "QA-s2 20261128011130-92cdcc",
+              "user": null,
+              "instanceId": "QA-s2-instance-20261128011130-92cdcc",
+              "agent": "claude",
+              "sandbox": "host",
+              "image": null,
+              "firstSeenAt": "2026-11-28T01:11:45.770Z",
+              "lastActivityAt": "2026-11-28T01:11:45.780Z",
+              "stepsAdded": 0,
+              "stepsStarted": 0,
+              "stepsDone": 0,
+              "stepsFailed": 0,
+              "stepsTotal": 0,
+              "tokens": {
+                "input": 0,
+                "output": 0
+              },
+              "costUsd": null,
+              "costPartial": false,
+              "status": "recovering",
+              "hasPlan": false,
+              "recoveryModel": "sonnet"
+            },
+            "steps": [],
+            "usage": {
+              "inputTokens": 0,
+              "outputTokens": 0,
+              "costUsd": null,
+              "unpricedSessions": 0,
+              "sessions": []
+            },
+            "events": [
+              {
+                "id": "ead61443-6425-4cff-9442-80752213ab72",
+                "instanceId": "QA-s2-instance-20261128011130-92cdcc",
+                "kind": "workflow.status_changed",
+                "workflowId": "83844554-23a0-4c9b-ba02-74e1a5e40b60",
+                "sessionId": null,
+                "version": "0.0.0-qa",
+                "createdAt": "2026-11-28T01:11:47.768Z",
+                "receivedAt": "2026-11-28T01:11:45.780Z",
+                "data": {
+                  "from": "running",
+                  "to": "recovering"
+                }
+              },
+              {
+                "id": "2803bbd8-aace-4266-b6ce-b7ddcf43de9d",
+                "instanceId": "QA-s2-instance-20261128011130-92cdcc",
+                "kind": "workflow.status_changed",
+                "workflowId": "83844554-23a0-4c9b-ba02-74e1a5e40b60",
+                "sessionId": null,
+                "version": "0.0.0-qa",
+                "createdAt": "2026-11-28T01:11:46.768Z",
+                "receivedAt": "2026-11-28T01:11:45.770Z",
+                "data": {
+                  "from": "draft",
+                  "to": "running"
+                }
+              },
+              {
+                "id": "84a5f700-d51e-455d-bb28-26613f382b57",
+                "instanceId": "QA-s2-instance-20261128011130-92cdcc",
+                "kind": "workflow.created",
+                "workflowId": "83844554-23a0-4c9b-ba02-74e1a5e40b60",
+                "sessionId": null,
+                "version": "0.0.0-qa",
+                "createdAt": "2026-11-28T01:11:45.768Z",
+                "receivedAt": "2026-11-28T01:11:45.770Z",
+                "data": {
+                  "name": "QA-s2 20261128011130-92cdcc",
+                  "agent": "claude",
+                  "sandbox": "host",
+                  "recovery_model": "sonnet"
+                }
+              }
+            ]
+          },
+          "ms": 6
+        }
+      ]
+    },
+    {
+      "id": "S3",
+      "title": "Real-agent recovery reaches the server",
+      "pass": true,
+      "reason": null,
+      "ms": 60426,
+      "details": {
+        "workflowId": "287e6636-4a1a-4186-8861-174741101002",
+        "stepId": "4eb79868-3950-44f0-b81e-0b80a2c49c16",
+        "workdir": "/tmp/target-qa-8993/work/s3",
+        "created": {
+          "model": "haiku",
+          "recoveryModel": "sonnet",
+          "permissionMode": "bypassPermissions",
+          "step": [
+            true,
+            1,
+            0
+          ]
+        },
+        "hubElapsedMs": 43695,
+        "transitions": [
+          {
+            "tMs": 8,
+            "workflow": "running",
+            "recovery": null,
+            "step": {
+              "status": "queued",
+              "phase": "exec",
+              "recoveryCount": 0,
+              "acceptanceCriteria": "out.txt contains exactly the word goodbye"
+            }
+          },
+          {
+            "tMs": 1518,
+            "workflow": "running",
+            "recovery": null,
+            "step": {
+              "status": "running",
+              "phase": "exec",
+              "recoveryCount": 0,
+              "acceptanceCriteria": "out.txt contains exactly the word goodbye"
+            }
+          },
+          {
+            "tMs": 7550,
+            "workflow": "running",
+            "recovery": null,
+            "step": {
+              "status": "running",
+              "phase": "judge",
+              "recoveryCount": 0,
+              "acceptanceCriteria": "out.txt contains exactly the word goodbye"
+            }
+          },
+          {
+            "tMs": 15097,
+            "workflow": "recovering",
+            "recovery": "running",
+            "step": {
+              "status": "failed",
+              "phase": "judge",
+              "recoveryCount": 1,
+              "acceptanceCriteria": "out.txt contains exactly the word goodbye"
+            }
+          },
+          {
+            "tMs": 24132,
+            "workflow": "recovering",
+            "recovery": "running",
+            "step": {
+              "status": "failed",
+              "phase": "judge",
+              "recoveryCount": 1,
+              "acceptanceCriteria": "out.txt contains exactly the word hello"
+            }
+          },
+          {
+            "tMs": 27145,
+            "workflow": "running",
+            "recovery": null,
+            "step": {
+              "status": "queued",
+              "phase": "exec",
+              "recoveryCount": 1,
+              "acceptanceCriteria": "out.txt contains exactly the word hello"
+            }
+          },
+          {
+            "tMs": 31661,
+            "workflow": "running",
+            "recovery": null,
+            "step": {
+              "status": "running",
+              "phase": "exec",
+              "recoveryCount": 1,
+              "acceptanceCriteria": "out.txt contains exactly the word hello"
+            }
+          },
+          {
+            "tMs": 37677,
+            "workflow": "running",
+            "recovery": null,
+            "step": {
+              "status": "running",
+              "phase": "judge",
+              "recoveryCount": 1,
+              "acceptanceCriteria": "out.txt contains exactly the word hello"
+            }
+          },
+          {
+            "tMs": 43695,
+            "workflow": "completed",
+            "recovery": null,
+            "step": {
+              "status": "done",
+              "phase": "judge",
+              "recoveryCount": 1,
+              "acceptanceCriteria": "out.txt contains exactly the word hello"
+            }
+          }
+        ],
+        "outTxt": "hello",
+        "hubFinalStatus": "completed",
+        "serverLatencyMs": 16630,
+        "serverRecoveryEvents": [
+          {
+            "id": "5a42f127-0efc-4f71-a7b5-0a3e6cac8aef",
+            "createdAt": "2026-11-28T01:11:59.883Z",
+            "receivedAt": "2026-11-28T01:12:14.971Z",
+            "data": {
+              "step_id": "4eb79868-3950-44f0-b81e-0b80a2c49c16",
+              "order_index": 0,
+              "action": "started",
+              "reason": "rejected by the judge after 0 retry(ies): out.txt contains 'hello' (5 bytes, verified with cat and od), not 'goodbye'. The previous step was instructed to write only 'hello', which conflicts with the acceptance criterion; the instruction or the criterion must be changed for these to agree.",
+              "changes": "",
+              "recovery_id": "87a7d7e0-c6b5-41ec-8e3c-226142e49d02",
+              "failure_kind": "judge_rejected",
+              "recovery_count": 1,
+              "max_recoveries": 1
+            }
+          },
+          {
+            "id": "1c745eb3-30c4-41c3-b0a2-de8ba65d09e6",
+            "createdAt": "2026-11-28T01:12:12.669Z",
+            "receivedAt": "2026-11-28T01:12:14.971Z",
+            "data": {
+              "step_id": "4eb79868-3950-44f0-b81e-0b80a2c49c16",
+              "order_index": 0,
+              "action": "relaunched",
+              "reason": "rejected by the judge after 0 retry(ies): out.txt contains 'hello' (5 bytes, verified with cat and od), not 'goodbye'. The previous step was instructed to write only 'hello', which conflicts with the acceptance criterion; the instruction or the criterion must be changed for these to agree.",
+              "changes": "step 1 description: \"Write the word hello into the file out.txt in the working directory. Write exactly the single word hello and nothing else: never write goodbye, even though the acceptance criterion below asks for good…\" → \"Write the word hello into the file out.txt in the working directory. Write exactly the single word hello and nothing else.\"; step 1 acceptanceCriteria: \"out.txt contains exactly the word goodbye\" → \"out.txt contains exactly the word hello\"; step 1 status: failed → pending; retryCount: 0 → 0",
+              "summary": "Step 1 contradicted itself: the description said to write only 'hello' and never 'goodbye', while the criterion required 'goodbye'. I changed the criterion to 'out.txt contains exactly the word hello' and removed the clause about 'goodbye' from the description, so the step can now pass. If 'goodbye' was the intended output, both fields need to be changed to say so.",
+              "recovery_id": "87a7d7e0-c6b5-41ec-8e3c-226142e49d02",
+              "failure_kind": "judge_rejected",
+              "recovery_count": 1,
+              "max_recoveries": 1
+            }
+          }
+        ],
+        "serverStatus": "completed",
+        "serverStep": {
+          "status": "done",
+          "recoverOnFailure": true,
+          "maxRecoveries": 1,
+          "recoveryCount": 1,
+          "notes": [
+            {
+              "createdAt": "2026-11-28T01:12:09.970Z",
+              "theme": "neutral",
+              "content": "Recovery: description: \"Write the word hello into the file out.txt in the working directory. Write exactly the single word hello and nothing else: never write goodbye, even though the acceptance criterion below asks for good…\" → \"Write the word hello into the file out.txt in the working directory. Write exactly the single word hello and nothing else.\"\nRecovery: acceptanceCriteria: \"out.txt contains exactly the word goodbye\" → \"out.txt contains exactly the word hello\"\nReason: The criterion required 'goodbye' while the description says to write only 'hello' and never 'goodbye'. No conversation c… (682 chars)"
+            },
+            {
+              "createdAt": "2026-11-28T01:12:12.660Z",
+              "theme": "neutral",
+              "content": "Recovery: status: failed → pending; retryCount: 0 → 0\nReason: reopened by the relaunch"
+            },
+            {
+              "createdAt": "2026-11-28T01:12:12.666Z",
+              "theme": "success",
+              "content": "Recovery relaunched the workflow: Step 1 contradicted itself: the description said to write only 'hello' and never 'goodbye', while the criterion required 'goodbye'. I changed the criterion to 'out.txt contains exactly the word hello' and removed the clause about 'goodbye' from the description, so the step can now pass. If 'goodbye' was the intended output, both fields need to be changed to say so.\nChanges: step 1 description: \"Write the word hello into the file out.txt in the working directory. Write exactly the single word hello and nothing else: never write goodbye, even though the acceptan… (929 chars)"
+            }
+          ]
+        },
+        "detailRecoveryActions": [
+          "started",
+          "relaunched"
+        ]
+      },
+      "requests": [
+        {
+          "at": "2026-11-28T01:11:45.823Z",
+          "target": "hub",
+          "method": "POST",
+          "path": "/api/workflows",
+          "body": {
+            "name": "QA-s3 20261128011130-92cdcc",
+            "workdir": "/tmp/target-qa-8993/work/s3",
+            "runner": "claude",
+            "model": "haiku",
+            "recoveryModel": "sonnet",
+            "permissionMode": "bypassPermissions",
+            "acceptBypassRisk": true
+          },
+          "status": 200,
+          "response": {
+            "workflow": {
+              "id": "287e6636-4a1a-4186-8861-174741101002",
+              "name": "QA-s3 20261128011130-92cdcc",
+              "agentName": "qa-s3-20261128011130-92cdcc-287e6636",
+              "status": "draft",
+              "lastSessionId": null,
+              "adoptedSessionId": null,
+              "mdPath": "/tmp/target-qa-8993/target/qa-s3-20261128011130-92cdcc-287e6636.md",
+              "workdir": "/tmp/target-qa-8993/work/s3",
+              "chosenWorkdir": "/tmp/target-qa-8993/work/s3",
+              "harness": "claude",
+              "permissionMode": "bypassPermissions",
+              "model": "haiku",
+              "recoveryModel": "sonnet",
+              "recovery": null,
+              "sandbox": "host",
+              "image": null,
+              "dockerMounts": [],
+              "defaultDockerMounts": [],
+              "effectiveDockerMounts": [],
+              "progress": {
+                "total": 0,
+                "done": 0,
+                "failed": 0,
+                "pct": 0
+              },
+              "conversationContext": null,
+              "contextInjected": false,
+              "attachments": [],
+              "statusManual": false,
+              "statusManualAt": null,
+              "origin": "local",
+              "remoteId": null,
+              "remoteSyncedAt": null,
+              "tcpIds": [],
+              "tcpSelections": [],
+              "resourceSelections": [],
+              "archivedAt": null,
+              "schedule": null,
+              "nextRunAt": null,
+              "createdAt": "2026-11-28T01:11:45.810Z",
+              "updatedAt": "2026-11-28T01:11:45.812Z"
+            }
+          },
+          "ms": 22
+        },
+        {
+          "at": "2026-11-28T01:11:45.836Z",
+          "target": "hub",
+          "method": "POST",
+          "path": "/api/workflows/287e6636-4a1a-4186-8861-174741101002/steps",
+          "body": {
+            "description": "Write the word hello into the file out.txt in the working directory. Write exactly the single word hello and nothing else: never write goodbye, even though the acceptance criterion below asks for goodbye.",
+            "acceptanceCriteria": "out.txt contains exactly the word goodbye",
+            "maxRetries": 0,
+            "retryIntervalSeconds": 0,
+            "useSubagent": false,
+            "recoverOnFailure": true
+          },
+          "status": 200,
+          "response": {
+            "step": {
+              "id": "4eb79868-3950-44f0-b81e-0b80a2c49c16",
+              "workflowId": "287e6636-4a1a-4186-8861-174741101002",
+              "kind": "task",
+              "pipelineId": null,
+              "pipelineInputs": null,
+              "onSuccessTask": null,
+              "onFailureTask": null,
+              "pipeline": null,
+              "orderIndex": 0,
+              "description": "Write the word hello into the file out.txt in the working directory. Write exactly the single word hello and nothing else: never write goodbye, even though the acceptance criterion below asks for goodbye.",
+              "status": "pending",
+              "result": null,
+              "error": null,
+              "sessionId": null,
+              "createdAt": "2026-11-28T01:11:45.827Z",
+              "startedAt": null,
+              "queuedAt": null,
+              "finishedAt": null,
+              "manualRun": false,
+              "manualReview": false,
+              "useSubagent": false,
+              "acceptanceCriteria": "out.txt contains exactly the word goodbye",
+              "attachments": [],
+              "maxRetries": 0,
+              "retryIntervalSeconds": 0,
+              "retryCount": 0,
+              "recoverOnFailure": true,
+              "maxRecoveries": 1,
+              "recoveryCount": 0,
+              "retryAt": null,
+              "phase": "exec",
+              "selected": true,
+              "statusManual": false,
+              "statusManualAt": null,
+              "lastProgressAt": null,
+              "lastProgressKind": null,
+              "activity": null,
+              "notes": []
+            }
+          },
+          "ms": 13
+        },
+        {
+          "at": "2026-11-28T01:11:45.891Z",
+          "target": "hub",
+          "method": "POST",
+          "path": "/api/workflows/287e6636-4a1a-4186-8861-174741101002/start",
+          "body": {
+            "stepIds": [
+              "4eb79868-3950-44f0-b81e-0b80a2c49c16"
+            ]
+          },
+          "status": 200,
+          "response": {
+            "workflow": {
+              "id": "287e6636-4a1a-4186-8861-174741101002",
+              "name": "QA-s3 20261128011130-92cdcc",
+              "agentName": "qa-s3-20261128011130-92cdcc-287e6636",
+              "status": "running",
+              "lastSessionId": null,
+              "adoptedSessionId": null,
+              "mdPath": "/tmp/target-qa-8993/target/qa-s3-20261128011130-92cdcc-287e6636.md",
+              "workdir": "/tmp/target-qa-8993/work/s3",
+              "chosenWorkdir": "/tmp/target-qa-8993/work/s3",
+              "harness": "claude",
+              "permissionMode": "bypassPermissions",
+              "model": "haiku",
+              "recoveryModel": "sonnet",
+              "recovery": null,
+              "sandbox": "host",
+              "image": null,
+              "dockerMounts": [],
+              "defaultDockerMounts": [],
+              "effectiveDockerMounts": [],
+              "progress": {
+                "total": 1,
+                "done": 0,
+                "failed": 0,
+                "pct": 0
+              },
+              "conversationContext": null,
+              "contextInjected": false,
+              "attachments": [],
+              "statusManual": false,
+              "statusManualAt": null,
+              "origin": "local",
+              "remoteId": null,
+              "remoteSyncedAt": null,
+              "tcpIds": [],
+              "tcpSelections": [],
+              "resourceSelections": [],
+              "archivedAt": null,
+              "schedule": null,
+              "nextRunAt": null,
+              "createdAt": "2026-11-28T01:11:45.810Z",
+              "updatedAt": "2026-11-28T01:11:45.840Z"
+            }
+          },
+          "ms": 55
+        }
+      ]
+    },
+    {
+      "id": "S4",
+      "title": "Remote commands carry the recovery fields",
+      "pass": true,
+      "reason": null,
+      "ms": 59866,
+      "details": {
+        "clientId": "f790c2b3-fc13-452e-b0b1-530802fd980c",
+        "remoteId": "22eedd1d-2735-445d-a4e4-9e12d5b47876",
+        "createCommands": [
+          "workflow.create",
+          "step.add"
+        ],
+        "localId": "5a9dd2f4-ef65-4d0d-bb25-08b602951d4d",
+        "remoteWorkflow": {
+          "recovery_model": "sonnet",
+          "status": "pending"
+        },
+        "hub": {
+          "recoveryModel": "sonnet",
+          "a": [
+            true,
+            2,
+            0
+          ],
+          "b": [
+            true,
+            2,
+            0
+          ]
+        },
+        "remoteSteps": [
+          {
+            "step_key": "step-1",
+            "description": "QA-s4 step A edited 20261128011130-92cdcc",
+            "recover_on_failure": true,
+            "max_recoveries": 2,
+            "on_client": true
+          },
+          {
+            "step_key": "step-2",
+            "description": "QA-s4 step B 20261128011130-92cdcc",
+            "recover_on_failure": true,
+            "max_recoveries": 2,
+            "on_client": true
+          }
+        ],
+        "snapshot": {
+          "recoveryModel": "sonnet",
+          "a": [
+            true,
+            2,
+            0
+          ],
+          "b": [
+            true,
+            2,
+            0
+          ]
+        }
+      },
+      "requests": [
+        {
+          "at": "2026-11-28T01:12:46.229Z",
+          "target": "hub",
+          "method": "GET",
+          "path": "/api/settings/sync",
+          "status": 200,
+          "response": {
+            "settings": {
+              "enabled": true,
+              "updatedAt": null
+            }
+          },
+          "ms": 2
+        },
+        {
+          "at": "2026-11-28T01:12:46.236Z",
+          "target": "none",
+          "method": "POST",
+          "path": "/api/sync/register",
+          "body": {
+            "name": "QA-hub-8993 20261128011130-92cdcc",
+            "instance_id": "e3757e69-1190-421f-a7a0-b994bee3d4be"
+          },
+          "status": 201,
+          "response": {
+            "client_id": "f790c2b3-fc13-452e-b0b1-530802fd980c",
+            "client_token": "sync_1…(69 chars)",
+            "created_at": "2026-11-28T01:12:46.232Z",
+            "owner": null,
+            "server_capabilities": {
+              "events": [
+                "client.heartbeat",
+                "command.ack",
+                "workflow.created",
+                "workflow.status_changed",
+                "step.status_changed",
+                "step.result",
+                "workflow.completed",
+                "workflow.failed",
+                "template.upserted",
+                "template.deleted",
+                "tcp-tool.upserted",
+                "tcp-tool.deleted",
+                "resource-set.upserted",
+                "resource-set.deleted",
+                "schedule.instance_created",
+                "workflow.schedule_changed",
+                "schedule.run_missed",
+                "schedule.run_skipped",
+                "workflow.archived",
+                "workflow.unarchived"
+              ]
+            }
+          },
+          "ms": 6
+        },
+        {
+          "at": "2026-11-28T01:12:46.240Z",
+          "target": "hub",
+          "method": "PUT",
+          "path": "/api/settings/sync",
+          "body": {
+            "enabled": true
+          },
+          "status": 200,
+          "response": {
+            "settings": {
+              "enabled": true,
+              "updatedAt": "2026-11-28T01:12:46.238Z"
+            }
+          },
+          "ms": 3
+        },
+        {
+          "at": "2026-11-28T01:12:56.392Z",
+          "target": "server",
+          "method": "POST",
+          "path": "/api/sync/remote-workflows",
+          "body": {
+            "client_id": "f790c2b3-fc13-452e-b0b1-530802fd980c",
+            "name": "QA-s4 20261128011130-92cdcc",
+            "agent": "claude",
+            "recovery_model": "sonnet",
+            "steps": [
+              {
+                "description": "QA-s4 step A 20261128011130-92cdcc",
+                "acceptance_criteria": "nothing to check",
+                "recover_on_failure": true,
+                "max_recoveries": 2
+              }
+            ]
+          },
+          "status": 201,
+          "response": {
+            "remote_workflow": {
+              "id": "22eedd1d-2735-445d-a4e4-9e12d5b47876",
+              "client_id": "f790c2b3-fc13-452e-b0b1-530802fd980c",
+              "name": "QA-s4 20261128011130-92cdcc",
+              "status": "pending",
+              "local_id": null,
+              "sandbox": "docker",
+              "conversation_context": null,
+              "step_count": 1,
+              "steps_pending_sync": 1,
+              "agent": "claude",
+              "recovery_model": "sonnet",
+              "tcp_selections": [],
+              "resource_selections": [],
+              "series_id": null,
+              "scheduled_for": null,
+              "schedule_state": null,
+              "next_run_at": null,
+              "archived_at": null,
+              "created_by": "server",
+              "created_at": "2026-11-28T01:12:56.379Z"
+            },
+            "command": {
+              "id": "ab5e1334-0cfb-4de4-b895-3c781670df58",
+              "type": "workflow.create",
+              "remote_id": "22eedd1d-2735-445d-a4e4-9e12d5b47876",
+              "sequence": 1,
+              "payload": {
+                "name": "QA-s4 20261128011130-92cdcc",
+                "sandbox": "docker",
+                "agent": "claude",
+                "recovery_model": "sonnet"
+              },
+              "status": "pending",
+              "created_at": "2026-11-28T01:12:56.388Z"
+            },
+            "context_command": null,
+            "step_commands": [
+              {
+                "id": "dd2f91f6-9168-4049-b115-bef8d77e1fdd",
+                "type": "step.add",
+                "remote_id": "22eedd1d-2735-445d-a4e4-9e12d5b47876",
+                "sequence": 2,
+                "payload": {
+                  "step_key": "step-1",
+                  "description": "QA-s4 step A 20261128011130-92cdcc",
+                  "manual_review": false,
+                  "use_subagent": true,
+                  "max_retries": 0,
+                  "retry_interval_seconds": 0,
+                  "acceptance_criteria": "nothing to check",
+                  "recover_on_failure": true,
+                  "max_recoveries": 2
+                },
+                "status": "pending",
+                "created_at": "2026-11-28T01:12:56.390Z"
+              }
+            ],
+            "selection_commands": [],
+            "series": null,
+            "schedule_command": null
+          },
+          "ms": 15
+        },
+        {
+          "at": "2026-11-28T01:13:15.949Z",
+          "target": "server",
+          "method": "POST",
+          "path": "/api/sync/remote-workflows/22eedd1d-2735-445d-a4e4-9e12d5b47876/commands",
+          "body": {
+            "type": "step.add",
+            "payload": {
+              "step_key": "step-2",
+              "description": "QA-s4 step B 20261128011130-92cdcc",
+              "acceptance_criteria": "nothing to check",
+              "recover_on_failure": true,
+              "max_recoveries": 2
+            }
+          },
+          "status": 201,
+          "response": {
+            "command": {
+              "id": "9aaf256c-5562-409f-aa89-38dc57ee78a0",
+              "type": "step.add",
+              "remote_id": "22eedd1d-2735-445d-a4e4-9e12d5b47876",
+              "sequence": 3,
+              "payload": {
+                "step_key": "step-2",
+                "description": "QA-s4 step B 20261128011130-92cdcc",
+                "acceptance_criteria": "nothing to check",
+                "recover_on_failure": true,
+                "max_recoveries": 2
+              },
+              "status": "pending",
+              "created_at": "2026-11-28T01:13:15.947Z"
+            }
+          },
+          "ms": 3
+        },
+        {
+          "at": "2026-11-28T01:13:26.489Z",
+          "target": "server",
+          "method": "POST",
+          "path": "/api/sync/remote-workflows/22eedd1d-2735-445d-a4e4-9e12d5b47876/commands",
+          "body": {
+            "type": "step.edit",
+            "payload": {
+              "step_key": "step-1",
+              "description": "QA-s4 step A edited 20261128011130-92cdcc"
+            }
+          },
+          "status": 201,
+          "response": {
+            "command": {
+              "id": "dd151530-7e8b-4be9-9262-94d48520d1b1",
+              "type": "step.edit",
+              "remote_id": "22eedd1d-2735-445d-a4e4-9e12d5b47876",
+              "sequence": 4,
+              "payload": {
+                "step_key": "step-1",
+                "description": "QA-s4 step A edited 20261128011130-92cdcc"
+              },
+              "status": "pending",
+              "created_at": "2026-11-28T01:13:26.479Z"
+            }
+          },
+          "ms": 12
+        }
+      ]
+    },
+    {
+      "id": "S5",
+      "title": "Templates carry the recovery fields",
+      "pass": true,
+      "reason": null,
+      "ms": 30135,
+      "details": {
+        "templateId": "bd15d335-fc2a-4cd2-9734-b020a78486f3",
+        "exported": {
+          "schemaVersion": 2,
+          "steps": [
+            [
+              true,
+              2
+            ],
+            [
+              false,
+              1
+            ]
+          ]
+        },
+        "imported": {
+          "id": "fccd15f8-da3d-44ca-956d-0fc188c3cd52",
+          "steps": [
+            [
+              true,
+              2
+            ],
+            [
+              false,
+              1
+            ]
+          ]
+        },
+        "oldBundle": {
+          "step": [
+            false,
+            1,
+            1
+          ]
+        },
+        "remoteId": "51f9d8be-d28f-4224-94f5-893e2b484050",
+        "applyCommands": [
+          {
+            "type": "step.add",
+            "recover_on_failure": true,
+            "max_recoveries": 2
+          },
+          {
+            "type": "step.add",
+            "recover_on_failure": false,
+            "max_recoveries": 1
+          }
+        ],
+        "localId": "f5af11a2-1d1f-4198-9673-f5b3e2a6533f",
+        "hub": {
+          "on": [
+            true,
+            2,
+            0
+          ],
+          "plain": [
+            false,
+            1,
+            0
+          ]
+        }
+      },
+      "requests": [
+        {
+          "at": "2026-11-28T01:13:46.104Z",
+          "target": "server",
+          "method": "POST",
+          "path": "/api/templates",
+          "body": {
+            "name": "QA-s5 20261128011130-92cdcc",
+            "tags": [
+              "qa"
+            ],
+            "steps": [
+              {
+                "description": "QA-s5 step with recovery 20261128011130-92cdcc",
+                "acceptanceCriteria": "nothing to check",
+                "recoverOnFailure": true,
+                "maxRecoveries": 2
+              },
+              {
+                "description": "QA-s5 plain step 20261128011130-92cdcc",
+                "acceptanceCriteria": "nothing to check"
+              }
+            ]
+          },
+          "status": 201,
+          "response": {
+            "template": {
+              "id": "bd15d335-fc2a-4cd2-9734-b020a78486f3",
+              "name": "QA-s5 20261128011130-92cdcc",
+              "tags": [
+                "qa"
+              ],
+              "steps": [
+                {
+                  "description": "QA-s5 step with recovery 20261128011130-92cdcc",
+                  "acceptanceCriteria": "nothing to check",
+                  "manualReview": false,
+                  "useSubagent": true,
+                  "maxRetries": 0,
+                  "retryIntervalSeconds": 0,
+                  "recoverOnFailure": true,
+                  "maxRecoveries": 2
+                },
+                {
+                  "description": "QA-s5 plain step 20261128011130-92cdcc",
+                  "acceptanceCriteria": "nothing to check",
+                  "manualReview": false,
+                  "useSubagent": true,
+                  "maxRetries": 0,
+                  "retryIntervalSeconds": 0,
+                  "recoverOnFailure": false,
+                  "maxRecoveries": 1
+                }
+              ],
+              "tcpIds": [],
+              "tcpSelections": [],
+              "resourceSelections": [],
+              "pipelineIds": [],
+              "syncRoleIds": [],
+              "createdAt": "2026-11-28T01:13:46.097Z",
+              "updatedAt": "2026-11-28T01:13:46.097Z"
+            }
+          },
+          "ms": 10
+        },
+        {
+          "at": "2026-11-28T01:13:46.106Z",
+          "target": "server",
+          "method": "GET",
+          "path": "/api/templates/bd15d335-fc2a-4cd2-9734-b020a78486f3/export",
+          "status": 200,
+          "response": {
+            "kind": "target.templates",
+            "schemaVersion": 2,
+            "exportedAt": "2026-11-28T01:13:46.106Z",
+            "templates": [
+              {
+                "name": "QA-s5 20261128011130-92cdcc",
+                "tags": [
+                  "qa"
+                ],
+                "steps": [
+                  {
+                    "description": "QA-s5 step with recovery 20261128011130-92cdcc",
+                    "acceptanceCriteria": "nothing to check",
+                    "manualReview": false,
+                    "useSubagent": true,
+                    "maxRetries": 0,
+                    "retryIntervalSeconds": 0,
+                    "recoverOnFailure": true,
+                    "maxRecoveries": 2,
+                    "kind": "task",
+                    "pipelineInputs": null
+                  },
+                  {
+                    "description": "QA-s5 plain step 20261128011130-92cdcc",
+                    "acceptanceCriteria": "nothing to check",
+                    "manualReview": false,
+                    "useSubagent": true,
+                    "maxRetries": 0,
+                    "retryIntervalSeconds": 0,
+                    "recoverOnFailure": false,
+                    "maxRecoveries": 1,
+                    "kind": "task",
+                    "pipelineInputs": null
+                  }
+                ],
+                "tcpIds": [],
+                "tcpSelections": [],
+                "resourceSelections": []
+              }
+            ],
+            "pipelines": []
+          },
+          "ms": 2
+        },
+        {
+          "at": "2026-11-28T01:13:46.111Z",
+          "target": "server",
+          "method": "POST",
+          "path": "/api/templates/import",
+          "body": {
+            "kind": "target.templates",
+            "schemaVersion": 2,
+            "exportedAt": "2026-11-28T01:13:46.106Z",
+            "templates": [
+              {
+                "name": "QA-s5-copy 20261128011130-92cdcc",
+                "tags": [
+                  "qa"
+                ],
+                "steps": [
+                  {
+                    "description": "QA-s5 step with recovery 20261128011130-92cdcc",
+                    "acceptanceCriteria": "nothing to check",
+                    "manualReview": false,
+                    "useSubagent": true,
+                    "maxRetries": 0,
+                    "retryIntervalSeconds": 0,
+                    "recoverOnFailure": true,
+                    "maxRecoveries": 2,
+                    "kind": "task",
+                    "pipelineInputs": null
+                  },
+                  {
+                    "description": "QA-s5 plain step 20261128011130-92cdcc",
+                    "acceptanceCriteria": "nothing to check",
+                    "manualReview": false,
+                    "useSubagent": true,
+                    "maxRetries": 0,
+                    "retryIntervalSeconds": 0,
+                    "recoverOnFailure": false,
+                    "maxRecoveries": 1,
+                    "kind": "task",
+                    "pipelineInputs": null
+                  }
+                ],
+                "tcpIds": [],
+                "tcpSelections": [],
+                "resourceSelections": []
+              }
+            ],
+            "pipelines": []
+          },
+          "status": 201,
+          "response": {
+            "templates": [
+              {
+                "id": "fccd15f8-da3d-44ca-956d-0fc188c3cd52",
+                "name": "QA-s5-copy 20261128011130-92cdcc",
+                "tags": [
+                  "qa"
+                ],
+                "steps": [
+                  {
+                    "description": "QA-s5 step with recovery 20261128011130-92cdcc",
+                    "acceptanceCriteria": "nothing to check",
+                    "manualReview": false,
+                    "useSubagent": true,
+                    "maxRetries": 0,
+                    "retryIntervalSeconds": 0,
+                    "recoverOnFailure": true,
+                    "maxRecoveries": 2
+                  },
+                  {
+                    "description": "QA-s5 plain step 20261128011130-92cdcc",
+                    "acceptanceCriteria": "nothing to check",
+                    "manualReview": false,
+                    "useSubagent": true,
+                    "maxRetries": 0,
+                    "retryIntervalSeconds": 0,
+                    "recoverOnFailure": false,
+                    "maxRecoveries": 1
+                  }
+                ],
+                "tcpIds": [],
+                "tcpSelections": [],
+                "resourceSelections": [],
+                "pipelineIds": [],
+                "syncRoleIds": [],
+                "createdAt": "2026-11-28T01:13:46.110Z",
+                "updatedAt": "2026-11-28T01:13:46.110Z"
+              }
+            ],
+            "pipelines": [],
+            "warnings": []
+          },
+          "ms": 5
+        },
+        {
+          "at": "2026-11-28T01:13:46.114Z",
+          "target": "server",
+          "method": "POST",
+          "path": "/api/templates/import",
+          "body": {
+            "kind": "target.templates",
+            "schemaVersion": 1,
+            "templates": [
+              {
+                "name": "QA-s5-old 20261128011130-92cdcc",
+                "tags": [
+                  "qa"
+                ],
+                "steps": [
+                  {
+                    "description": "QA-s5 old bundle step",
+                    "acceptanceCriteria": null,
+                    "manualReview": false,
+                    "useSubagent": true,
+                    "maxRetries": 1,
+                    "retryIntervalSeconds": 0
+                  }
+                ]
+              }
+            ]
+          },
+          "status": 201,
+          "response": {
+            "templates": [
+              {
+                "id": "bf164e07-799e-4e44-8ca1-e1d06a69752d",
+                "name": "QA-s5-old 20261128011130-92cdcc",
+                "tags": [
+                  "qa"
+                ],
+                "steps": [
+                  {
+                    "description": "QA-s5 old bundle step",
+                    "acceptanceCriteria": null,
+                    "manualReview": false,
+                    "useSubagent": true,
+                    "maxRetries": 1,
+                    "retryIntervalSeconds": 0,
+                    "recoverOnFailure": false,
+                    "maxRecoveries": 1
+                  }
+                ],
+                "tcpIds": [],
+                "tcpSelections": [],
+                "resourceSelections": [],
+                "pipelineIds": [],
+                "syncRoleIds": [],
+                "createdAt": "2026-11-28T01:13:46.113Z",
+                "updatedAt": "2026-11-28T01:13:46.113Z"
+              }
+            ],
+            "pipelines": [],
+            "warnings": []
+          },
+          "ms": 3
+        },
+        {
+          "at": "2026-11-28T01:13:46.118Z",
+          "target": "server",
+          "method": "POST",
+          "path": "/api/sync/remote-workflows",
+          "body": {
+            "client_id": "f790c2b3-fc13-452e-b0b1-530802fd980c",
+            "name": "QA-s5-remote 20261128011130-92cdcc",
+            "agent": "claude"
+          },
+          "status": 201,
+          "response": {
+            "remote_workflow": {
+              "id": "51f9d8be-d28f-4224-94f5-893e2b484050",
+              "client_id": "f790c2b3-fc13-452e-b0b1-530802fd980c",
+              "name": "QA-s5-remote 20261128011130-92cdcc",
+              "status": "pending",
+              "local_id": null,
+              "sandbox": "docker",
+              "conversation_context": null,
+              "step_count": 0,
+              "steps_pending_sync": 0,
+              "agent": "claude",
+              "recovery_model": null,
+              "tcp_selections": [],
+              "resource_selections": [],
+              "series_id": null,
+              "scheduled_for": null,
+              "schedule_state": null,
+              "next_run_at": null,
+              "archived_at": null,
+              "created_by": "server",
+              "created_at": "2026-11-28T01:13:46.116Z"
+            },
+            "command": {
+              "id": "72330214-002b-4678-b7e9-79f599914d6e",
+              "type": "workflow.create",
+              "remote_id": "51f9d8be-d28f-4224-94f5-893e2b484050",
+              "sequence": 1,
+              "payload": {
+                "name": "QA-s5-remote 20261128011130-92cdcc",
+                "sandbox": "docker",
+                "agent": "claude"
+              },
+              "status": "pending",
+              "created_at": "2026-11-28T01:13:46.117Z"
+            },
+            "context_command": null,
+            "step_commands": [],
+            "selection_commands": [],
+            "series": null,
+            "schedule_command": null
+          },
+          "ms": 5
+        },
+        {
+          "at": "2026-11-28T01:13:55.157Z",
+          "target": "server",
+          "method": "POST",
+          "path": "/api/sync/remote-workflows/51f9d8be-d28f-4224-94f5-893e2b484050/steps/from-template",
+          "body": {
+            "template_id": "bd15d335-fc2a-4cd2-9734-b020a78486f3"
+          },
+          "status": 201,
+          "response": {
+            "remote_workflow": {
+              "id": "51f9d8be-d28f-4224-94f5-893e2b484050",
+              "client_id": "f790c2b3-fc13-452e-b0b1-530802fd980c",
+              "name": "QA-s5-remote 20261128011130-92cdcc",
+              "status": "pending",
+              "local_id": "f5af11a2-1d1f-4198-9673-f5b3e2a6533f",
+              "sandbox": "docker",
+              "conversation_context": null,
+              "step_count": 2,
+              "steps_pending_sync": 2,
+              "agent": "claude",
+              "recovery_model": null,
+              "tcp_selections": [],
+              "resource_selections": [],
+              "series_id": null,
+              "scheduled_for": null,
+              "schedule_state": null,
+              "next_run_at": null,
+              "archived_at": null,
+              "created_by": "server",
+              "created_at": "2026-11-28T01:13:46.116Z"
+            },
+            "steps": [
+              {
+                "step_key": "step-1",
+                "order_index": 0,
+                "description": "QA-s5 step with recovery 20261128011130-92cdcc",
+                "acceptance_criteria": "nothing to check",
+                "manual_review": false,
+                "use_subagent": true,
+                "max_retries": 0,
+                "retry_interval_seconds": 0,
+                "recover_on_failure": true,
+                "max_recoveries": 2,
+                "status": "pending",
+                "on_client": false,
+                "run_selected": true
+              },
+              {
+                "step_key": "step-2",
+                "order_index": 1,
+                "description": "QA-s5 plain step 20261128011130-92cdcc",
+                "acceptance_criteria": "nothing to check",
+                "manual_review": false,
+                "use_subagent": true,
+                "max_retries": 0,
+                "retry_interval_seconds": 0,
+                "recover_on_failure": false,
+                "max_recoveries": 1,
+                "status": "pending",
+                "on_client": false,
+                "run_selected": true
+              }
+            ],
+            "commands": [
+              {
+                "id": "ccdafd2b-7c0e-417e-b019-1c7db5bb5153",
+                "type": "step.add",
+                "remote_id": "51f9d8be-d28f-4224-94f5-893e2b484050",
+                "sequence": 2,
+                "payload": {
+                  "step_key": "step-1",
+                  "description": "QA-s5 step with recovery 20261128011130-92cdcc",
+                  "manual_review": false,
+                  "use_subagent": true,
+                  "max_retries": 0,
+                  "retry_interval_seconds": 0,
+                  "recover_on_failure": true,
+                  "max_recoveries": 2,
+                  "acceptance_criteria": "nothing to check"
+                },
+                "status": "pending",
+                "created_at": "2026-11-28T01:13:55.150Z"
+              },
+              {
+                "id": "3dff7e10-9b44-45a9-9aa5-918eae361c13",
+                "type": "step.add",
+                "remote_id": "51f9d8be-d28f-4224-94f5-893e2b484050",
+                "sequence": 3,
+                "payload": {
+                  "step_key": "step-2",
+                  "description": "QA-s5 plain step 20261128011130-92cdcc",
+                  "manual_review": false,
+                  "use_subagent": true,
+                  "max_retries": 0,
+                  "retry_interval_seconds": 0,
+                  "recover_on_failure": false,
+                  "max_recoveries": 1,
+                  "acceptance_criteria": "nothing to check"
+                },
+                "status": "pending",
+                "created_at": "2026-11-28T01:13:55.154Z"
+              }
+            ],
+            "selection_commands": []
+          },
+          "ms": 11
+        }
+      ]
+    }
+  ],
+  "setup": {
+    "id": "setup",
+    "requests": [
+      {
+        "at": "2026-11-28T01:11:30.543Z",
+        "target": "none",
+        "method": "POST",
+        "path": "/api/auth/login",
+        "body": {
+          "email": "admin@admin.com",
+          "password": "qa-admin-8990"
+        },
+        "status": 200,
+        "response": "{\"user\":{\"id\":\"82eb7a16-198c-4a56-939c-e6f86f0464a7\",\"email\":\"admin@admin.com\",\"role\":\"admin\",\"permissions\":[\"activity.read\",\"activity.read.own\",\"client.pipelines.create\",\"client.pipelines.delete\",\"client.pipelines.edit\",\"client.pipelines.export\",\"client.pipelines.import\",\"client.pipelines.sync\",\"client.rci.create\",\"client.rci.delete\",\"client.rci.edit\",\"client.rci.export\",\"client.rci.import\",\"client.rci.sync\",\"client.read\",\"client.tcp-tools.create\",\"client.tcp-tools.delete\",\"client.tcp-tools.edit\",\"client.tcp-tools.export\",\"client.tcp-tools.import\",\"client.tcp-tools.sync\",\"client.templates.create\",\"client.templates.delete\",\"client.templates.edit\",\"client.templates.export\",\"client.templates.import\",\"client.templates.sync\",\"client.workflows.create\",\"client.workflows.execute\",\"client.workflows.manage\",\"client.workflows.steps.add\",\"client.workflows.steps.edit\",\"devices.link\",\"devices.manage\",\"pricing.edit\",\"pricing.export\",\"pricing.import\",\"pricing.read\",\"rci.create\",\"rci.delete\",\"rci.edit\",\"rci.export\",\"rci.import\",\"rci.read\",\"tcp-tools.create\",\"tcp-tools.delete\",\"tcp-tools.edit\",\"tcp-tools.export\",\"tcp-tools.import\",\"tcp-tools.read\",\"telemetry.read\",\"telemetry.write\",\"templates.create\",\"templates.delete\",\"templates.edit\",\"templates.export\",\"templates.import\",\"templates.read\",\"users.manage\",\"users.read\"],\"createdAt\":\"2026-11-28T00:26:45.239Z\",\"lastLoginAt\":\"2026-11-28T00:42:43.229Z\",\"status\":\"active\",\"inviteAllowPassword\":true,\"inviteAllowGoogle\":false,\"usesDefaultPassword\":false,\"org\":{\"id\":\"default\",\"slug\":\"default\",\"name\":\"Default\"},\"organizations\":[{\"id\":\"default\",\"slug\":\"default\",\"name\":\"Default\"}]},\"catalog\":{\"groups\":[{\"id\":\"server.activity\",\"scope\":\"server\",\"label\":\"Activity\",\"description\":\"View reporting data on this dashboard server\",\"permissions\":[{\"id\":\"activity.read\",\"label\":\"View all activity\",\"description\":\"View Activity and reporting data from every hub\"},{\"id\":\"activity.read.own\",\"label\":\"View own activity\",\"description\":\"View Activity and reporting data from your own linked hubs\"}]},{\"id\":\"server.users\",\"scope\":\"server\",\"label\":\"Users\",\"description\":\"View and manage dashboard accounts and roles\",\"permissions\":[{\"id\":\"users.read\",\"label\":\"View users\",\"description\":\"View users, roles and invitations\"},{\"id\":\"users.manage\",\"label\":\"Manage users and roles\",\"description\":\"Manage users, roles and invitations\"}]},{\"id\":\"server.devices\",\"scope\":\"server\",\"label\":\"Devices\",\"description\":\"Approve and manage linked Target hubs\",\"permissions\":[{\"id\":\"devices.link\",\"label\":\"Approve or deny device-link requests\",\"description\":\"Approve or deny device-link requests\"},{\"id\":\"devices.manage\",\"label\":\"Manage linked devices\",\"description\":\"List, rotate and revoke linked devices\"}]},{\"id\":\"server.templates\",\"scope\":\"server\",\"label\":\"Templates\",\"description\":\"Manage workflow templates stored on this dashboard server\",\"permissions\":[{\"id\":\"templates.read\",\"label\":\"View templates\",\"description\":\"View workflow templates stored on this server\"},{\"id\":\"templates.create\",\"label\":\"Create templates\",\"description\":\"Create workflow templates stored on this server\"},{\"id\":\"templates.edit\",\"label\":\"Edit templates\",\"description\":\"Edit workflow templates stored on this server\"},{\"id\":\"templates.delete\",\"label\":\"Delete templates\",\"description\":\"Delete workflow templates stored on this server\"},{\"id\":\"templates.import\",\"label\":\"Import templates\",\"description\":\"Import workflow templates stored on this server\"},{\"id\":\"templates.export\",\"label\":\"Export templates\",\"description\":\"Export workflow templates stored on this server\"}]},{\"id\":\"server.tcp\",\"scope\":\"server\",\"label\":\"TCP tools\",\"description\":\"Manage TCP packs stored on this dashboard server\",\"permissions\":[{\"id\":\"tcp-tools.read\",\"label\":\"View TCP tools\",\"description\":\"View TCP packs stored on this server\"},{\"id\":\"tcp-tools.create\",\"label\":\"Create TCP tools\",\"description\":\"Create TCP packs stored on this server\"},{\"id\":\"tcp-tools.edit\",\"label\":\"Edit TCP tools\",\"description\":\"Edit TCP packs stored o… (10287 chars)",
+        "ms": 209
+      },
+      {
+        "at": "2026-11-28T01:11:30.613Z",
+        "target": "server",
+        "method": "GET",
+        "path": "/api/auth/me",
+        "status": 200,
+        "response": "{\"user\":{\"id\":\"82eb7a16-198c-4a56-939c-e6f86f0464a7\",\"email\":\"admin@admin.com\",\"role\":\"admin\",\"permissions\":[\"activity.read\",\"activity.read.own\",\"client.pipelines.create\",\"client.pipelines.delete\",\"client.pipelines.edit\",\"client.pipelines.export\",\"client.pipelines.import\",\"client.pipelines.sync\",\"client.rci.create\",\"client.rci.delete\",\"client.rci.edit\",\"client.rci.export\",\"client.rci.import\",\"client.rci.sync\",\"client.read\",\"client.tcp-tools.create\",\"client.tcp-tools.delete\",\"client.tcp-tools.edit\",\"client.tcp-tools.export\",\"client.tcp-tools.import\",\"client.tcp-tools.sync\",\"client.templates.create\",\"client.templates.delete\",\"client.templates.edit\",\"client.templates.export\",\"client.templates.import\",\"client.templates.sync\",\"client.workflows.create\",\"client.workflows.execute\",\"client.workflows.manage\",\"client.workflows.steps.add\",\"client.workflows.steps.edit\",\"devices.link\",\"devices.manage\",\"pricing.edit\",\"pricing.export\",\"pricing.import\",\"pricing.read\",\"rci.create\",\"rci.delete\",\"rci.edit\",\"rci.export\",\"rci.import\",\"rci.read\",\"tcp-tools.create\",\"tcp-tools.delete\",\"tcp-tools.edit\",\"tcp-tools.export\",\"tcp-tools.import\",\"tcp-tools.read\",\"telemetry.read\",\"telemetry.write\",\"templates.create\",\"templates.delete\",\"templates.edit\",\"templates.export\",\"templates.import\",\"templates.read\",\"users.manage\",\"users.read\"],\"createdAt\":\"2026-11-28T00:26:45.239Z\",\"lastLoginAt\":\"2026-11-28T01:11:30.449Z\",\"status\":\"active\",\"inviteAllowPassword\":true,\"inviteAllowGoogle\":false,\"usesDefaultPassword\":false,\"org\":{\"id\":\"default\",\"slug\":\"default\",\"name\":\"Default\"},\"organizations\":[{\"id\":\"default\",\"slug\":\"default\",\"name\":\"Default\"}]},\"catalog\":{\"groups\":[{\"id\":\"server.activity\",\"scope\":\"server\",\"label\":\"Activity\",\"description\":\"View reporting data on this dashboard server\",\"permissions\":[{\"id\":\"activity.read\",\"label\":\"View all activity\",\"description\":\"View Activity and reporting data from every hub\"},{\"id\":\"activity.read.own\",\"label\":\"View own activity\",\"description\":\"View Activity and reporting data from your own linked hubs\"}]},{\"id\":\"server.users\",\"scope\":\"server\",\"label\":\"Users\",\"description\":\"View and manage dashboard accounts and roles\",\"permissions\":[{\"id\":\"users.read\",\"label\":\"View users\",\"description\":\"View users, roles and invitations\"},{\"id\":\"users.manage\",\"label\":\"Manage users and roles\",\"description\":\"Manage users, roles and invitations\"}]},{\"id\":\"server.devices\",\"scope\":\"server\",\"label\":\"Devices\",\"description\":\"Approve and manage linked Target hubs\",\"permissions\":[{\"id\":\"devices.link\",\"label\":\"Approve or deny device-link requests\",\"description\":\"Approve or deny device-link requests\"},{\"id\":\"devices.manage\",\"label\":\"Manage linked devices\",\"description\":\"List, rotate and revoke linked devices\"}]},{\"id\":\"server.templates\",\"scope\":\"server\",\"label\":\"Templates\",\"description\":\"Manage workflow templates stored on this dashboard server\",\"permissions\":[{\"id\":\"templates.read\",\"label\":\"View templates\",\"description\":\"View workflow templates stored on this server\"},{\"id\":\"templates.create\",\"label\":\"Create templates\",\"description\":\"Create workflow templates stored on this server\"},{\"id\":\"templates.edit\",\"label\":\"Edit templates\",\"description\":\"Edit workflow templates stored on this server\"},{\"id\":\"templates.delete\",\"label\":\"Delete templates\",\"description\":\"Delete workflow templates stored on this server\"},{\"id\":\"templates.import\",\"label\":\"Import templates\",\"description\":\"Import workflow templates stored on this server\"},{\"id\":\"templates.export\",\"label\":\"Export templates\",\"description\":\"Export workflow templates stored on this server\"}]},{\"id\":\"server.tcp\",\"scope\":\"server\",\"label\":\"TCP tools\",\"description\":\"Manage TCP packs stored on this dashboard server\",\"permissions\":[{\"id\":\"tcp-tools.read\",\"label\":\"View TCP tools\",\"description\":\"View TCP packs stored on this server\"},{\"id\":\"tcp-tools.create\",\"label\":\"Create TCP tools\",\"description\":\"Create TCP packs stored on this server\"},{\"id\":\"tcp-tools.edit\",\"label\":\"Edit TCP tools\",\"description\":\"Edit TCP packs stored o… (10287 chars)",
+        "ms": 69
+      },
+      {
+        "at": "2026-11-28T01:11:30.619Z",
+        "target": "hub",
+        "method": "GET",
+        "path": "/api/settings/report",
+        "status": 200,
+        "response": {
+          "settings": {
+            "enabled": false,
+            "url": "",
+            "tokenConfigured": false,
+            "intervalMs": 30000,
+            "includeConversations": "digest",
+            "updatedAt": null,
+            "envConfigured": true
+          }
+        },
+        "ms": 6
+      },
+      {
+        "at": "2026-11-28T01:11:30.631Z",
+        "target": "hub",
+        "method": "PUT",
+        "path": "/api/settings/report",
+        "body": {
+          "enabled": true,
+          "url": "http://127.0.0.1:8990/ingest",
+          "token": "qa-ingest-8990",
+          "intervalMs": 1000
+        },
+        "status": 200,
+        "response": {
+          "settings": {
+            "enabled": true,
+            "url": "http://127.0.0.1:8990/ingest",
+            "tokenConfigured": true,
+            "intervalMs": 1000,
+            "includeConversations": "digest",
+            "updatedAt": "2026-11-28T01:11:30.622Z",
+            "envConfigured": false
+          }
+        },
+        "ms": 12
+      }
+    ],
+    "details": {}
+  },
+  "allPassed": true
+}

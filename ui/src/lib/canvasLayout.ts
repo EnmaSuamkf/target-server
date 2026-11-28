@@ -73,6 +73,12 @@ export interface CanvasStep {
 	onFailureTask?: string | null;
 	/** The branch agent itself failed (the hub's plan says so), as opposed to the pipeline staying red. */
 	branchFailed?: boolean;
+	/**
+	 * The failed step a Failure recovery is working on right now (the workflow is
+	 * `recovering`). Not a stored status: the step is still `failed`; this only
+	 * draws its card as `recovering` while the recovery runs (the hub's canvas).
+	 */
+	recovering?: boolean;
 }
 
 /**
@@ -89,7 +95,16 @@ export type CanvasNodeKind = "context" | "step" | "judge" | "subagent" | "branch
  * instead of "running") and the canvas makes in shape: the work is done and the
  * circle is deciding whether it counts.
  */
-export type CanvasNodeState = "pending" | "retrying" | "queued" | "running" | "judging" | "waiting" | "done" | "failed";
+export type CanvasNodeState =
+	| "pending"
+	| "retrying"
+	| "queued"
+	| "running"
+	| "judging"
+	| "waiting"
+	| "recovering"
+	| "done"
+	| "failed";
 
 /** How far along the flow an arrow is: already travelled, being travelled, or not yet. */
 export type CanvasEdgeState = "done" | "active" | "pending";
@@ -208,6 +223,7 @@ const CARD_STATES = new Set<string>(["pending", "retrying", "queued", "running",
  * it is still `retrying` (drawn as "due") until the attempt starts.
  */
 function cardState(step: CanvasStep): CanvasNodeState {
+	if (step.recovering && step.status === "failed") return "recovering";
 	if (step.status === "running" && step.phase === "judge") return "judging";
 	if (step.status === "pending" && step.retryAt) return "retrying";
 	// A status this UI doesn't know (an older or newer hub) draws as pending
@@ -230,7 +246,14 @@ function judgeState(step: CanvasStep): CanvasNodeState {
 /** Whether a node's state means "there is a job on this right now". */
 function isLive(state: CanvasNodeState): boolean {
 	// `retrying` is a job that will run (steady dot, live edge), not a `running` one: it does not pulse.
-	return state === "running" || state === "queued" || state === "judging" || state === "waiting" || state === "retrying";
+	return (
+		state === "running" ||
+		state === "queued" ||
+		state === "judging" ||
+		state === "waiting" ||
+		state === "retrying" ||
+		state === "recovering"
+	);
 }
 
 /** A command step runs its pipeline and is never judged: its pass or fail is the pipeline's own conclusion. */
@@ -587,7 +610,12 @@ export function focusNodeId(nodes: readonly CanvasNode[]): string | null {
 		cards.find((n) => states.includes(n.state));
 	// A retrying step sits in the pending tier: it was pending before this state existed, so it keeps its place.
 	const node =
-		byState("running", "judging") ?? byState("queued") ?? byState("waiting") ?? byState("pending", "retrying") ?? null;
+		byState("running", "judging") ??
+		byState("recovering") ??
+		byState("queued") ??
+		byState("waiting") ??
+		byState("pending", "retrying") ??
+		null;
 	return node?.id ?? null;
 }
 

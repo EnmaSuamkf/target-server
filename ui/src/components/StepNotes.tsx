@@ -1,4 +1,5 @@
 import type { StepNote, StepNoteTheme } from "../api/types.ts";
+import { isRecoveryNote } from "../lib/recovery.ts";
 
 function noteClass(theme: StepNoteTheme): string {
 	switch (theme) {
@@ -19,7 +20,12 @@ export function StepNotes({ notes }: { notes: StepNote[] }): React.JSX.Element |
 			<span className="step-notes__label">Notes</span>
 			<div className="step-notes__list">
 				{notes.map((note) => (
-					<div key={note.id} className={noteClass(note.theme)} data-note-theme={note.theme}>
+					<div
+						key={note.id}
+						className={`${noteClass(note.theme)}${isRecoveryNote(note.content) ? " step-note--recovery" : ""}`}
+						data-note-theme={note.theme}
+						{...(isRecoveryNote(note.content) ? { "data-recovery-note": "" } : {})}
+					>
 						{note.content}
 					</div>
 				))}

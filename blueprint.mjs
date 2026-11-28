@@ -37,6 +37,14 @@ const TEMPLATE_STEP_NOTE = Joi.object({
 	theme: Joi.string().valid("warning", "success", "neutral").optional(),
 });
 
+// Failure recovery (the hub's docs/failure-recovery.md): the per-step toggle and
+// its budget. The hub refuses anything but a boolean and an integer ≥ 0, so these
+// are strict: "true" or "2" would be a value the server accepted and the hub did not.
+const RECOVER_ON_FAILURE = Joi.boolean().strict();
+const MAX_RECOVERIES = Joi.number().integer().min(0).strict();
+// The model a workflow's Failure recovery runs with; blank or null = none.
+const RECOVERY_MODEL = Joi.string().trim().max(200).allow("", null);
+
 const STEP_DEF = Joi.object({
 	step_key: STEP_KEY.required(),
 	description: STRING.required(),
@@ -46,6 +54,19 @@ const STEP_DEF = Joi.object({
 	max_retries: Joi.number().integer().min(0).optional(),
 	retry_interval_seconds: Joi.number().integer().min(0).optional(),
 	order_index: Joi.number().integer().min(0).optional(),
+	recover_on_failure: RECOVER_ON_FAILURE.optional(),
+	max_recoveries: MAX_RECOVERIES.optional(),
+});
+// A step given with a server-side remote create: queued as one step.add each.
+const REMOTE_CREATE_STEP = Joi.object({
+	description: STRING.required(),
+	acceptance_criteria: OPTIONAL_STRING.optional(),
+	manual_review: Joi.boolean().optional(),
+	use_subagent: Joi.boolean().optional(),
+	max_retries: Joi.number().integer().min(0).optional(),
+	retry_interval_seconds: Joi.number().integer().min(0).optional(),
+	recover_on_failure: RECOVER_ON_FAILURE.optional(),
+	max_recoveries: MAX_RECOVERIES.optional(),
 });
 const TCP_SELECTION = Joi.object({
 	tcpId: STRING.optional(),
@@ -231,6 +252,7 @@ const COMMAND_PAYLOADS = {
 		workdir: OPTIONAL_STRING.optional(),
 		agent: OPTIONAL_STRING.optional(),
 		sandbox: OPTIONAL_STRING.optional(),
+		recovery_model: RECOVERY_MODEL.optional(),
 	}),
 	"command.workflow.delete": Joi.object({
 		force: Joi.boolean().optional(),
@@ -277,6 +299,8 @@ const COMMAND_PAYLOADS = {
 		// A command step's branch agents (the hub's docs/pipelines.md, "Branch agents").
 		on_success_task: Joi.string().allow("", null).optional(),
 		on_failure_task: Joi.string().allow("", null).optional(),
+		recover_on_failure: RECOVER_ON_FAILURE.optional(),
+		max_recoveries: MAX_RECOVERIES.optional(),
 	}),
 	"command.step.edit": Joi.object({
 		step_key: STEP_KEY.required(),
@@ -288,6 +312,9 @@ const COMMAND_PAYLOADS = {
 		retry_interval_seconds: Joi.number().integer().min(0).optional(),
 		on_success_task: Joi.string().allow("", null).optional(),
 		on_failure_task: Joi.string().allow("", null).optional(),
+		// Omitted = not sent, so the hub keeps the step's stored values.
+		recover_on_failure: RECOVER_ON_FAILURE.optional(),
+		max_recoveries: MAX_RECOVERIES.optional(),
 	}).min(2),
 	"command.step.remove": Joi.object({
 		step_key: STEP_KEY.required(),
@@ -437,6 +464,8 @@ const TEMPLATE_STEP_COMMAND = Joi.object({
 	// The branch agents: a task each, no criteria, no judge. Blank or null = none.
 	onSuccessTask: Joi.string().allow("", null).optional(),
 	onFailureTask: Joi.string().allow("", null).optional(),
+	recoverOnFailure: RECOVER_ON_FAILURE.optional(),
+	maxRecoveries: MAX_RECOVERIES.optional(),
 });
 const TEMPLATE_STEP_AGENT = Joi.object({
 	description: STRING.required(),
@@ -445,6 +474,8 @@ const TEMPLATE_STEP_AGENT = Joi.object({
 	useSubagent: Joi.boolean().optional(),
 	maxRetries: Joi.number().integer().min(0).optional(),
 	retryIntervalSeconds: Joi.number().integer().min(0).optional(),
+	recoverOnFailure: RECOVER_ON_FAILURE.optional(),
+	maxRecoveries: MAX_RECOVERIES.optional(),
 	notes: Joi.array().items(TEMPLATE_STEP_NOTE).optional(),
 });
 const TEMPLATE_STEP = Joi.alternatives().try(TEMPLATE_STEP_COMMAND, TEMPLATE_STEP_AGENT);
@@ -802,6 +833,11 @@ export const BLUEPRINTS = {
 		agent: Joi.string().valid("claude", "free-code", "cursor", "copilot").optional(),
 		template_id: STRING.optional(),
 		schedule: REMOTE_SCHEDULE.optional(),
+		// Failure recovery: the workflow's recovery model, sent on workflow.create
+		// only when given, and steps queued as step.add after it, each with its
+		// recover_on_failure / max_recoveries.
+		recovery_model: RECOVERY_MODEL.optional(),
+		steps: Joi.array().items(REMOTE_CREATE_STEP).optional(),
 	}),
 	"sync.remote_workflow.schedule": REMOTE_SCHEDULE,
 	"sync.remote_workflow.steps_from_template": Joi.object({

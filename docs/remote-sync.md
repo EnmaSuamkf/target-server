@@ -334,6 +334,31 @@ unique `step_key` (`step-N`). It does **not** send `workflow.apply_template`.
 `step.add` may include `notes`: `{ id?, content, theme? }` where `theme` is
 `warning` | `success` | `neutral`. The hub copies those onto the local step.
 
+### Failure recovery fields
+
+Failure recovery (the hub's `docs/failure-recovery.md`) travels on the steps,
+never on the workflow command:
+
+- `step.add`, `step.edit` and each step of `workflow.create_with_steps` accept
+  `recover_on_failure` (boolean) and `max_recoveries` (integer ≥ 0). Anything
+  else is `400`. A `step.edit` that omits them does not send them, so the hub
+  keeps the step's stored values (the server's mirrored plan keeps them too).
+- `POST /api/sync/remote-workflows` accepts optional `steps`, each one
+  `{ description, acceptance_criteria?, manual_review?, use_subagent?,
+  max_retries?, retry_interval_seconds?, recover_on_failure?, max_recoveries? }`.
+  Each one is queued as a `step.add` after the template's steps. The two
+  recovery fields are sent only when given.
+- `recovery_model` (string or null) on the same create rides on
+  `workflow.create` only when given. The hub refuses a model its runner has not
+  enabled.
+- A server template step's `recoverOnFailure` / `maxRecoveries` become
+  `recover_on_failure` / `max_recoveries` on its `step.add`. A template stored
+  before them sends the defaults: `false` / `1`.
+- Remote steps (`GET /api/sync/remote-workflows/:id`) return
+  `recover_on_failure` and `max_recoveries`, including the steps of a
+  hub-cloned `schedule.instance_created` snapshot. An older hub's snapshot
+  reads `false` / `1`.
+
 To append later:
 
 | Method | Path | Permission |

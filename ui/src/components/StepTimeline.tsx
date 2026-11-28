@@ -1,4 +1,5 @@
 import type { StepNote, StepNoteTheme } from "../api/types.ts";
+import { isRecoveryNote } from "../lib/recovery.ts";
 import { authorLabel, isEdited, noteTimeLabel, orderNotesForTimeline } from "../lib/stepTimeline.ts";
 
 function dotClass(theme: StepNoteTheme): string {
@@ -39,7 +40,10 @@ export function StepTimeline({ notes, now = new Date() }: { notes: StepNote[]; n
 							<span className="step-timeline__rail" aria-hidden="true">
 								<span className={dotClass(note.theme)} />
 							</span>
-							<div className={`step-note step-note--${note.theme} step-timeline__note`}>
+							<div
+								className={`step-note step-note--${note.theme} step-timeline__note${isRecoveryNote(note.content) ? " step-note--recovery" : ""}`}
+								{...(isRecoveryNote(note.content) ? { "data-recovery-note": "" } : {})}
+							>
 								<div className="step-timeline__meta">
 									<span className="step-timeline__pos">{index + 1}</span>
 									{time ? (

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { SyncRemoteWorkflowRow, SyncScheduleSeriesRow, WorkflowRow } from "../api/types.ts";
 import { compactTokens, formatUsd, shortId, timeAgo } from "../lib/format.ts";
+import { isWorkingWorkflowStatus } from "../lib/workflowStatus.ts";
 import { DEFAULT_SCHEDULE_FILTER, matchesScheduleFilter, type ScheduleFilter } from "../lib/scheduleView.ts";
 import { AgentBadge, SandboxBadge, StatusBadge } from "./Badges.tsx";
 import { ScheduleBadges } from "./ScheduleBadges.tsx";
@@ -15,7 +16,8 @@ export function StepsProgress({ workflow: w }: { workflow: WorkflowRow }) {
 	// The local max() is just a fallback for older servers.
 	const total = w.stepsTotal ?? Math.max(w.stepsAdded, w.stepsStarted, w.stepsDone + w.stepsFailed);
 	const pct = total > 0 ? Math.min(100, Math.round((w.stepsDone / total) * 100)) : 0;
-	const tone = w.stepsFailed > 0 ? "progress__fill--failed" : w.status === "running" ? "progress__fill--running" : "";
+	// A recovering workflow is still in progress: an agent is fixing the plan of the step that failed.
+	const tone = w.status === "recovering" ? "progress__fill--running" : w.stepsFailed > 0 ? "progress__fill--failed" : isWorkingWorkflowStatus(w.status) ? "progress__fill--running" : "";
 	return (
 		<div className="steps-cell">
 			<span className="mono steps-n">{`${w.stepsDone}/${total}`}</span>
