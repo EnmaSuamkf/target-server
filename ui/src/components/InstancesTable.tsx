@@ -3,10 +3,15 @@ import { shortId, timeAgo } from "../lib/format.ts";
 
 const COLUMNS = ["Instance", "User", "Version", "Events", "Last seen"];
 
-/** The reporting fleet: one row per machine that has ever posted a batch. */
+/**
+ * The reporting fleet: one row per machine that has ever posted a batch. On a
+ * phone the table keeps its five columns and scrolls inside its own bordered
+ * wrapper (`.table-scroll`), never the page.
+ */
 export function InstancesTable({ instances }: { instances: InstanceRow[] | null }) {
 	if (!instances || instances.length === 0) return <div className="empty">No instances have reported yet.</div>;
 	return (
+		<div className="table-scroll">
 		<table>
 			<thead>
 				<tr>
@@ -27,5 +32,6 @@ export function InstancesTable({ instances }: { instances: InstanceRow[] | null 
 				))}
 			</tbody>
 		</table>
+		</div>
 	);
 }

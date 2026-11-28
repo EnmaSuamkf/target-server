@@ -1,0 +1,614 @@
+{
+  "suffix": "mx0h95ym",
+  "startedAt": "2026-11-28T14:00:08.302Z",
+  "finishedAt": "2026-11-28T14:00:08.761Z",
+  "baseUrl": "http://127.0.0.1:8990",
+  "created": {
+    "role": {
+      "id": "379509ff-80a7-4176-bf33-92fd0079d76e",
+      "name": "QA-viewer-mx0h95ym"
+    },
+    "instances": [
+      {
+        "id": "QA-inst-alpha-mx0h95ym",
+        "user": "QA-user-alpha-mx0h95ym",
+        "version": "0.9.0-qa"
+      },
+      {
+        "id": "QA-inst-beta-mx0h95ym",
+        "user": "QA-user-beta-mx0h95ym",
+        "version": "0.8.4-qa"
+      }
+    ],
+    "workflows": [
+      {
+        "id": "c7601a07-4da4-4b91-b8a7-2195040d11f4",
+        "name": "QA-canvas-mx0h95ym release pipeline",
+        "status": "running",
+        "steps": 6,
+        "instance": "QA-inst-alpha-mx0h95ym"
+      },
+      {
+        "id": "9775008a-21c7-497f-a62e-af5ca80250c5",
+        "name": "QA-failed-mx0h95ym nightly checks",
+        "status": "failed",
+        "steps": 3,
+        "instance": "QA-inst-alpha-mx0h95ym"
+      },
+      {
+        "id": "b38d284a-7a6d-4d54-8b0f-35b0508db9eb",
+        "name": "QA-completed-mx0h95ym docs refresh",
+        "status": "completed",
+        "steps": 3,
+        "instance": "QA-inst-beta-mx0h95ym"
+      },
+      {
+        "id": "b2a45fc2-0d13-48bd-b5d7-96f8494996ba",
+        "name": "QA-waiting-mx0h95ym manual review",
+        "status": "waiting",
+        "steps": 3,
+        "instance": "QA-inst-beta-mx0h95ym"
+      },
+      {
+        "id": "36f6a296-2168-4646-a3f5-46d596de39a4",
+        "name": "QA-draft-mx0h95ym planned work",
+        "status": "draft",
+        "steps": 2,
+        "instance": "QA-inst-alpha-mx0h95ym"
+      },
+      {
+        "id": "a1a0e42a-ad98-434b-aa4d-7ea51775a6b7",
+        "name": "QA-paused-mx0h95ym data migration",
+        "status": "paused",
+        "steps": 3,
+        "instance": "QA-inst-beta-mx0h95ym"
+      },
+      {
+        "id": "735c1570-b530-45d2-b163-a4044251d2dd",
+        "name": "QA-long-mx0h95ym — mobile dashboard regression run with a deliberately long workflow name that must wrap cleanly on a 390px card",
+        "status": "completed",
+        "steps": 2,
+        "instance": "QA-inst-alpha-mx0h95ym"
+      }
+    ],
+    "template": {
+      "id": "399fb0d6-debc-405f-86f4-a6aa08334f2b",
+      "name": "QA-template-mx0h95ym"
+    },
+    "pipeline": {
+      "id": "1f0ec647-063b-4eb3-9794-499017b43edf",
+      "name": "QA-pipeline-mx0h95ym"
+    },
+    "tcp": {
+      "id": "ee095c3a-b6df-4c05-9092-0b8ce2a8713e",
+      "name": "QA-tcp-mx0h95ym"
+    },
+    "resourceSet": {
+      "id": "78abe7a5-32e1-414c-9465-5d029e8273e6",
+      "name": "QA-resources-mx0h95ym"
+    },
+    "pricingRule": {
+      "id": 3,
+      "agent": "claude",
+      "model": "QA-model-mx0h95ym"
+    },
+    "syncClient": {
+      "id": "a474065a-5d76-47cf-8dcf-1d9a1d17ce3e",
+      "name": "QA-client-mx0h95ym",
+      "tokenFile": "/tmp/target-server-mobile-8990-qa-client.json"
+    },
+    "remoteWorkflow": {
+      "id": "fed1ebcb-8fee-46f9-bd09-14469088fee4",
+      "name": "QA-remote-mx0h95ym",
+      "clientId": "a474065a-5d76-47cf-8dcf-1d9a1d17ce3e"
+    },
+    "canvasWorkflow": {
+      "id": "c7601a07-4da4-4b91-b8a7-2195040d11f4",
+      "name": "QA-canvas-mx0h95ym release pipeline",
+      "steps": 6,
+      "notes": 3
+    }
+  },
+  "credentials": {
+    "m3": {
+      "email": "qa-m3-mx0h95ym@example.com",
+      "password": "QA-pass-mx0h95ym-1",
+      "note": "throwaway QA account in the /tmp database only"
+    }
+  },
+  "invites": {
+    "m3": {
+      "email": "qa-m3-mx0h95ym@example.com",
+      "linkSource": "outbox 1795874408558-x0se63.eml",
+      "completed": true
+    },
+    "m1": {
+      "email": "qa-m1-mx0h95ym@example.com",
+      "inviteUrl": "http://127.0.0.1:8990/setup?token=6c5430c71906d0116d9f8bffa2806d46d4f2790059ae638c738ed7d776be6a5b",
+      "linkSource": "outbox 1795874408665-rnoocw.eml",
+      "outbox": "/home/lenovo/Documentos/target-server/.mail-outbox"
+    }
+  },
+  "checks": [
+    {
+      "name": "login",
+      "ok": true,
+      "reason": null
+    },
+    {
+      "name": "ingest",
+      "ok": true,
+      "reason": null
+    },
+    {
+      "name": "workflows listed with their statuses",
+      "ok": true,
+      "reason": null
+    },
+    {
+      "name": "long name",
+      "ok": true,
+      "reason": null
+    },
+    {
+      "name": "plan with ≥5 steps",
+      "ok": true,
+      "reason": null
+    },
+    {
+      "name": "instances",
+      "ok": true,
+      "reason": null
+    },
+    {
+      "name": "users invited",
+      "ok": true,
+      "reason": null
+    },
+    {
+      "name": "M3 password set",
+      "ok": true,
+      "reason": null
+    },
+    {
+      "name": "M1 invite pending",
+      "ok": true,
+      "reason": null
+    },
+    {
+      "name": "template",
+      "ok": true,
+      "reason": null
+    },
+    {
+      "name": "pipeline",
+      "ok": true,
+      "reason": null
+    },
+    {
+      "name": "sync client",
+      "ok": true,
+      "reason": null
+    },
+    {
+      "name": "remote workflow",
+      "ok": true,
+      "reason": null
+    }
+  ],
+  "requests": [
+    {
+      "label": "health",
+      "method": "GET",
+      "path": "/health",
+      "status": 200,
+      "ms": 30,
+      "request": null,
+      "response": {
+        "ok": true
+      }
+    },
+    {
+      "label": "admin login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200,
+      "ms": 95,
+      "request": {
+        "email": "admin@admin.com",
+        "password": "[redacted]"
+      },
+      "response": {
+        "user": "{id, email, role, permissions, createdAt, lastLoginAt, status, inviteAllowPassword}",
+        "catalog": "{groups}"
+      }
+    },
+    {
+      "label": "create QA role",
+      "method": "POST",
+      "path": "/api/auth/roles",
+      "status": 201,
+      "ms": 4,
+      "request": {
+        "name": "QA-viewer-mx0h95ym",
+        "permissions": "[1 items]"
+      },
+      "response": {
+        "role": "{id, name, isSystem, permissions, userCount, createdAt, updatedAt}"
+      }
+    },
+    {
+      "label": "ingest QA-inst-alpha-mx0h95ym",
+      "method": "POST",
+      "path": "/ingest",
+      "status": 200,
+      "ms": 41,
+      "request": {
+        "batch_id": "QA-batch-QA-inst-alpha-mx0h95ym-9835f894-a9d7-4103-8ba1-648509268cec",
+        "instance_id": "QA-inst-alpha-mx0h95ym",
+        "version": "0.9.0-qa",
+        "schema_version": 1,
+        "sent_at": "2026-11-28T14:00:08.432Z",
+        "user": "{display_name}",
+        "events": "[45 items]"
+      },
+      "response": {
+        "accepted": "[45 items]",
+        "rejected": "[0 items]"
+      }
+    },
+    {
+      "label": "ingest QA-inst-beta-mx0h95ym",
+      "method": "POST",
+      "path": "/ingest",
+      "status": 200,
+      "ms": 29,
+      "request": {
+        "batch_id": "QA-batch-QA-inst-beta-mx0h95ym-624626d3-e969-43bb-9820-f8bb1886ea8c",
+        "instance_id": "QA-inst-beta-mx0h95ym",
+        "version": "0.8.4-qa",
+        "schema_version": 1,
+        "sent_at": "2026-11-28T14:00:08.432Z",
+        "user": "{display_name}",
+        "events": "[34 items]"
+      },
+      "response": {
+        "accepted": "[34 items]",
+        "rejected": "[0 items]"
+      }
+    },
+    {
+      "label": "create template",
+      "method": "POST",
+      "path": "/api/templates",
+      "status": 201,
+      "ms": 11,
+      "request": {
+        "name": "QA-template-mx0h95ym",
+        "tags": "[1 items]",
+        "steps": "[3 items]"
+      },
+      "response": {
+        "template": "{id, name, tags, steps, tcpIds, tcpSelections, resourceSelections, pipelineIds}"
+      }
+    },
+    {
+      "label": "create pipeline",
+      "method": "POST",
+      "path": "/api/pipelines",
+      "status": 201,
+      "ms": 15,
+      "request": {
+        "source": "name: QA-pipeline-mx0h95ym\ndescription: QA throwaway pipeline for the mobile dashboard checks.\ninputs:\n  package:\n    de",
+        "tags": "[1 items]"
+      },
+      "response": {
+        "pipeline": "{id, name, tags, source, sourceHash, syncRoleIds, createdAt, updatedAt}"
+      }
+    },
+    {
+      "label": "create tcp pack",
+      "method": "POST",
+      "path": "/api/tcps",
+      "status": 201,
+      "ms": 4,
+      "request": {
+        "name": "QA-tcp-mx0h95ym",
+        "tags": "[1 items]",
+        "tools": "[1 items]"
+      },
+      "response": {
+        "tcp": "{id, name, tags, tools, syncRoleIds, createdAt, updatedAt}"
+      }
+    },
+    {
+      "label": "create resource set",
+      "method": "POST",
+      "path": "/api/resource-sets",
+      "status": 201,
+      "ms": 3,
+      "request": {
+        "name": "QA-resources-mx0h95ym",
+        "tags": "[1 items]",
+        "resources": "[1 items]"
+      },
+      "response": {
+        "resourceSet": "{id, name, tags, resources, syncRoleIds, createdAt, updatedAt}"
+      }
+    },
+    {
+      "label": "create pricing rule",
+      "method": "POST",
+      "path": "/api/settings/pricing",
+      "status": 201,
+      "ms": 5,
+      "request": {
+        "agent": "claude",
+        "model": "QA-model-mx0h95ym",
+        "inputPerMtok": 3,
+        "outputPerMtok": 15,
+        "cacheReadPerMtok": 0.3,
+        "cacheWritePerMtok": 3.75
+      },
+      "response": {
+        "rule": "{id, agent, model, inputPerMtok, outputPerMtok, cacheReadPerMtok, cacheWritePerMtok, effectiveFrom}"
+      }
+    },
+    {
+      "label": "invite qa-m3-mx0h95ym@example.test",
+      "method": "POST",
+      "path": "/api/auth/users",
+      "status": 422,
+      "ms": 4,
+      "request": {
+        "email": "qa-m3-mx0h95ym@example.test",
+        "role_id": "379509ff-80a7-4176-bf33-92fd0079d76e",
+        "activation": "{password, google}"
+      },
+      "response": {
+        "errors": "[1 items]"
+      }
+    },
+    {
+      "label": "invite qa-m3-mx0h95ym@example.com",
+      "method": "POST",
+      "path": "/api/auth/users",
+      "status": 201,
+      "ms": 12,
+      "request": {
+        "email": "qa-m3-mx0h95ym@example.com",
+        "role_id": "379509ff-80a7-4176-bf33-92fd0079d76e",
+        "activation": "{password, google}"
+      },
+      "response": {
+        "user": "{id, email, role, permissions, createdAt, lastLoginAt, status, inviteAllowPassword}",
+        "invite": "{setupUrl, url, expiresAt}",
+        "mail": "{sent, transport, path}"
+      }
+    },
+    {
+      "label": "M3 set password",
+      "method": "POST",
+      "path": "/api/auth/setup",
+      "status": 200,
+      "ms": 41,
+      "request": {
+        "token": "[redacted]",
+        "password": "[redacted]"
+      },
+      "response": {
+        "user": "{id, email, role, permissions, createdAt, lastLoginAt, status, inviteAllowPassword}",
+        "catalog": "{groups}"
+      }
+    },
+    {
+      "label": "invite qa-m1-mx0h95ym@example.test",
+      "method": "POST",
+      "path": "/api/auth/users",
+      "status": 422,
+      "ms": 2,
+      "request": {
+        "email": "qa-m1-mx0h95ym@example.test",
+        "role_id": "379509ff-80a7-4176-bf33-92fd0079d76e",
+        "activation": "{password, google}"
+      },
+      "response": {
+        "errors": "[1 items]"
+      }
+    },
+    {
+      "label": "invite qa-m1-mx0h95ym@example.com",
+      "method": "POST",
+      "path": "/api/auth/users",
+      "status": 201,
+      "ms": 7,
+      "request": {
+        "email": "qa-m1-mx0h95ym@example.com",
+        "role_id": "379509ff-80a7-4176-bf33-92fd0079d76e",
+        "activation": "{password, google}"
+      },
+      "response": {
+        "user": "{id, email, role, permissions, createdAt, lastLoginAt, status, inviteAllowPassword}",
+        "invite": "{setupUrl, url, expiresAt}",
+        "mail": "{sent, transport, path}"
+      }
+    },
+    {
+      "label": "sync register",
+      "method": "POST",
+      "path": "/api/sync/register",
+      "status": 201,
+      "ms": 4,
+      "request": {
+        "name": "QA-client-mx0h95ym",
+        "display_name": "QA-client-mx0h95ym",
+        "instance_id": "QA-inst-alpha-mx0h95ym",
+        "version": "0.9.0-qa",
+        "capabilities": "{commands, max_batch_events, runners}"
+      },
+      "response": {
+        "client_id": "a474065a-5d76-47cf-8dcf-1d9a1d17ce3e",
+        "client_token": "[redacted]",
+        "created_at": "2026-11-28T14:00:08.708Z",
+        "owner": null,
+        "server_capabilities": "{events, ingest_encodings}"
+      }
+    },
+    {
+      "label": "sync heartbeat",
+      "method": "POST",
+      "path": "/api/sync/heartbeat",
+      "status": 200,
+      "ms": 4,
+      "request": {
+        "status": "idle",
+        "capabilities": "{commands, max_batch_events, runners}",
+        "version": "0.9.0-qa",
+        "instance_id": "QA-inst-alpha-mx0h95ym",
+        "sent_at": "2026-11-28T14:00:08.710Z"
+      },
+      "response": {
+        "ok": true,
+        "server_time": "2026-11-28T14:00:08.713Z",
+        "owner": null,
+        "server_capabilities": "{events, ingest_encodings}"
+      }
+    },
+    {
+      "label": "create remote workflow",
+      "method": "POST",
+      "path": "/api/sync/remote-workflows",
+      "status": 201,
+      "ms": 14,
+      "request": {
+        "client_id": "a474065a-5d76-47cf-8dcf-1d9a1d17ce3e",
+        "name": "QA-remote-mx0h95ym",
+        "agent": "claude",
+        "conversation_context": "QA remote workflow for the mobile dashboard checks (mx0h95ym).",
+        "steps": "[2 items]"
+      },
+      "response": {
+        "remote_workflow": "{id, client_id, name, status, local_id, sandbox, conversation_context, step_count}",
+        "command": "{id, type, remote_id, sequence, payload, status, created_at}",
+        "context_command": "{id, type, remote_id, sequence, payload, status, created_at}",
+        "step_commands": "[2 items]",
+        "selection_commands": "[0 items]",
+        "series": null,
+        "schedule_command": null
+      }
+    },
+    {
+      "label": "list workflows",
+      "method": "GET",
+      "path": "/api/workflows?limit=200",
+      "status": 200,
+      "ms": 12,
+      "request": null,
+      "response": {
+        "workflows": "[21 items]",
+        "total": 21,
+        "limit": 200,
+        "offset": 0
+      }
+    },
+    {
+      "label": "canvas workflow detail",
+      "method": "GET",
+      "path": "/api/workflows/c7601a07-4da4-4b91-b8a7-2195040d11f4",
+      "status": 200,
+      "ms": 5,
+      "request": null,
+      "response": {
+        "workflow": "{workflowId, name, user, instanceId, agent, sandbox, image, firstSeenAt}",
+        "steps": "[6 items]",
+        "usage": "{inputTokens, outputTokens, costUsd, unpricedSessions, sessions}",
+        "events": "[19 items]"
+      }
+    },
+    {
+      "label": "list instances",
+      "method": "GET",
+      "path": "/api/instances",
+      "status": 200,
+      "ms": 1,
+      "request": null,
+      "response": {
+        "instances": "[6 items]"
+      }
+    },
+    {
+      "label": "list users",
+      "method": "GET",
+      "path": "/api/auth/users",
+      "status": 200,
+      "ms": 1,
+      "request": null,
+      "response": {
+        "users": "[7 items]"
+      }
+    },
+    {
+      "label": "list templates",
+      "method": "GET",
+      "path": "/api/templates",
+      "status": 200,
+      "ms": 2,
+      "request": null,
+      "response": {
+        "templates": "[3 items]"
+      }
+    },
+    {
+      "label": "list pipelines",
+      "method": "GET",
+      "path": "/api/pipelines",
+      "status": 200,
+      "ms": 2,
+      "request": null,
+      "response": {
+        "pipelines": "[2 items]"
+      }
+    },
+    {
+      "label": "list sync clients",
+      "method": "GET",
+      "path": "/api/sync/clients",
+      "status": 200,
+      "ms": 1,
+      "request": null,
+      "response": {
+        "clients": "[1 items]"
+      }
+    },
+    {
+      "label": "list remote workflows",
+      "method": "GET",
+      "path": "/api/sync/remote-workflows",
+      "status": 200,
+      "ms": 3,
+      "request": null,
+      "response": {
+        "remote_workflows": "[3 items]"
+      }
+    },
+    {
+      "label": "remote workflow detail",
+      "method": "GET",
+      "path": "/api/sync/remote-workflows/fed1ebcb-8fee-46f9-bd09-14469088fee4",
+      "status": 200,
+      "ms": 4,
+      "request": null,
+      "response": {
+        "remote_workflow": "{id, client_id, name, status, local_id, sandbox, conversation_context, step_count}",
+        "series": null,
+        "steps": "[2 items]",
+        "pending_commands": "[4 items]"
+      }
+    }
+  ],
+  "notes": [
+    "server rejected qa-m3-mx0h95ym@example.test (HTTP 422 [{\"field\":\"email\",\"code\":\"string.email\",\"message\":\"Enter a valid email address\"}]); retrying with the next domain",
+    "server rejected qa-m1-mx0h95ym@example.test (HTTP 422 [{\"field\":\"email\",\"code\":\"string.email\",\"message\":\"Enter a valid email address\"}]); retrying with the next domain"
+  ],
+  "passed": true
+}

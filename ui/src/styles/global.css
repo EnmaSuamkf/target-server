@@ -8,6 +8,27 @@
  * stays a zero-build static page.
  */
 
+/*
+ * Breakpoints — the ONE set every media query in this file uses.
+ *
+ *   name          width  use
+ *   --bp-compact  420px  small phones: paired actions stack, tightest padding.
+ *   --bp-phone    640px  phones. THE mobile threshold: every mobile-first rule
+ *                        (compact top-bar menu, wrapped tabs, 40px touch
+ *                        targets, cards instead of wide tables) lives in a
+ *                        max-width 640px query. Above it the desktop layout
+ *                        applies unchanged.
+ *   --bp-tablet   900px  tablets / narrow windows: multi-column grids drop
+ *                        columns.
+ *
+ * Media queries cannot read custom properties, so each query writes the
+ * literal value: always one of the three above, always as a max-width query.
+ * The same values are exposed below as --bp-* custom properties and to
+ * TypeScript in ui/src/lib/breakpoints.ts (the top bar swaps to its compact
+ * menu at the same 640px). Do not add new widths; change all three places
+ * together. test/mobile-shell-ui.test.mjs fails on any other width.
+ */
+
 :root {
 	/* Neutrals */
 	--gray-50: #f8fafc;
@@ -105,6 +126,11 @@
 	--transition: 150ms cubic-bezier(0.4, 0, 0.2, 1);
 	--header-height: 3.5rem;
 	--content-max: 78rem;
+
+	/* Breakpoints (see the table above; reference values — @media cannot read them). */
+	--bp-compact: 420px;
+	--bp-phone: 640px;
+	--bp-tablet: 900px;
 }
 
 *,
@@ -226,7 +252,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; line-height: 1.3; letter-spacing: -0.0
 .kpis { display: grid; grid-template-columns: repeat(12, 1fr); gap: var(--space-3); margin-bottom: var(--space-6); }
 .kpis > .kpi { grid-column: span 3; }
 .kpis > .kpi:nth-child(n+5) { grid-column: span 4; }
-@media (max-width: 800px) { .kpis > .kpi { grid-column: span 6; } }
+@media (max-width: 900px) { .kpis > .kpi { grid-column: span 6; } }
 .kpi {
 	background: var(--surface);
 	border: 1px solid var(--border);
@@ -263,13 +289,13 @@ h1, h2, h3 { margin: 0; font-weight: 600; line-height: 1.3; letter-spacing: -0.0
 
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-6); }
 .grid .panel { margin-bottom: 0; }
-@media (max-width: 820px) { .grid { grid-template-columns: 1fr; } .grid .panel { margin-bottom: var(--space-6); } }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .grid .panel { margin-bottom: var(--space-6); } }
 
 /* --- filter bar --- */
 
 .filters { display: grid; grid-template-columns: repeat(4, minmax(160px, 1fr)); gap: var(--space-4); align-items: end; }
 @media (max-width: 900px) { .filters { grid-template-columns: repeat(2, minmax(160px, 1fr)); } }
-@media (max-width: 560px) { .filters { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .filters { grid-template-columns: 1fr; } }
 .field { display: grid; gap: var(--space-2); }
 .field .lbl { font-size: var(--text-sm); font-weight: 500; color: var(--gray-700); }
 .label {
@@ -386,7 +412,7 @@ tr:last-child td { border-bottom: none; }
 .bar-row { display: grid; grid-template-columns: 160px 1fr 48px; align-items: center; gap: var(--space-3); font-size: var(--text-sm); }
 .bar-row .k { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar-track { background: var(--gray-100); border-radius: var(--radius-full); height: 6px; overflow: hidden; }
-.bar-fill { height: 100%; background: var(--accent-500); border-radius: inherit; transition: width 400ms cubic-bezier(0.4, 0, 0.2, 1); }
+.bar-fill { display: block; height: 100%; background: var(--accent-500); border-radius: inherit; transition: width 400ms cubic-bezier(0.4, 0, 0.2, 1); }
 .bar-row .n { text-align: right; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-subtle); }
 
 /* --- badges (hub global.css badge recipe, keyed to event semantics) --- */
@@ -1133,7 +1159,7 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 	background: var(--warn-50); color: var(--warn-700); font-size: var(--text-xs);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 640px) {
 	/* A phone has no room for a 32rem drawing AND the step list below it. */
 	.wf-viewport { max-height: 24rem; }
 	.wf-canvas-toolbar { align-items: flex-start; }
@@ -1212,6 +1238,20 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 
 .field-err { color: var(--danger-700); font-size: var(--text-xs); }
 
+/* Access screens (login, reset request, invite/reset set-password) on phones:
+   full-width card and inputs, the form near the top so the keyboard does not
+   hide the submit button, and the roundel at a fixed small size. */
+@media (max-width: 640px) {
+	.auth-shell { place-items: start center; padding: var(--space-8) var(--space-4); }
+	.auth-card { padding: var(--space-6) var(--space-5); }
+	.auth-brand { margin-bottom: var(--space-5); }
+	.auth-brand .mark { display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; color: var(--accent-600); }
+	.auth-brand .mark svg { width: 100%; height: 100%; }
+	.auth-brand h1, .auth-muted { overflow-wrap: anywhere; }
+	.auth-submit, .auth-link { min-height: 2.75rem; white-space: normal; overflow-wrap: anywhere; }
+	.auth-google { min-height: 2.75rem; }
+}
+
 /* --- device-link approval --- */
 
 .device-approval-shell {
@@ -1254,6 +1294,10 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 .device-approval-deny { color: var(--danger-700); }
 .device-approval-footnote { margin: var(--space-6) 0 0; color: var(--text-subtle); font-size: var(--text-xs); }
 @keyframes device-link-pulse { 50% { transform: scale(1.07); opacity: .7; } }
+@media (max-width: 640px) {
+	.device-approval-card h1, .device-approval-lede { overflow-wrap: anywhere; }
+	.device-approval-actions .btn { min-height: 2.75rem; white-space: normal; }
+}
 @media (max-width: 420px) {
 	.device-approval-shell { padding: var(--space-4); }
 	.device-approval-card { padding: var(--space-6); }
@@ -1354,12 +1398,94 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 
 .default-pw-banner .btn { vertical-align: baseline; margin: 0 var(--space-1); }
 
+/* Compact account menu — the top bar at ≤ --bp-phone (640px). Topbar.tsx only
+   renders it at that width, so these rules never reach the desktop bar. */
+.topbar-menu { position: relative; flex: none; margin-left: auto; }
+.topbar-menu__button {
+	position: relative;
+	display: inline-grid;
+	place-items: center;
+	width: 2.5rem;
+	height: 2.5rem;
+	padding: 0;
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius);
+	background: var(--surface);
+	color: var(--gray-700);
+	cursor: pointer;
+	box-shadow: var(--shadow-xs);
+}
+.topbar-menu__button svg { width: 1.25rem; height: 1.25rem; }
+.topbar-menu__button:hover { background: var(--gray-50); }
+.topbar-menu__button[aria-expanded="true"] { background: var(--surface-sunken); border-color: var(--gray-400); }
+.topbar-menu__live-dot {
+	position: absolute;
+	top: 5px;
+	right: 5px;
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--success-500);
+	box-shadow: 0 0 0 2px var(--surface);
+}
+.topbar-menu__panel {
+	position: absolute;
+	top: calc(100% + var(--space-2));
+	right: 0;
+	z-index: 60;
+	/* Right-aligned under the button; never wider than the screen minus the bar padding. */
+	width: min(20rem, calc(100vw - 2 * var(--space-4)));
+	max-height: calc(100vh - var(--header-height) - var(--space-4));
+	overflow-y: auto;
+	padding: var(--space-1);
+	background: var(--surface);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	box-shadow: var(--shadow-md);
+	display: grid;
+	gap: var(--space-1);
+}
+.topbar-menu__section { display: grid; gap: var(--space-1); padding: var(--space-2); min-width: 0; }
+.topbar-menu__section + .topbar-menu__section { border-top: 1px solid var(--border); }
+.topbar-menu__label { font-size: var(--text-xs); color: var(--text-muted); font-weight: 500; }
+.topbar-menu__email { font-size: var(--text-sm); font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.topbar-menu__org { display: grid; gap: 2px; margin-top: var(--space-2); min-width: 0; }
+.topbar-menu__org .topbar-org-name { margin-left: 0; color: var(--text); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.topbar-menu__status { justify-self: start; margin: var(--space-2) 0 0; }
+.topbar-menu__item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2);
+	width: 100%;
+	min-height: 2.5rem;
+	padding: var(--space-2) var(--space-3);
+	border: none;
+	border-radius: var(--radius-sm);
+	background: transparent;
+	color: var(--text);
+	font: inherit;
+	font-size: var(--text-sm);
+	text-align: left;
+	cursor: pointer;
+}
+.topbar-menu__item:hover:not(:disabled),
+.topbar-menu__item:focus-visible { background: var(--surface-sunken); }
+.topbar-menu__item:disabled { opacity: 0.6; cursor: not-allowed; }
+.topbar-menu__item[aria-expanded="true"] { color: var(--accent-700); }
+.topbar-menu__chevron { color: var(--text-muted); font-size: var(--text-xs); }
+.topbar-menu__sub { display: grid; gap: 2px; padding-left: var(--space-3); border-left: 2px solid var(--border); margin-left: var(--space-3); }
+.topbar-menu__feedback { margin: 0; padding: var(--space-2) var(--space-3); font-size: var(--text-sm); }
+.topbar-menu__signout { color: var(--danger-700); }
+
 .users-panel { display: grid; gap: var(--space-4); }
 .users-invite { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
 .users-invite .input { flex: 1; min-width: 12rem; }
 .users-invite-methods { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
 .users-check { display: inline-flex; gap: var(--space-2); align-items: center; font-size: var(--text-sm); cursor: pointer; }
 .users-check--disabled { opacity: 0.65; cursor: not-allowed; }
+/* An inline hint after a check label ("Administrator · Administrators can always sync") needs its own gap. */
+.users-check .hint { margin-left: var(--space-2); }
 .users-invite-hint { margin: calc(-1 * var(--space-2)) 0 0; }
 .users-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; justify-content: flex-end; }
 .users-confirm {
@@ -1552,7 +1678,7 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 .sync-step-form__grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
 /* Failure recovery: the toggle beside its budget, stacked on a narrow screen. */
 .recovery-fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); align-items: start; }
-@media (max-width: 480px) {
+@media (max-width: 640px) {
 	.recovery-fields { grid-template-columns: 1fr; }
 }
 .sync-step-form__actions { display: flex; gap: var(--space-2); }
@@ -1638,7 +1764,7 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 .sync-catalog-row { display: grid; gap: var(--space-2); }
 .sync-catalog-row__main { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .sync-catalog-row__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-@media (max-width: 800px) {
+@media (max-width: 900px) {
 	.catalog-layout { grid-template-columns: 1fr; }
 }
 
@@ -1730,3 +1856,293 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 .command-step__branch--success { border-left-color: var(--success-500); }
 .command-step__branch--failure { border-left-color: var(--danger-500); }
 .command-step__branch textarea { resize: vertical; min-width: 0; }
+
+/* --- mobile shell (≤ --bp-phone 640px) ---
+   Mobile-first overrides for what every view shares. Kept last in the file
+   so they win over the base rules at equal specificity; nothing here applies
+   above 640px, so the desktop layout is untouched. The top bar itself swaps
+   to the compact account menu in Topbar.tsx at the same width. */
+@media (max-width: 640px) {
+	.topbar-inner { gap: var(--space-3); padding: 0 var(--space-4); }
+	.brand { flex: 0 1 auto; min-width: 0; }
+	.brand .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.brand .sub { display: none; }
+
+	.shell { padding: var(--space-4) var(--space-4) var(--space-8); }
+	.page-title { font-size: var(--text-lg); overflow-wrap: anywhere; }
+	.page-sub { margin-bottom: var(--space-4); overflow-wrap: anywhere; }
+
+	/* All tabs stay on screen: the bar spans the content width and wraps onto a
+	   second row instead of running off the right edge. */
+	.dash-tabs { width: auto; max-width: 100%; flex-wrap: wrap; margin-bottom: var(--space-4); }
+	.dash-tab { flex: 1 1 auto; justify-content: center; min-height: 2.5rem; padding: var(--space-2) var(--space-3); text-align: center; }
+
+	.panel { min-width: 0; max-width: 100%; padding: var(--space-4); margin-bottom: var(--space-4); }
+	/* Long names and ids wrap instead of widening the page. (Not on the whole
+	   panel: inside a table it would squeeze columns letter by letter.) */
+	.panel h2, .panel .panel-note { overflow-wrap: anywhere; }
+
+	/* Touch targets: at least 40px tall. 16px form text stops iOS zooming the page on focus. */
+	.btn { min-height: 2.5rem; }
+	.input, .select, .combobox-input { min-height: 2.5rem; font-size: 1rem; }
+	.combobox-option { min-height: 2.5rem; display: flex; align-items: center; }
+
+	.default-pw-banner { overflow-wrap: anywhere; }
+	/* Inside the banner text the reset options open in the flow, not as a popover that could leave the screen. */
+	.default-pw-banner .topbar-pw-dropdown { display: inline-flex; align-items: stretch; margin-left: 0; }
+	.default-pw-banner .topbar-pw-menu { position: static; min-width: 0; margin-top: var(--space-2); }
+	.default-pw-banner .topbar-pw-menuitem { min-height: 2.5rem; }
+}
+
+/* --- Activity tab on phones (≤ --bp-phone 640px) ---
+   The phone-only pieces (Filters toggle, workflow cards, Back to workflows)
+   are rendered by FilterBar.tsx, WorkflowsTable.tsx and App.tsx only at
+   ≤ 640px (PHONE_QUERY), so their classes below never reach the desktop. */
+
+/* `hidden` must win over `.filters { display: grid }`. */
+.filters[hidden] { display: none; }
+/* Scrolling the list or the detail into view stops below the sticky top bar. */
+.wf-list, .wf-detail { scroll-margin-top: calc(var(--header-height) + var(--space-3)); }
+
+.filters-toggle {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	width: 100%;
+	min-height: 2.5rem;
+	padding: 0;
+	border: none;
+	background: transparent;
+	color: var(--text);
+	font: inherit;
+	font-size: var(--text-md);
+	font-weight: 600;
+	text-align: left;
+	cursor: pointer;
+}
+.filters-toggle__count {
+	padding: 0.125rem var(--space-2);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-full);
+	background: var(--gray-100);
+	color: var(--text-muted);
+	font-size: var(--text-xs);
+	font-weight: 500;
+}
+.filters-toggle__count--on { background: var(--accent-50); border-color: var(--accent-200); color: var(--accent-700); }
+.filters-toggle__chevron { margin-left: auto; color: var(--text-muted); font-size: var(--text-xs); }
+.filters-panel--phone .filters { margin-top: var(--space-3); }
+.filters-panel--phone .filter-summary { margin-top: var(--space-2); }
+
+/* One workflow per card: the table's nine columns as labelled facts. */
+.wf-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.wf-card-item {
+	display: grid;
+	gap: var(--space-3);
+	min-width: 0;
+	padding: var(--space-3);
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	background: var(--surface);
+	cursor: pointer;
+}
+.wf-card-item--selected { border-color: var(--accent-200); background: var(--accent-50); }
+.wf-card-item__head { display: grid; gap: 2px; justify-items: start; min-width: 0; }
+.wf-card-item__open {
+	display: block;
+	width: 100%;
+	min-height: 2.5rem;
+	padding: 0;
+	border: none;
+	background: transparent;
+	color: var(--text);
+	font: inherit;
+	font-size: var(--text-base);
+	font-weight: 600;
+	line-height: 1.4;
+	text-align: left;
+	cursor: pointer;
+	overflow-wrap: anywhere;
+}
+.wf-card-item__open:hover .wf-name { color: var(--accent-700); }
+.wf-card-item .wf-id { color: var(--text-subtle); font-size: var(--text-xs); }
+.wf-card-item .schedule-badges { margin-left: 0; }
+.wf-card-item__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-3); margin: 0; }
+.wf-card-item__fact { display: grid; gap: 2px; align-content: start; min-width: 0; }
+.wf-card-item__fact--wide { grid-column: 1 / -1; }
+.wf-card-item__fact dt { font-size: var(--text-xs); font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+.wf-card-item__fact dd { margin: 0; min-width: 0; font-size: var(--text-sm); overflow-wrap: anywhere; }
+.wf-card-item__fact .badge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.wf-card-item .steps-cell { min-width: 0; grid-template-columns: auto minmax(0, 1fr); }
+
+.wf-back { margin-bottom: var(--space-3); }
+
+@media (max-width: 640px) {
+	/* KPI tiles: two per row; an odd last tile spans the row. */
+	.kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin-bottom: var(--space-4); }
+	.kpis > .kpi, .kpis > .kpi:nth-child(n+5) { grid-column: auto; }
+	.kpis > .kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }
+	.kpi { padding: var(--space-3); }
+	.kpi .value { font-size: var(--text-xl); }
+	.kpi .hint { overflow-wrap: anywhere; }
+
+	/* All / Scheduled / Scheduled runs / Archived: an even 2 x 2 grid, so no button is left alone on a row. */
+	.schedule-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin-bottom: var(--space-3); }
+
+	.pager { gap: var(--space-2); }
+	.pager__controls { width: 100%; }
+	.pager__controls .btn { flex: 1 1 0; }
+
+	/* Workflow detail: header facts wrap, the canvas pans inside its own viewport. */
+	.wf-detail { overflow-wrap: anywhere; }
+	.wf-detail-head { gap: var(--space-2); }
+	.wf-detail-head .wf-title { flex-basis: 100%; }
+	.wf-recovery-model { flex-wrap: wrap; white-space: normal; }
+	.wf-canvas-hint { max-width: none; }
+	.wf-viewport { max-width: 100%; }
+	.wf-zoom-btn { width: 2.5rem; height: 2.5rem; }
+	.usage__parts > span { min-width: 0; overflow-wrap: anywhere; }
+	.step-card__retries, .kind-raw, .ev-fact dt { font-size: var(--text-xs); }
+
+	/* Secondary tables keep their columns and scroll inside their own bordered
+	   box instead of widening the page. */
+	.table-scroll {
+		max-width: 100%;
+		overflow-x: auto;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-sm);
+		overscroll-behavior-x: contain;
+	}
+	.table-scroll table { width: max-content; min-width: 100%; }
+	.table-scroll th, .table-scroll td { white-space: nowrap; }
+
+	/* Events by kind / client versions: the label column shrinks before the bar. */
+	.bar-row { grid-template-columns: minmax(0, 9rem) minmax(2.5rem, 1fr) auto; gap: var(--space-2); }
+
+	/* Live feed: the body column may shrink; long ids and payload text wrap. */
+	.event { grid-template-columns: 4rem minmax(0, 1fr); gap: var(--space-2); }
+	.event .body { min-width: 0; overflow-wrap: anywhere; }
+	.ev-plan-note { white-space: normal; }
+	.ev-raw .data { max-width: 100%; }
+}
+
+/* --- Agent Resources, Users, Remote control and Settings on phones (≤ --bp-phone 640px) ---
+   Secondary tables (sync clients, devices, remote workflows, series, pricing,
+   organizations) sit in a `.table-scroll` wrapper and scroll inside it (rules
+   in the Activity block above). The users list becomes cards. Nothing here
+   applies above 640px. */
+@media (max-width: 640px) {
+	/* Users list: one labelled card per row. Each cell carries its column name
+	   in data-label; the header row stays for screen readers only. */
+	.table-cards, .table-cards tbody, .table-cards tr, .table-cards td { display: block; width: 100%; }
+	.table-cards thead {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+	}
+	.table-cards tr {
+		margin-bottom: var(--space-3);
+		padding: var(--space-3);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		background: var(--surface);
+	}
+	.table-cards tbody tr:hover { background: var(--surface); }
+	.table-cards td {
+		display: grid;
+		grid-template-columns: 6.5rem minmax(0, 1fr);
+		align-items: center;
+		gap: var(--space-2);
+		padding: var(--space-1) 0;
+		border-bottom: none;
+		overflow-wrap: anywhere;
+	}
+	.table-cards td::before {
+		content: attr(data-label);
+		font-size: var(--text-xs);
+		font-weight: 500;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		color: var(--text-muted);
+	}
+	.table-cards td.users-actions { display: flex; flex-wrap: wrap; justify-content: flex-start; padding-top: var(--space-2); }
+	.table-cards td.users-actions::before { flex-basis: 100%; }
+	.table-cards td .badge { justify-self: start; max-width: 100%; white-space: normal; }
+	.table-cards td .input { min-width: 0; }
+	.table-cards .users-email { font-weight: 600; }
+
+	/* Invite form: email, role, activation methods and Invite stack in the panel. */
+	.users-invite { flex-direction: column; align-items: stretch; }
+	.users-invite .input { flex: none; width: 100%; min-width: 0; }
+	.users-invite-methods { flex-direction: column; align-items: flex-start; gap: 0; }
+	.users-check { min-height: 2.5rem; }
+	.users-invite .btn { width: 100%; }
+	.users-panel .panel-note, .users-panel code, code { overflow-wrap: anywhere; }
+	/* Roles and permissions, the role editor and the delete confirmation. */
+	/* Name on top, Edit / Delete below, the same for every role whatever its name length. */
+	.users-role-row { flex-direction: column; align-items: stretch; }
+	.users-role-row > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+	.users-perm-group__list { padding-left: var(--space-2); }
+	.users-permissions .users-check > span { min-width: 0; overflow-wrap: anywhere; }
+	.users-confirm { padding: var(--space-3); }
+	.users-confirm-actions { flex-wrap: wrap; }
+	.users-confirm-actions .btn { flex: 1 1 auto; }
+
+	/* Modals: a full-width sheet from the bottom of the screen. The body scrolls,
+	   the footer with the actions stays on screen. */
+	.modal-backdrop { align-items: flex-end; padding: 0; }
+	.modal {
+		max-width: none;
+		max-height: 100vh;
+		max-height: 100dvh;
+		border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+	}
+	.modal-header { padding: var(--space-4) var(--space-4) 0; }
+	.modal-title { overflow-wrap: anywhere; }
+	.modal-close { min-width: 2.5rem; }
+	.modal-desc { padding: var(--space-2) var(--space-4) 0; }
+	.modal-body { min-height: 0; padding: var(--space-4); overflow-wrap: anywhere; }
+	.modal-footer { flex-wrap: wrap; padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom, 0px)); }
+	.modal-footer .btn { flex: 1 1 auto; }
+
+	/* Code and long text blocks scroll or wrap inside their own box. */
+	pre { max-width: 100%; overflow-x: auto; }
+	textarea { max-width: 100%; }
+
+	/* Agent Resources: list above editor (≤ 900px), toolbars and editors fit. */
+	.catalog-toolbar .btn { flex: 1 1 auto; }
+	.catalog-card-name, .catalog-card-meta { overflow-wrap: anywhere; }
+	.catalog-block { padding: var(--space-3) var(--space-2); }
+	.catalog-block-head { align-items: flex-start; }
+	.catalog-picker-tools { padding-left: var(--space-2); }
+
+	/* Remote control: create form, workflow detail, step plan and the add/edit step form. */
+	.sync-caps { max-width: none; }
+	.sync-create-row { flex-direction: column; align-items: stretch; }
+	.sync-create-row .field, .sync-create-row .select, .sync-create-row .input { flex: none; width: 100%; min-width: 0; }
+	.sync-detail-head__main { flex-basis: 100%; }
+	.sync-detail-head__title h3 { white-space: normal; overflow-wrap: anywhere; }
+	.sync-detail-head .sync-control-actions { flex: 1 1 100%; }
+	.sync-control-actions__delete { margin-left: 0; }
+	.sync-section-head { flex-wrap: wrap; }
+	.sync-collapsible-head { flex-wrap: wrap; padding-right: 0; }
+	.sync-collapsible-actions { flex: 1 1 100%; padding: 0 var(--space-3) var(--space-3); }
+	.sync-step-form { padding: var(--space-3) var(--space-2); }
+	.sync-step-form__grid { grid-template-columns: minmax(0, 1fr); }
+	.sync-step-form__toggles { flex-direction: column; gap: 0; }
+	.sync-toggle, .sync-step-select-all, .sync-step-run-check { min-height: 2.5rem; }
+	.sync-step-form__actions { flex-wrap: wrap; }
+	.sync-step-form__actions .btn { flex: 1 1 auto; }
+	.sync-step-plan__title { flex-basis: 100%; min-width: 0; overflow-wrap: anywhere; }
+	.sync-step-plan__actions { margin-left: 0; }
+	.sync-event-feed li, .sync-event-payload { overflow-wrap: anywhere; }
+	.orgs-delete-summary { grid-template-columns: minmax(0, 1fr); }
+	.orgs-delete-summary dd { overflow-wrap: anywhere; }
+
+	/* Settings: telemetry status facts in one column. */
+	.otel-status { grid-template-columns: minmax(0, 1fr); }
+	.otel-status dd, .otel-help { overflow-wrap: anywhere; }
+}

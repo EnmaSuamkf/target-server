@@ -30,6 +30,7 @@ export function SyncClientsPanel({ clients }: { clients: SyncClientRow[] | null 
 	}
 
 	return (
+		<div className="table-scroll">
 		<table>
 			<thead>
 				<tr>
@@ -83,5 +84,6 @@ export function SyncClientsPanel({ clients }: { clients: SyncClientRow[] | null 
 				))}
 			</tbody>
 		</table>
+		</div>
 	);
 }

@@ -35,6 +35,7 @@ export function DevicesPanel({ devices, onChanged }: { devices: LinkedDevice[] |
 		<div>
 			<p className="panel-note">A device identity is separate from your dashboard account. Secrets and pairing codes are never displayed. Revoking stops only remote traffic; local hub workflows continue.</p>
 			{error ? <p role="alert" className="panel-note">{error}</p> : null}
+			<div className="table-scroll">
 			<table>
 				<thead><tr><th>Device</th><th>Status</th><th>Scopes</th><th>Last use</th><th>Action</th></tr></thead>
 				<tbody>
@@ -49,6 +50,7 @@ export function DevicesPanel({ devices, onChanged }: { devices: LinkedDevice[] |
 					))}
 				</tbody>
 			</table>
+			</div>
 		</div>
 	);
 }
