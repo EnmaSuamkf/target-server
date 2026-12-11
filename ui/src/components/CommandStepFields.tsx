@@ -59,7 +59,7 @@ export function CommandStepFields({
 			<label className="catalog-field">
 				<span>Pipeline</span>
 				<select
-					className="input"
+					className="select"
 					disabled={disabled}
 					value={step.pipelineId ?? ""}
 					onChange={(event) => onChange({ pipelineId: event.target.value || null, pipelineInputs: {} })}

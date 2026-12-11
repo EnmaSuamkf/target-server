@@ -1,6 +1,7 @@
 import type { StepNote, StepNoteTheme } from "../api/types.ts";
 import { isRecoveryNote } from "../lib/recovery.ts";
 import { authorLabel, isEdited, noteTimeLabel, orderNotesForTimeline } from "../lib/stepTimeline.ts";
+import { StandaloneBadge } from "./Standalone.tsx";
 
 function dotClass(theme: StepNoteTheme): string {
 	switch (theme) {
@@ -17,15 +18,27 @@ function dotClass(theme: StepNoteTheme): string {
  * Read-only timeline of a step's notes: oldest first, each row with its position,
  * time, author, an Edited marker when the note changed after creation, the full
  * text and a theme dot. Dots are joined by a vertical rail; the last row has none.
+ * A standalone step's says so: its notes come from outside the main conversation.
  */
-export function StepTimeline({ notes, now = new Date() }: { notes: StepNote[]; now?: Date }): React.JSX.Element | null {
+export function StepTimeline({
+	notes,
+	now = new Date(),
+	standalone = false,
+}: {
+	notes: StepNote[];
+	now?: Date;
+	standalone?: boolean;
+}): React.JSX.Element | null {
 	if (notes.length === 0) return null;
 	const ordered = orderNotesForTimeline(
 		notes.map((note) => ({ ...note, createdAt: note.createdAt ?? "" })),
 	);
 	return (
 		<div className="step-notes step-timeline" data-step-notes>
-			<span className="step-notes__label">Notes</span>
+			<span className="step-notes__label">
+				Notes
+				{standalone ? <StandaloneBadge /> : null}
+			</span>
 			<ol className="step-timeline__list" aria-label="Step notes timeline">
 				{ordered.map((note, index) => {
 					const time = note.createdAt ? noteTimeLabel(note.createdAt, now) : "";

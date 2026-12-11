@@ -2,6 +2,7 @@
  * Request validation — single source of truth (joi on the server only).
  */
 import Joi from "joi";
+import { isUnknownStepKind, STEP_KINDS, unknownStepKindMessage } from "./standalone.mjs";
 
 const EMAIL = Joi.string()
 	.trim()
@@ -45,12 +46,59 @@ const MAX_RECOVERIES = Joi.number().integer().min(0).strict();
 // The model a workflow's Failure recovery runs with; blank or null = none.
 const RECOVERY_MODEL = Joi.string().trim().max(200).allow("", null);
 
+// Standalone steps (standalone.mjs): the four settings a step may have of its
+// own. Null = inherited from the workflow. The hub has the last word on each of
+// them: these lists only answer a value that could never be right at once.
+const STANDALONE_RUNNER = Joi.string().valid("claude", "free-code", "cursor", "copilot").allow(null);
+const STANDALONE_MODEL = Joi.string().trim().min(1).max(200).allow(null);
+const STANDALONE_PERMISSION_MODE = Joi.string()
+	.valid("readOnly", "acceptEdits", "auto", "manual", "dontAsk", "plan", "bypassPermissions")
+	.allow(null);
+const STANDALONE_SANDBOX = Joi.string().valid("host", "docker").allow(null);
+// The hub refuses one of the four on a step of any other kind.
+const NOT_STANDALONE = Joi.valid(null).messages({ "any.only": "only a standalone step has this setting" });
+// A step's kind, refused by name when this server does not have it.
+const STEP_KIND = Joi.any()
+	.custom((kind, helpers) => (isUnknownStepKind(kind) ? helpers.error("unknown_step_kind") : kind))
+	.messages({ unknown_step_kind: `unknown step kind {:#value} (this server has: ${STEP_KINDS.join(", ")})` });
+// A step of a create with steps: an agent step or a standalone one. It carries no
+// pipeline, so a command step is refused instead of becoming an agent step.
+const CREATE_STEP_KIND = Joi.string()
+	.valid("task", "standalone")
+	.messages({ "any.only": 'a step given with a create is of kind "task" or "standalone"' });
+// A standalone step never has a subagent, whatever the caller's form sends.
+const USE_SUBAGENT = Joi.boolean().when("kind", {
+	is: "standalone",
+	then: Joi.boolean()
+		.custom(() => false)
+		.default(false),
+});
+/** The four wire settings of a step that is ADDED: without `kind: "standalone"` it has none. */
+const ofStandaloneStep = (schema) => Joi.when("kind", { is: "standalone", then: schema, otherwise: NOT_STANDALONE });
+const ADDED_STANDALONE_SETTINGS = {
+	standalone_runner: ofStandaloneStep(STANDALONE_RUNNER),
+	standalone_model: ofStandaloneStep(STANDALONE_MODEL),
+	standalone_permission_mode: ofStandaloneStep(STANDALONE_PERMISSION_MODE),
+	standalone_sandbox: ofStandaloneStep(STANDALONE_SANDBOX),
+};
+/** The same for an EDIT, where leaving `kind` out keeps the step's own, which may be standalone. */
+const unlessOtherKind = (schema) =>
+	Joi.when("kind", { is: Joi.valid("task", "command").required(), then: NOT_STANDALONE, otherwise: schema });
+const EDITED_STANDALONE_SETTINGS = {
+	standalone_runner: unlessOtherKind(STANDALONE_RUNNER),
+	standalone_model: unlessOtherKind(STANDALONE_MODEL),
+	standalone_permission_mode: unlessOtherKind(STANDALONE_PERMISSION_MODE),
+	standalone_sandbox: unlessOtherKind(STANDALONE_SANDBOX),
+};
+
 const STEP_DEF = Joi.object({
 	step_key: STEP_KEY.required(),
+	kind: CREATE_STEP_KIND.optional(),
+	...ADDED_STANDALONE_SETTINGS,
 	description: STRING.required(),
 	acceptance_criteria: OPTIONAL_STRING.optional(),
 	manual_review: Joi.boolean().optional(),
-	use_subagent: Joi.boolean().optional(),
+	use_subagent: USE_SUBAGENT,
 	max_retries: Joi.number().integer().min(0).optional(),
 	retry_interval_seconds: Joi.number().integer().min(0).optional(),
 	order_index: Joi.number().integer().min(0).optional(),
@@ -59,10 +107,12 @@ const STEP_DEF = Joi.object({
 });
 // A step given with a server-side remote create: queued as one step.add each.
 const REMOTE_CREATE_STEP = Joi.object({
+	kind: CREATE_STEP_KIND.optional(),
+	...ADDED_STANDALONE_SETTINGS,
 	description: STRING.required(),
 	acceptance_criteria: OPTIONAL_STRING.optional(),
 	manual_review: Joi.boolean().optional(),
-	use_subagent: Joi.boolean().optional(),
+	use_subagent: USE_SUBAGENT,
 	max_retries: Joi.number().integer().min(0).optional(),
 	retry_interval_seconds: Joi.number().integer().min(0).optional(),
 	recover_on_failure: RECOVER_ON_FAILURE.optional(),
@@ -243,6 +293,9 @@ const CAPABILITIES = Joi.object({
 		.items(Joi.string().valid(...COMMAND_TYPES))
 		.optional(),
 	max_batch_events: Joi.number().integer().min(1).max(1000).optional(),
+	// The step kinds the hub runs. A hub from before standalone steps sends none.
+	// A kind this server does not know is not an error: it only never sends one.
+	step_kinds: Joi.array().items(Joi.string()).optional(),
 	resources: RESOURCE_CAPABILITIES,
 }).unknown(true);
 
@@ -286,14 +339,16 @@ const COMMAND_PAYLOADS = {
 		description: STRING.required(),
 		acceptance_criteria: OPTIONAL_STRING.optional(),
 		manual_review: Joi.boolean().optional(),
-		use_subagent: Joi.boolean().optional(),
+		use_subagent: USE_SUBAGENT,
 		max_retries: Joi.number().integer().min(0).optional(),
 		retry_interval_seconds: Joi.number().integer().min(0).optional(),
 		order_index: Joi.number().integer().min(0).optional(),
 		notes: Joi.array().items(TEMPLATE_STEP_NOTE).optional(),
-		// A command step (docs/pipelines.md). Without these keys Joi would strip
+		// A step that is not an agent step. Without these keys Joi would strip
 		// `kind` and the hub would create an agent step, so they are listed here.
-		kind: Joi.string().valid("command").optional(),
+		kind: STEP_KIND.optional(),
+		...ADDED_STANDALONE_SETTINGS,
+		// A command step (docs/pipelines.md).
 		pipeline_id: STRING.optional(),
 		pipeline_inputs: Joi.object().pattern(Joi.string(), Joi.string().allow("")).optional(),
 		// A command step's branch agents (the hub's docs/pipelines.md, "Branch agents").
@@ -304,10 +359,14 @@ const COMMAND_PAYLOADS = {
 	}),
 	"command.step.edit": Joi.object({
 		step_key: STEP_KEY.required(),
+		// The hub changes a step's kind only when the edit names another one, and
+		// keeps each of the four settings the edit leaves out.
+		kind: STEP_KIND.optional(),
+		...EDITED_STANDALONE_SETTINGS,
 		description: OPTIONAL_STRING.optional(),
 		acceptance_criteria: OPTIONAL_STRING.optional(),
 		manual_review: Joi.boolean().optional(),
-		use_subagent: Joi.boolean().optional(),
+		use_subagent: USE_SUBAGENT,
 		max_retries: Joi.number().integer().min(0).optional(),
 		retry_interval_seconds: Joi.number().integer().min(0).optional(),
 		on_success_task: Joi.string().allow("", null).optional(),
@@ -447,12 +506,12 @@ const SYNC_EVENT_ITEM = Joi.object({
 
 const TAGS = Joi.array().items(Joi.string().trim().allow(""));
 const SYNC_ROLE_IDS = Joi.array().items(Joi.string().trim().min(1)).optional();
-// A template step is either an agent step (below) or a command step: it runs a
-// pipeline on the hub, with no agent (docs/pipelines.md). The command shape is
-// tried FIRST. An agent schema would otherwise match a command step that has a
-// description and quietly strip `kind` and `pipelineId`, turning it into an agent
-// step. A command step's description is optional: the template save fills it
-// from the pipeline's name.
+// A template step is an agent step, a standalone step (standalone.mjs) or a command
+// step, which runs a pipeline on the hub with no agent (docs/pipelines.md). Its
+// `kind` alone says which of the three schemas reads it (templateStep): the agent
+// schema would match any step with a description and quietly strip what it does not
+// know, so a step of another kind must never reach it. A command step's description
+// is optional: the template save fills it from the pipeline's name.
 const TEMPLATE_STEP_COMMAND = Joi.object({
 	kind: Joi.string().valid("command").required(),
 	pipelineId: STRING.required(),
@@ -468,6 +527,7 @@ const TEMPLATE_STEP_COMMAND = Joi.object({
 	maxRecoveries: MAX_RECOVERIES.optional(),
 });
 const TEMPLATE_STEP_AGENT = Joi.object({
+	kind: STEP_KIND.optional(),
 	description: STRING.required(),
 	acceptanceCriteria: OPTIONAL_STRING.allow(null).optional(),
 	manualReview: Joi.boolean().optional(),
@@ -478,7 +538,24 @@ const TEMPLATE_STEP_AGENT = Joi.object({
 	maxRecoveries: MAX_RECOVERIES.optional(),
 	notes: Joi.array().items(TEMPLATE_STEP_NOTE).optional(),
 });
-const TEMPLATE_STEP = Joi.alternatives().try(TEMPLATE_STEP_COMMAND, TEMPLATE_STEP_AGENT);
+// An agent step with four settings of its own, and no subagent: `useSubagent` may
+// come along in a bundle, and the save makes it false.
+const TEMPLATE_STEP_STANDALONE = TEMPLATE_STEP_AGENT.keys({
+	kind: Joi.string().valid("standalone").required(),
+	standaloneRunner: STANDALONE_RUNNER.optional(),
+	standaloneModel: STANDALONE_MODEL.optional(),
+	standalonePermissionMode: STANDALONE_PERMISSION_MODE.optional(),
+	standaloneSandbox: STANDALONE_SANDBOX.optional(),
+});
+const templateStep = (command) =>
+	Joi.alternatives().conditional(Joi.ref(".kind"), {
+		switch: [
+			{ is: "command", then: command },
+			{ is: "standalone", then: TEMPLATE_STEP_STANDALONE },
+		],
+		otherwise: TEMPLATE_STEP_AGENT,
+	});
+const TEMPLATE_STEP = templateStep(TEMPLATE_STEP_COMMAND);
 const TEMPLATE_CREATE = Joi.object({
 	name: STRING.required(),
 	tags: TAGS.optional(),
@@ -507,17 +584,16 @@ export const TEMPLATE_BUNDLE_SCHEMA_VERSION = 2;
 // exporter could not bind it, so both keys are optional here. The plain create
 // schema (TEMPLATE_CREATE) still requires `pipelineId`. Joi strips the keys a hub
 // step carries and this schema does not name (`acceptanceCriteria`, `notes`,
-// `kind: "task"` on an agent step, ...), so they never fail the import. What must
-// match is the step's SHAPE: an unbound command step from a hub has
-// `pipelineInputs: null`, which the command shape refuses. It would then fall to
-// the agent shape and silently lose its `kind`, so null is allowed here.
+// `pipelineInputs: null` on an agent step, ...), so they never fail the import. An
+// unbound command step from a hub has `pipelineInputs: null` too, so null is
+// allowed here.
 const TEMPLATE_IMPORT_STEP_COMMAND = TEMPLATE_STEP_COMMAND.fork(["pipelineId"], (schema) =>
 	schema.optional().allow("", null),
 ).keys({
 	pipelineRef: Joi.string().allow("", null).optional(),
 	pipelineInputs: Joi.object().pattern(Joi.string(), Joi.string().allow("")).allow(null).optional(),
 });
-const TEMPLATE_IMPORT_STEP = Joi.alternatives().try(TEMPLATE_IMPORT_STEP_COMMAND, TEMPLATE_STEP_AGENT);
+const TEMPLATE_IMPORT_STEP = templateStep(TEMPLATE_IMPORT_STEP_COMMAND);
 const TEMPLATE_IMPORT_CREATE = TEMPLATE_CREATE.keys({
 	steps: Joi.array().items(TEMPLATE_IMPORT_STEP).optional(),
 });
@@ -551,9 +627,28 @@ function isNewerTemplateBundle(input) {
 		input.schemaVersion > TEMPLATE_BUNDLE_SCHEMA_VERSION
 	);
 }
+/**
+ * The first step, in any of the shapes a bundle can have, whose kind this server
+ * does not have: `{ path, message }`, or null.
+ */
+function unknownKindInBundle(input) {
+	const enveloped = Array.isArray(input?.templates);
+	const templates = enveloped ? input.templates : Array.isArray(input) ? input : [input];
+	for (const [i, template] of templates.entries()) {
+		const steps = Array.isArray(template?.steps) ? template.steps : [];
+		const j = steps.findIndex((step) => isUnknownStepKind(step?.kind));
+		if (j === -1) continue;
+		return {
+			path: [...(enveloped ? ["templates", i] : Array.isArray(input) ? [i] : []), "steps", j, "kind"],
+			message: `template ${JSON.stringify(template.name ?? "")}, step ${j + 1}: ${unknownStepKindMessage(steps[j].kind)}`,
+		};
+	}
+	return null;
+}
 // The import blueprint. A bundle from a NEWER version is refused by name, before its
-// shape is read, with the hub's code (`unsupported_schema_version`). Joi answers such a
-// bundle with a generic `alternatives.match`, and cannot put a check in front of its
+// shape is read, with the hub's code (`unsupported_schema_version`), and so is a step
+// of a kind this server does not have (`unknown_step_kind`). Joi answers both with a
+// generic `alternatives.match`, and cannot put a check in front of its
 // alternatives, so this wrapper gives `validate()` the same `{ value, error }` result
 // that Joi would. Every other input goes through the shape schema unchanged.
 const TEMPLATE_IMPORT = {
@@ -572,6 +667,8 @@ const TEMPLATE_IMPORT = {
 				},
 			};
 		}
+		const unknown = unknownKindInBundle(input);
+		if (unknown) return { value: input, error: { details: [{ ...unknown, type: "unknown_step_kind" }] } };
 		return TEMPLATE_IMPORT_SHAPE.validate(input, options);
 	},
 };

@@ -31,6 +31,11 @@
  *                  │   pipeline   │ ✗     ├──────────┤   one runs when the pipeline passes,
  *                  │              │──────▶│ agent ✗  │   the other when it fails, before
  *                  └──────────────┘ ◀ ─ ─ └──────────┘   the retry (dashed) re-runs it
+ *                  ┌ ─ ─ ─ ▼ ─ ─ ─ ┐
+ *                   ┌──────────────┐      a standalone step: framed, because it runs
+ *                  ││  4  step     ││     outside the conversation the others share, and
+ *                   └──────────────┘      with no box on the left, because it has none
+ *                  └ ─ ─ ─ ─ ─ ─ ─ ┘
  *
  * The two side branches are the two questions the list answers in words and the
  * canvas answers in shape: WHO does the work (the box on the left — a subagent,
@@ -50,7 +55,7 @@
 /** All the canvas needs of a step. Structurally satisfied by `Step` from api/types.ts. */
 export interface CanvasStep {
 	id: string;
-	/** "context" for the hub-owned context step, "command" for a step that runs a pipeline, "task" for everything else. */
+	/** "context" for the hub-owned context step; "command" and "standalone" for those kinds; "task" for the rest. */
 	kind?: string;
 	/** The pipeline a command step runs. Its name is what the card says; the id is only in the tooltip. */
 	pipelineId?: string | null;
@@ -150,6 +155,8 @@ export interface CanvasNode {
 	subagent: boolean;
 	/** The step runs a pipeline: no subagent, no judge, and the card says which pipeline. Null for every other node. */
 	command: { name: string; title: string } | null;
+	/** A card for a standalone step (it runs outside the workflow's conversation). */
+	standalone?: boolean;
 	/** Retry budget of the judged step, or null when it has none to spend. */
 	retries: { count: number; max: number } | null;
 }
@@ -307,10 +314,11 @@ function hasJudge(step: CanvasStep): boolean {
 /**
  * Whether this step's work is handed to a subagent. Undefined counts as yes:
  * delegating is what a step does unless someone turned it off, and a step
- * stored before the toggle existed was delegated too.
+ * stored before the toggle existed was delegated too. Never for a standalone
+ * step, which has no subagent whatever its data says.
  */
 function usesSubagent(step: CanvasStep): boolean {
-	return step.kind !== "context" && !isCommand(step) && step.useSubagent !== false;
+	return step.kind !== "context" && step.kind !== "standalone" && !isCommand(step) && step.useSubagent !== false;
 }
 
 /**
@@ -379,9 +387,11 @@ export function layoutWorkflow(steps: readonly CanvasStep[]): CanvasGraph {
 			selected: step.selected === true,
 			manualReview: step.manualReview === true,
 			// A command step is not "inline": the session does not do its work, the pipeline does.
-			inline: !isCommand(step) && step.useSubagent === false,
+			// Neither is a standalone step: it is not in that conversation.
+			inline: !isCommand(step) && step.kind !== "standalone" && step.useSubagent === false,
 			subagent: usesSubagent(step),
 			command: isCommand(step) ? { name: commandName(step), title: commandTitle(step) } : null,
+			standalone: step.kind === "standalone",
 			retries: max > 0 ? { count: step.retryCount ?? 0, max } : null,
 		});
 

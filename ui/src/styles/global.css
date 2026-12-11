@@ -80,6 +80,13 @@
 	--recovery-200: #ddd6fe;
 	--recovery-500: #8b5cf6;
 	--recovery-700: #6d28d9;
+	/* Standalone: a step that runs outside the main conversation. Teal, its own
+	   hue (the hub's tokens.css): it says what kind of step this is, so it must
+	   not read as any of the states above. */
+	--standalone-50: #f0fdfa;
+	--standalone-200: #99f6e4;
+	--standalone-500: #14b8a6;
+	--standalone-700: #0f766e;
 
 	/* Surface roles */
 	--bg: var(--gray-50);
@@ -443,6 +450,7 @@ tr:last-child td { border-bottom: none; }
 /* The step's "Recover on failure" marker ("Recovery 1/1"): the same hue, quieter. */
 .badge--recovery { background: var(--surface); border-color: var(--recovery-200); color: var(--recovery-700); gap: 4px; }
 /* Agent badge: the accent hue, since the agent is the workflow's identity. */
+.badge--standalone { background: var(--standalone-50); border-color: var(--standalone-200); color: var(--standalone-700); gap: 4px; }
 .badge--agent { background: var(--accent-50); border-color: var(--accent-200); color: var(--accent-700); }
 
 /* The pulsing in-flight dot (hub badge--running recipe). */
@@ -528,13 +536,29 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 .usage__totals { font-size: var(--text-xs); color: var(--text-muted); margin: 0; }
 .usage__parts { display: flex; flex-wrap: wrap; gap: var(--space-2); font-size: var(--text-xs); color: var(--text-subtle); margin: 0; }
 
+/* The standalone steps' sessions: apart from the main conversation's, so no window here reads as that one. */
+.usage-heading { display: flex; align-items: center; gap: var(--space-1); margin: 0 0 var(--space-1); font-size: var(--text-xs); font-weight: 600; color: var(--gray-700); }
+.usage-heading--standalone { margin: 0; color: var(--standalone-700); }
+.usage-standalone {
+	display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2);
+	margin-top: var(--space-4); padding: var(--space-3);
+	border: 1px dashed var(--standalone-500); border-radius: var(--radius);
+}
+.usage-standalone__list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.usage-standalone__step {
+	margin: 0 0 var(--space-1); overflow: hidden; overflow-wrap: anywhere;
+	font-size: var(--text-xs); line-height: 1.45; color: var(--text);
+	display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+}
+
 /* --- workflow detail + step canvas (Target's canvas read vertically) --- */
 
 .wf-detail-head { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-4); }
 .wf-detail-head .wf-title { font-size: var(--text-md); font-weight: 600; letter-spacing: -0.01em; }
 .wf-detail-head .wf-user { color: var(--text-muted); font-size: var(--text-sm); }
 .wf-detail-head .wf-close { margin-left: auto; }
-.wf-detail h3 { font-size: var(--text-sm); font-weight: 600; color: var(--gray-700); margin: var(--space-6) 0 var(--space-2); }
+/* Also where the detail is embedded in the Remote control tab. */
+.wf-detail h3, .wf-embed h3 { font-size: var(--text-sm); font-weight: 600; color: var(--gray-700); margin: var(--space-6) 0 var(--space-2); }
 
 /* --- workflow detail: step list cards (Target hub StepItem layout) --- */
 
@@ -574,6 +598,9 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 	border-color: var(--warn-500);
 	background: linear-gradient(to right, var(--warn-50), var(--surface) 40%);
 }
+
+/* A standalone step: framed like its canvas card, because it runs outside the conversation the others share. */
+.step-card--standalone { outline: 1px dashed var(--standalone-500); outline-offset: 2px; }
 
 .step-card__head {
 	display: flex;
@@ -681,6 +708,27 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 .wf-recovery-model__label { color: var(--text-muted); }
 .wf-recovery-model__default { color: var(--text-subtle); }
 
+/* What a standalone step runs with: agent, model, permissions, sandbox. */
+.standalone-facts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-1) var(--space-4);
+	margin: 0;
+	padding: var(--space-2) var(--space-3);
+	border-left: 2px solid var(--standalone-500);
+	background: var(--standalone-50);
+	border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+	font-size: var(--text-xs);
+	color: var(--gray-600);
+}
+.standalone-facts__line { display: flex; gap: var(--space-1); align-items: baseline; min-width: 0; }
+.standalone-facts__line dt { font-weight: 600; color: var(--standalone-700); }
+.standalone-facts__line dt::after { content: ":"; }
+.standalone-facts__line dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.standalone-inherited { color: var(--text-muted); font-style: italic; }
+.step-card__standalone { margin-left: calc(1.375rem + var(--space-3)); }
+.sync-step-plan__standalone { margin-top: var(--space-2); }
+
 /* Failure recovery details: the toggle, the budget and its use, beside the criteria. */
 .step-card__recovery {
 	display: flex;
@@ -706,6 +754,7 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 	margin-left: calc(1.375rem + var(--space-3));
 }
 
+.step-notes__label .badge { margin-left: var(--space-2); text-transform: none; letter-spacing: normal; }
 .step-notes__label {
 	font-size: var(--text-xs);
 	font-weight: 600;
@@ -1045,6 +1094,9 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 	/* A grid item's default `min-height: auto` would let a long description push
 	   past the card's fixed height instead of being clamped inside it. */
 	min-height: 0;
+	/* As tall as its lines, not as its row: a stretched box paints a sliver of the
+	   line after the clamped one under the ellipsis. */
+	align-self: start; max-height: 100%;
 	color: var(--text); font-size: var(--text-xs); line-height: 1.45;
 	display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3;
 }
@@ -1055,6 +1107,23 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 }
 /* The retry line on a step in its wait: "retry 2/3 · next at 14:03:12". */
 .wf-card-sub { color: var(--warn-700); font-size: 0.6875rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* A standalone step: a dashed frame of its own around the card, and what it runs
+   with under its text. The card's size is fixed, so the text gets less of it. */
+.wf-card--standalone { grid-template-rows: auto 1fr auto auto; outline: 2px dashed var(--standalone-500); outline-offset: 4px; }
+.wf-card--standalone .wf-card-body { -webkit-line-clamp: 2; line-clamp: 2; }
+.wf-card--standalone.wf-card--tight .wf-card-body { -webkit-line-clamp: 1; line-clamp: 1; }
+.wf-card-standalone {
+	display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; flex: 1 1 auto;
+	color: var(--standalone-700); font-size: var(--text-xs); font-weight: 600;
+}
+.wf-card-standalone svg { flex: none; }
+.wf-card-facts {
+	display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-2);
+	color: var(--text); font-size: 0.6875rem; line-height: 1.35;
+}
+.wf-card-fact { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wf-card-fact__label { color: var(--standalone-700); font-weight: 600; }
 
 /* --- card states: the same hues the badges use --- */
 .wf-state--running, .wf-state--judging { border-left-color: var(--info-500); background: var(--info-50); }
@@ -1122,6 +1191,7 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 .wf-swatch--waiting { background: var(--warn-500); }
 .wf-swatch--failed { background: var(--danger-500); }
 .wf-swatch--recovering { background: var(--recovery-500); }
+.wf-swatch--standalone { border: 1px solid var(--border-strong); background: var(--surface); outline: 1px dashed var(--standalone-500); outline-offset: 1px; margin: 0 2px; }
 /* A card's Failure recovery marker, in the foot with the other flags. */
 .wf-flag--recovery { border-color: var(--recovery-200); color: var(--recovery-700); background: var(--surface); }
 .wf-swatch--judge { border: 2px solid var(--border-strong); border-radius: 50%; background: var(--surface); }
@@ -1676,10 +1746,29 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 .sync-step-form__toggles { display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .sync-toggle { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); cursor: pointer; }
 .sync-step-form__grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+/* Two fields in a row start at the same line: a hint that wraps must not stretch its neighbour. */
+.sync-step-form__grid > .field, .sync-step-form__grid > .catalog-field { align-self: start; }
 /* Failure recovery: the toggle beside its budget, stacked on a narrow screen. */
 .recovery-fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); align-items: start; }
 @media (max-width: 640px) {
 	.recovery-fields { grid-template-columns: 1fr; }
+}
+/* A standalone step's agent, model, permissions and sandbox, in both step editors. */
+.standalone-fields {
+	display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3);
+	padding: var(--space-3); border: 1px dashed var(--standalone-500); border-radius: var(--radius);
+}
+.standalone-fields__help {
+	margin: 0; padding: var(--space-2) var(--space-3);
+	border-left: 2px solid var(--standalone-500); border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+	background: var(--standalone-50); color: var(--gray-700); font-size: var(--text-sm); line-height: 1.5;
+}
+.standalone-fields__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); align-items: start; }
+.standalone-fields__kept { color: var(--warn-700); }
+.standalone-fields .select { text-overflow: ellipsis; }
+@media (max-width: 640px) {
+	.standalone-fields__grid { grid-template-columns: minmax(0, 1fr); }
+	.standalone-fields { padding: var(--space-3) var(--space-2); }
 }
 .sync-step-form__actions { display: flex; gap: var(--space-2); }
 .sync-step-plan { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }

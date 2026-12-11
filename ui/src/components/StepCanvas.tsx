@@ -4,6 +4,7 @@ import { formatDuration } from "../lib/format.ts";
 import { recoveryDetails, recoveryMarkerLabel } from "../lib/recovery.ts";
 import { retryListLabel } from "../lib/retryCountdown.ts";
 import { RecoveryMarker, StatusBadge } from "./Badges.tsx";
+import { StandaloneBadge, StandaloneFacts } from "./Standalone.tsx";
 import { StepTimeline } from "./StepTimeline.tsx";
 
 /**
@@ -41,9 +42,11 @@ function StepCard({ step, planMode }: { step: WorkflowStep; planMode: boolean })
 					? "agent: on failure"
 					: step.status;
 	const command = step.kind === "command";
-	// A command step runs its pipeline: it is neither delegated to a subagent nor done inline by the session.
-	const delegated = !isContext && !command && step.useSubagent !== false;
-	const inline = !isContext && !command && step.useSubagent === false;
+	const standalone = step.kind === "standalone";
+	// A command step runs its pipeline and a standalone step its own session: neither is delegated to a
+	// subagent nor done inline by the workflow's session.
+	const delegated = !isContext && !command && !standalone && step.useSubagent !== false;
+	const inline = !isContext && !command && !standalone && step.useSubagent === false;
 	const maxRetries = step.maxRetries ?? 0;
 	const retryCount = step.retryCount ?? 0;
 	// A pending step with a retry time is waiting to run again: it keeps its status and shows the wait.
@@ -52,6 +55,7 @@ function StepCard({ step, planMode }: { step: WorkflowStep; planMode: boolean })
 	const recovery = !isContext && recoveryMarkerLabel(step) !== null;
 	const cardClass = [
 		"step-card",
+		standalone ? "step-card--standalone" : "",
 		!planMode && step.status === "running" ? "step-card--running" : "",
 		!planMode && step.status === "waiting" ? "step-card--waiting" : "",
 		!planMode && retryAt !== null ? "step-card--retrying" : "",
@@ -80,10 +84,12 @@ function StepCard({ step, planMode }: { step: WorkflowStep; planMode: boolean })
 				delegated ||
 				inline ||
 				command ||
+				standalone ||
 				recovery ||
 				step.manualRun ||
 				(step.durationMs != null && (step.status === "done" || step.status === "failed"))) && (
 				<div className="step-card__meta">
+					{standalone ? <StandaloneBadge /> : null}
 					{step.hasAcceptanceCriteria ? (
 						<span className="step-card__meta-item">
 							judged
@@ -107,6 +113,8 @@ function StepCard({ step, planMode }: { step: WorkflowStep; planMode: boolean })
 					) : null}
 				</div>
 			)}
+
+			{standalone ? <StandaloneFacts step={step} className="step-card__standalone" /> : null}
 
 			{command && (step.onSuccessTask || step.onFailureTask) ? (
 				<ul className="step-card__branches" aria-label="Agents inside this command step">
@@ -156,7 +164,7 @@ function StepCard({ step, planMode }: { step: WorkflowStep; planMode: boolean })
 				</div>
 			) : null}
 
-			{!isContext && step.notes && step.notes.length > 0 ? <StepTimeline notes={step.notes} /> : null}
+			{!isContext && step.notes && step.notes.length > 0 ? <StepTimeline notes={step.notes} standalone={standalone} /> : null}
 		</li>
 	);
 }
