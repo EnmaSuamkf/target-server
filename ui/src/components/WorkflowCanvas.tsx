@@ -4,6 +4,8 @@ import type { CanvasEdge, CanvasNode, CanvasStep } from "../lib/canvasLayout.ts"
 import { edgePath, layoutWorkflow } from "../lib/canvasLayout.ts";
 import { recoveringStepId, recoveryMarkerLabel, recoveryMarkerTitle } from "../lib/recovery.ts";
 import { retryCanvasLabel } from "../lib/retryCountdown.ts";
+import { STANDALONE_TITLE, standaloneFacts, standaloneFactsLine, type StandaloneFact } from "../lib/standalone.ts";
+import { StandaloneMark } from "./Standalone.tsx";
 
 /**
  * The operator's canvas, redrawn from reported data.
@@ -98,6 +100,14 @@ export function WorkflowCanvas({
 					const label = recoveryMarkerLabel(s);
 					return label ? [[s.stepId, { label, title: recoveryMarkerTitle(s) }] as const] : [];
 				}),
+			),
+		[steps],
+	);
+	// What each standalone step runs with, by step id: the layout knows only that it is one.
+	const standaloneByStep = useMemo(
+		() =>
+			new Map(
+				(steps ?? []).flatMap((s) => (s.kind === "standalone" ? [[s.stepId, standaloneFacts(s)] as const] : [])),
 			),
 		[steps],
 	);
@@ -207,6 +217,7 @@ export function WorkflowCanvas({
 									planMode={planMode}
 									retryAt={node.state === "retrying" ? (retryAtByStep.get(node.stepId) ?? null) : null}
 									recovery={recoveryByStep.get(node.stepId) ?? null}
+									standalone={standaloneByStep.get(node.stepId) ?? null}
 								/>
 							),
 						)}
@@ -214,7 +225,9 @@ export function WorkflowCanvas({
 				</div>
 			</div>
 
-			{planMode ? null : (
+			{planMode ? (
+				standaloneByStep.size > 0 ? <ul className="wf-legend">{STANDALONE_LEGEND}</ul> : null
+			) : (
 				<ul className="wf-legend">
 					<li><span className="wf-swatch wf-swatch--running" aria-hidden="true" /> in flight</li>
 					<li><span className="wf-swatch wf-swatch--done" aria-hidden="true" /> done</li>
@@ -225,6 +238,7 @@ export function WorkflowCanvas({
 					) : null}
 					<li><span className="wf-swatch wf-swatch--judge" aria-hidden="true" /> judged step</li>
 					<li><span className="wf-swatch wf-swatch--subagent" aria-hidden="true" /> runs in a subagent</li>
+					{standaloneByStep.size > 0 ? STANDALONE_LEGEND : null}
 					{graph.nodes.some((n) => n.kind === "branch_success") ? (
 						<li><span className="wf-swatch wf-swatch--branch-success" aria-hidden="true" /> agent if the pipeline passes</li>
 					) : null}
@@ -236,6 +250,10 @@ export function WorkflowCanvas({
 		</div>
 	);
 }
+
+const STANDALONE_LEGEND = (
+	<li title={STANDALONE_TITLE}><span className="wf-swatch wf-swatch--standalone" aria-hidden="true" /> standalone: outside the main conversation</li>
+);
 
 function EdgeLine({ edge }: { edge: CanvasEdge }) {
 	return (
@@ -266,12 +284,15 @@ function StepCard({
 	planMode,
 	retryAt,
 	recovery,
+	standalone,
 }: {
 	node: CanvasNode;
 	planMode: boolean;
 	retryAt: string | null;
 	/** The step's Failure recovery marker, or null when the toggle is off and none was used. */
 	recovery: { label: string; title: string } | null;
+	/** What a standalone step runs with, or null for a step of any other kind. */
+	standalone: StandaloneFact[] | null;
 }) {
 	const isContext = node.kind === "context";
 	// A step in its retry wait names its countdown, with the same words as the step list.
@@ -283,18 +304,27 @@ function StepCard({
 			: node.retries
 				? `retry ${node.retries.count}/${node.retries.max} · next at ${nextAt}`
 				: `next at ${nextAt}`;
+	const hasFoot =
+		!isContext && (node.manualReview || node.inline || node.selected || subtitle !== null || recovery !== null);
 	return (
 		<div
 			data-canvas-node={node.id}
+			{...(standalone ? { "data-canvas-standalone": "" } : {})}
 			className={cls(
 				"wf-card",
 				planMode ? "wf-state--pending" : `wf-state--${node.state}`,
 				isContext && "wf-card--context",
 				!!node.command && "wf-card--command",
+				!!standalone && "wf-card--standalone",
+				!!standalone && hasFoot && "wf-card--tight",
 				node.selected && "wf-card--selected",
 			)}
 			style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
-			title={node.description}
+			title={
+				standalone
+					? `${node.description}\n\nStandalone step. ${STANDALONE_TITLE}\n${standaloneFactsLine(standalone)}`
+					: node.description
+			}
 			aria-label={retryAt !== null ? `Step ${node.label}: ${stateText}` : undefined}
 		>
 			<span className="wf-card-head">
@@ -307,6 +337,12 @@ function StepCard({
 						<span className="wf-card-command-name">Pipeline: {node.command.name}</span>
 					</span>
 				) : null}
+				{standalone ? (
+					<span className="wf-card-standalone">
+						<StandaloneMark />
+						Standalone
+					</span>
+				) : null}
 				{planMode ? null : (
 					<span className="wf-card-state">
 						{isLiveState(node.state) && (
@@ -317,7 +353,17 @@ function StepCard({
 				)}
 			</span>
 			<span className="wf-card-body">{node.description}</span>
-			{!isContext && (node.manualReview || node.inline || node.selected || subtitle !== null || recovery !== null) && (
+			{standalone ? (
+				<span className="wf-card-facts" data-canvas-facts>
+					{standalone.map((fact) => (
+						<span key={fact.label} className="wf-card-fact">
+							<span className="wf-card-fact__label">{fact.short}</span>{" "}
+							<span className={fact.own ? undefined : "standalone-inherited"}>{fact.value}</span>
+						</span>
+					))}
+				</span>
+			) : null}
+			{hasFoot && (
 				<span className="wf-card-foot">
 					{subtitle !== null && <span className="wf-card-sub">{subtitle}</span>}
 					{node.selected && <span className="wf-flag">selected</span>}

@@ -1,8 +1,10 @@
 import { useRef, useState, type FormEvent } from "react";
 import { createTemplate, deleteTemplate, exportCatalog, importTemplateBundle, splitTags, updateTemplate } from "../api/catalog.ts";
 import { DEFAULT_MAX_RECOVERIES } from "../lib/recovery.ts";
+import { ALL_RUNNERS, standaloneSettings, templateKindPatch } from "../lib/standalone.ts";
 import { CommandStepFields } from "./CommandStepFields.tsx";
 import { RecoveryFields } from "./RecoveryFields.tsx";
+import { StandaloneStepFields } from "./StandaloneStepFields.tsx";
 import { SyncRolesPicker, syncRolesCardMeta } from "./SyncRolesPicker.tsx";
 import type {
 	CatalogActions,
@@ -266,7 +268,8 @@ export function TemplatesPanel({
 
 /**
  * A step as the server takes it. An agent step carries no kind; a command step
- * carries its pipeline and its inputs, and never a subagent or acceptance criteria.
+ * carries its pipeline and its inputs, and never a subagent or acceptance criteria;
+ * a standalone step carries its four settings, and never a subagent.
  */
 function toPayloadStep(step: TemplateStep, pipelines: Pipeline[]): TemplateStep {
 	const description = step.description.trim();
@@ -290,7 +293,7 @@ function toPayloadStep(step: TemplateStep, pipelines: Pipeline[]): TemplateStep 
 			...notes,
 		};
 	}
-	return {
+	const agentStep: TemplateStep = {
 		description,
 		acceptanceCriteria: step.acceptanceCriteria?.trim() || null,
 		manualReview: step.manualReview,
@@ -301,6 +304,10 @@ function toPayloadStep(step: TemplateStep, pipelines: Pipeline[]): TemplateStep 
 		maxRecoveries: step.maxRecoveries ?? DEFAULT_MAX_RECOVERIES,
 		...notes,
 	};
+	if (step.kind === "standalone") {
+		return { ...agentStep, kind: "standalone", useSubagent: false, ...standaloneSettings(step) };
+	}
+	return agentStep;
 }
 
 function TemplateEditor({
@@ -487,22 +494,28 @@ function TemplateEditor({
 						<label className="catalog-field">
 							<span>Step type</span>
 							<select
-								className="input"
+								className="select"
 								disabled={!canWrite}
-								value={step.kind === "command" ? "command" : "task"}
+								value={step.kind ?? "task"}
 								onChange={(event) =>
-									updateStep(
-										index,
-										event.target.value === "command"
-											? { kind: "command", useSubagent: false, acceptanceCriteria: null }
-											: { kind: "task", useSubagent: true, onSuccessTask: null, onFailureTask: null },
-									)
+									updateStep(index, templateKindPatch(event.target.value as NonNullable<TemplateStep["kind"]>))
 								}
+								data-step-kind
 							>
 								<option value="task">Agent step</option>
 								<option value="command">Command (runs a pipeline)</option>
+								<option value="standalone">Standalone step</option>
 							</select>
 						</label>
+						{step.kind === "standalone" ? (
+							<StandaloneStepFields
+								value={standaloneSettings(step)}
+								onChange={(next) => updateStep(index, next)}
+								runners={ALL_RUNNERS}
+								modelHint="An id the agent knows, like the ones in the Target hub's settings. Blank = inherited."
+								disabled={!canWrite}
+							/>
+						) : null}
 						{step.kind === "command" ? (
 							<CommandStepFields step={step} pipelines={pipelines} disabled={!canWrite} onChange={(patch) => updateStep(index, patch)} />
 						) : null}
@@ -518,7 +531,7 @@ function TemplateEditor({
 					</label>
 						)}
 					<div className="sync-step-form__toggles">
-						{step.kind === "command" ? null : (
+						{step.kind === "command" || step.kind === "standalone" ? null : (
 							<label className="sync-toggle">
 							<input type="checkbox" checked={step.useSubagent !== false} onChange={(event) => updateStep(index, { useSubagent: event.target.checked })} />
 							Subagent

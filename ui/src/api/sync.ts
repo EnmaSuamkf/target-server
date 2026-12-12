@@ -194,10 +194,8 @@ export async function enqueueRemoteCommand(
 		headers: { "content-type": "application/json" },
 		body: JSON.stringify(body),
 	});
-	const data = (await res.json()) as { command: SyncCommand; errors?: FieldError[] };
-	if (!res.ok) {
-		return { ok: false, errors: data.errors ?? [{ field: "_", code: "request_failed", message: `HTTP ${res.status}` }] };
-	}
+	const data = (await res.json()) as { command: SyncCommand };
+	if (!res.ok) return { ok: false, errors: syncApiErrors(res, data) };
 	return { ok: true, command: data.command };
 }
 

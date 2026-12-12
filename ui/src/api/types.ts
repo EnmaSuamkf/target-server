@@ -116,7 +116,29 @@ export interface WorkflowRow {
  * satisfies `CanvasStep` (see lib/canvasLayout.ts), which is what lets the
  * server reuse the hub's geometry verbatim instead of approximating it.
  */
-export interface WorkflowStep {
+/**
+ * What a standalone step may set for itself (kind "standalone": it runs outside
+ * the workflow's conversation, in a session of its own). Null = inherited from
+ * the workflow. Plain strings on purpose: a newer hub may send a value this
+ * dashboard does not know, and it has to show it and keep it.
+ */
+export interface StandaloneSettings {
+	standaloneRunner: string | null;
+	standaloneModel: string | null;
+	standalonePermissionMode: string | null;
+	standaloneSandbox: string | null;
+}
+
+/** The same four on the wire: remote steps and the commands that write them. */
+export interface StandaloneWireSettings {
+	standalone_runner: string | null;
+	standalone_model: string | null;
+	standalone_permission_mode: string | null;
+	standalone_sandbox: string | null;
+}
+
+/** The four settings come only with a standalone step. */
+export interface WorkflowStep extends Partial<StandaloneSettings> {
 	stepId: string;
 	orderIndex: number | null;
 	description: string | null;
@@ -129,8 +151,8 @@ export interface WorkflowStep {
 	judged: "pass" | "fail" | null;
 	manualReview: boolean;
 	hasAcceptanceCriteria: boolean;
-	/** "context" for the hub-owned context step, "command" for a pipeline step, "task" for everything else. */
-	kind?: "context" | "task" | "command";
+	/** "context" for the hub-owned context step, "command" for a pipeline step, "standalone" for one outside the conversation, "task" for everything else. */
+	kind?: "context" | "task" | "command" | "standalone";
 	/** The pipeline a command step runs. */
 	pipelineId?: string | null;
 	pipelineInputs?: Record<string, string>;
@@ -229,13 +251,23 @@ export interface UsageSession {
 	costSource?: "hub" | "pricing" | "unpriced";
 }
 
-/** A workflow's spend: the latest snapshot per session, plus their totals. */
+/** The usage of a standalone step's own session, never the workflow's conversation. */
+export interface StandaloneUsageSession extends UsageSession {
+	standalone: true;
+	/** The step it belongs to, or null when the hub did not say. */
+	stepId: string | null;
+}
+
+/** A workflow's spend: the latest snapshot per session, plus their totals (which include the standalone sessions). */
 export interface WorkflowUsage {
 	inputTokens: number;
 	outputTokens: number;
 	costUsd?: number | null;
 	unpricedSessions?: number;
+	/** The workflow's own conversation: what the context meter reads. */
 	sessions: UsageSession[];
+	/** The sessions of the standalone steps, apart. Optional: an older server has none. */
+	standaloneSessions?: StandaloneUsageSession[];
 }
 
 /** `GET /api/workflows/:id`. */
@@ -413,6 +445,8 @@ export interface SyncClientRow {
 			tcp_tools: boolean;
 			resource_sets: boolean;
 		} | null;
+		/** The step kinds the hub runs; empty or absent for a hub from before standalone steps. */
+		step_kinds?: string[];
 	} | null;
 	last_seen_at: string | null;
 	created_at: string;
@@ -516,8 +550,10 @@ export interface SyncScheduleSeriesResponse {
 }
 
 /** Planned step mirrored on the server (operator view). */
-export interface SyncRemoteStepRow {
+export interface SyncRemoteStepRow extends Partial<StandaloneWireSettings> {
 	step_key: string;
+	/** Absent from an older server. The four standalone settings come only with "standalone". */
+	kind?: "task" | "command" | "standalone";
 	order_index: number;
 	description: string;
 	acceptance_criteria: string | null;
@@ -611,9 +647,10 @@ export interface TemplateStepNote {
 	theme: StepNoteTheme;
 }
 
-export interface TemplateStep {
-	/** "command" runs a pipeline; anything else (or absent) is an agent step. */
-	kind?: "task" | "command";
+/** The four standalone settings come only with a standalone step. */
+export interface TemplateStep extends Partial<StandaloneSettings> {
+	/** "command" runs a pipeline, "standalone" runs outside the conversation; anything else (or absent) is an agent step. */
+	kind?: "task" | "command" | "standalone";
 	description: string;
 	acceptanceCriteria: string | null;
 	manualReview: boolean;

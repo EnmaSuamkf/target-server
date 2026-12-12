@@ -175,6 +175,41 @@ or partial implementation receives:
 with HTTP `409`. The server validates this before changing its mirror or
 enqueuing a command.
 
+## Step kinds capability
+
+A hub says which kinds of step it runs in `capabilities.step_kinds`, on register
+and on every heartbeat that carries capabilities:
+
+```json
+{ "capabilities": { "step_kinds": ["task", "command", "standalone"] } }
+```
+
+A hub from before standalone steps does not send it. Such a hub would run a
+[standalone step](#standalone-steps) as an agent step of the main conversation, so
+the server never sends it one. The request answers `409` and nothing is enqueued,
+stored or mirrored:
+
+```json
+{
+  "error": "capability_unsupported",
+  "detail": "Client does not support standalone steps",
+  "required": { "step_kinds": ["standalone"], "command": "step.add" }
+}
+```
+
+This covers every way a standalone step can reach a hub:
+
+- one step: `step.add`, and a `step.edit` that names the kind, gives one of the
+  four settings, or addresses a step that is already standalone;
+- a create: `steps` on `POST /api/sync/remote-workflows`, and
+  `workflow.create_with_steps`;
+- a template: `template_id` on a create, `steps/from-template`,
+  `workflow.apply_template`, and a template sent as a resource (one or a bundle).
+
+Heartbeat capabilities without `step_kinds` (a hub that went back to an older
+version) withdraw what the hub said before. `GET /api/sync/clients` returns
+`capabilities.step_kinds`, `[]` for a hub that sends none.
+
 ## Resource mirror and payload
 
 The server stores a separate mirror for each `(client_id, domain, resource_id)`
@@ -345,7 +380,8 @@ never on the workflow command:
   keeps the step's stored values (the server's mirrored plan keeps them too).
 - `POST /api/sync/remote-workflows` accepts optional `steps`, each one
   `{ description, acceptance_criteria?, manual_review?, use_subagent?,
-  max_retries?, retry_interval_seconds?, recover_on_failure?, max_recoveries? }`.
+  max_retries?, retry_interval_seconds?, recover_on_failure?, max_recoveries? }`,
+  and a [standalone step](#standalone-steps)'s `kind` and settings.
   Each one is queued as a `step.add` after the template's steps. The two
   recovery fields are sent only when given.
 - `recovery_model` (string or null) on the same create rides on
@@ -370,6 +406,60 @@ Body: `{ "template_id": "…" }`. Every template step is appended with a new
 (union by id; `null` tool/resource names mean “all” and win).
 
 Unknown `template_id` is `404 { "error": "unknown_template" }`.
+
+### Standalone steps
+
+A standalone step (the hub's `docs/standalone-steps.md`) runs outside its
+workflow's conversation, in a session of its own. It is a step of kind
+`standalone` with four settings, each a string or `null`. `null` means inherited
+from the workflow:
+
+| On the wire | In templates | Values |
+| --- | --- | --- |
+| `standalone_runner` | `standaloneRunner` | `claude`, `free-code`, `cursor`, `copilot` |
+| `standalone_model` | `standaloneModel` | any model of that agent |
+| `standalone_permission_mode` | `standalonePermissionMode` | `readOnly`, `acceptEdits`, `auto`, `manual`, `dontAsk`, `plan`, `bypassPermissions` |
+| `standalone_sandbox` | `standaloneSandbox` | `host`, `docker` |
+
+Only a hub that [advertises the kind](#step-kinds-capability) is sent one.
+
+- `step.add`, each step of `workflow.create_with_steps`, and each of the `steps`
+  of `POST /api/sync/remote-workflows` accept `kind: "standalone"` and the four
+  settings. One that is left out is inherited.
+- A `step.edit` that omits a setting does not send it, so the hub keeps the step's
+  stored value (the server's mirrored plan keeps it too). An explicit `null` makes
+  it inherited.
+- The kind changes only when the `step.edit` names one. To make a standalone step
+  an agent step, send `kind: "task"` and leave the four settings out. A non-null
+  setting on a step of any other kind is `400`, like a value that is not in the
+  table and a kind this server does not know.
+- `use_subagent` is always `false` on a standalone step, whatever the caller sends.
+- The hub has the last word. It refuses a step that asks for more privileges than
+  its workflow has, and any edit of a step that already has more. The command then
+  ends as `failed`, and the hub's message is in the `error.message` of its
+  `command.ack` event (`GET /api/sync/events?remote_id=…`).
+- Remote steps (`GET /api/sync/remote-workflows/:id`) return `kind`, and the four
+  settings on a standalone step only.
+- Server templates, their export and import, and the [catalog
+  pull](#catalog-pull-catalog-syncv1) keep the kind and the four settings under
+  their template names. A template or a bundle with a step of a kind this server
+  does not know is refused with `422` (`unknown step kind "…"`); it never becomes
+  an agent step.
+
+What the hub reports through `POST /ingest`:
+
+- The `workflow.plan` snapshot carries the kind and the four settings. Each step of
+  `GET /api/workflows/:id` returns `kind`, and the four under their template names
+  on a standalone step only.
+- `usage.snapshot` and `conversation.snapshot` of a standalone step carry
+  `data.standalone: true` and `data.step_id`, with the step's own session id. That
+  session is never the workflow's own conversation: in `GET /api/workflows/:id`,
+  `usage.sessions` (which the context meter reads) has only the workflow's, and
+  `usage.standaloneSessions` lists the others, each with `standalone: true` and
+  `stepId`. Token totals and costs include both. The agent of a standalone step
+  is never shown as the workflow's.
+
+See `test/standalone-steps.test.mjs`.
 
 ### Server catalog TCP / RCI on remote workflows
 
@@ -525,7 +615,9 @@ exists in the client's org, belongs to this client and is not cancelled, the eve
 The server then creates the remote workflow (`created_by: "hub"`, `local_id`
 pending, `schedule_state: "armed"`), its steps under the given `step_key`s
 (already on the client) and its TCP/RCI selections, and marks the previous
-instance `fired`. A resend of an accepted announcement is idempotent: the
+instance `fired`. A standalone step of `steps[]` carries `kind: "standalone"` and
+its four `standalone_*` settings, which the server keeps; no other step carries a
+`kind`. A resend of an accepted announcement is idempotent: the
 event id comes back in `duplicates`. Otherwise it is rejected with one of these
 reasons and nothing is written:
 
@@ -608,7 +700,9 @@ allowlist = admins only. See [rbac.md](rbac.md#catalog-sync-allowlists).
 `resource_sets` and `pipelines` (true/false even when the arrays are empty).
 `allowed.pipelines` is `true` only when the hub also advertises
 `resources.pipelines`. A hub without that capability gets no `pipelines` array,
-and no template with a command step. See [`pipelines.md`](pipelines.md). Template `tcpSelections` / `resourceSelections` are
+and no template with a command step. See [`pipelines.md`](pipelines.md). In the
+same way, a template with a standalone step is left out for a hub that does not
+[advertise the kind](#step-kinds-capability). Template `tcpSelections` / `resourceSelections` are
 filtered to TCP and RCI ids that appear in the **same** response. TCP `tokens`
 use the same shape as a workflow attach / `catalogTcpToResource` upsert — they
 are not redacted the way dashboard export bundles are. `syncRoleIds` is never

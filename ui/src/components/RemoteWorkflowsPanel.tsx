@@ -23,6 +23,7 @@ import type {
 	SyncRemoteWorkflowDetailResponse,
 	SyncRemoteWorkflowRow,
 	SyncScheduleSeriesResponse,
+	StandaloneSettings,
 	TcpSelection,
 	TcpsResponse,
 	TemplatesResponse,
@@ -33,6 +34,15 @@ import { useApi } from "../hooks/useApi.ts";
 import { sameResourceSelections } from "../lib/rciSelection.ts";
 import { sameTcpSelections } from "../lib/tcpSelection.ts";
 import { DEFAULT_MAX_RECOVERIES } from "../lib/recovery.ts";
+import {
+	INHERIT_ALL,
+	remoteStandaloneSettings,
+	remoteStepKindPayload,
+	runnerLabel,
+	standaloneUnsupportedReason,
+	suggestedModels,
+	templateUnsupportedReason,
+} from "../lib/standalone.ts";
 import { isActiveWorkflowStatus } from "../lib/workflowStatus.ts";
 import {
 	describeSchedule,
@@ -66,6 +76,8 @@ import {
 	StatusBadge,
 	StepClientBadge,
 } from "./Badges.tsx";
+import { StandaloneBadge, StandaloneFacts } from "./Standalone.tsx";
+import { StandaloneStepFields } from "./StandaloneStepFields.tsx";
 import { StepCanvas } from "./StepCanvas.tsx";
 import { WorkflowCanvas } from "./WorkflowCanvas.tsx";
 
@@ -125,7 +137,7 @@ function remoteStepsToCanvas(steps: SyncRemoteStepRow[], context: string | null)
 			manualReview: s.manual_review,
 			hasAcceptanceCriteria: Boolean(s.acceptance_criteria?.trim()),
 			acceptanceCriteria: s.acceptance_criteria,
-			kind: "task",
+			...(s.kind === "standalone" ? { kind: "standalone" as const, ...remoteStandaloneSettings(s) } : { kind: "task" as const }),
 			useSubagent: s.use_subagent,
 			maxRetries: s.max_retries,
 			recoverOnFailure: s.recover_on_failure === true,
@@ -138,6 +150,9 @@ function remoteStepsToCanvas(steps: SyncRemoteStepRow[], context: string | null)
 }
 
 interface StepFormState {
+	kind: NonNullable<SyncRemoteStepRow["kind"]>;
+	/** What a standalone step runs with; kept while another kind is chosen, sent only with that one. */
+	standalone: StandaloneSettings;
 	description: string;
 	acceptanceCriteria: string;
 	manualReview: boolean;
@@ -148,13 +163,6 @@ interface StepFormState {
 	recoverOnFailure: boolean;
 	maxRecoveries: number;
 }
-
-const RUNNER_LABELS: Record<string, string> = {
-	claude: "Claude",
-	"free-code": "Free Code",
-	"copilot": "GitHub Copilot",
-	cursor: "Cursor",
-};
 
 const POLL_MS = 4000;
 
@@ -264,6 +272,8 @@ function describeRunState({
 }
 
 const EMPTY_STEP: StepFormState = {
+	kind: "task",
+	standalone: INHERIT_ALL,
 	description: "",
 	acceptanceCriteria: "",
 	manualReview: false,
@@ -384,6 +394,18 @@ export function RemoteWorkflowsPanel({
 	const resourceSets = resourceSetsData?.resourceSets ?? [];
 	const canSaveTcps = permissions.manage && permissions.tcpRead;
 	const canSaveRci = permissions.manage && permissions.rciRead;
+	// What a step form needs to know about the hub: whether it runs standalone steps, and with which agents and models.
+	const standaloneReason = standaloneUnsupportedReason(selectedClient);
+	const standaloneRunners = (selectedClient?.capabilities?.runners ?? []).filter((r) => r.installed).map((r) => r.id);
+	const standaloneModels = suggestedModels([
+		...steps.map((s) => s.standalone_model),
+		...(reportedDetail?.usage?.sessions ?? []).map((u) => u.model),
+		...(reportedDetail?.usage?.standaloneSessions ?? []).map((u) => u.model),
+	]);
+	// A template with a standalone step can't go to a hub that does not run them.
+	const createTemplateReason = templateUnsupportedReason(templates.find((t) => t.id === templateId), createClient);
+	const appendTemplateReason = templateUnsupportedReason(templates.find((t) => t.id === appendTemplateId), selectedClient);
+	const errorText = errors.map((e) => e.message).join(" · ");
 	const canvasSteps = useMemo(
 		() => remoteStepsToCanvas(steps, selected?.conversation_context ?? null),
 		[steps, selected?.conversation_context],
@@ -406,6 +428,13 @@ export function RemoteWorkflowsPanel({
 		setAppendTemplateId("");
 		setCatalogError(null);
 		setScheduleErrors([]);
+		// What was being written belongs to the workflow left behind. Step keys repeat from one
+		// workflow to another, so an open editor would otherwise save over a step of the new one.
+		setAddOpen(false);
+		setEditingKey(null);
+		setStepForm(EMPTY_STEP);
+		setContextDraft("");
+		setErrors([]);
 	}, [selectedId]);
 
 	// Re-seed from the stored series when the workflow or its series changes — not on every poll refresh.
@@ -503,9 +532,10 @@ export function RemoteWorkflowsPanel({
 		[clientId, name, agent, createContext, templateId, templates, createSchedule, createScheduleReason, onRefresh, onSelect],
 	);
 
+	/** Queue a command. Resolves to whether the server took it; when not, `errors` says why. */
 	const runCommand = useCallback(
-		async (type: string, payload: Record<string, unknown> = {}) => {
-			if (!selected) return;
+		async (type: string, payload: Record<string, unknown> = {}): Promise<boolean> => {
+			if (!selected) return false;
 			setBusy(true);
 			setNotice(null);
 			setErrors([]);
@@ -513,10 +543,11 @@ export function RemoteWorkflowsPanel({
 				const res = await enqueueRemoteCommand(selected.id, { type, payload });
 				if (!res.ok) {
 					setErrors(res.errors);
-					return;
+					return false;
 				}
 				setNotice(`Queued ${type} (sequence ${res.command.sequence}).`);
 				onRefresh();
+				return true;
 			} finally {
 				setBusy(false);
 			}
@@ -674,7 +705,7 @@ export function RemoteWorkflowsPanel({
 		}
 	}, [selected, contextDraft, onRefresh]);
 
-	const buildStepPayload = (stepKey: string, form: StepFormState) => {
+	const buildStepPayload = (stepKey: string, form: StepFormState, stored: SyncRemoteStepRow | null) => {
 		const maxRetries = Math.max(0, Number.parseInt(form.maxRetries, 10) || 0);
 		const intervalEnabled = maxRetries > 1;
 		return {
@@ -682,7 +713,8 @@ export function RemoteWorkflowsPanel({
 			description: form.description.trim(),
 			acceptance_criteria: form.acceptanceCriteria.trim() || undefined,
 			manual_review: form.manualReview,
-			use_subagent: form.useSubagent,
+			// The kind, its standalone settings and the subagent (never one for a standalone step).
+			...remoteStepKindPayload(form, stored),
 			max_retries: maxRetries,
 			retry_interval_seconds: intervalEnabled
 				? Math.max(0, Number.parseInt(form.retryInterval, 10) || 0)
@@ -698,7 +730,8 @@ export function RemoteWorkflowsPanel({
 			e.preventDefault();
 			if (!selected || !stepForm.description.trim()) return;
 			const stepKey = nextRemoteStepKey(steps.map((s) => s.step_key));
-			await runCommand("step.add", buildStepPayload(stepKey, stepForm));
+			// Refused: the form stays open with what was written, and says why.
+			if (!(await runCommand("step.add", buildStepPayload(stepKey, stepForm, null)))) return;
 			setStepForm(EMPTY_STEP);
 			setAddOpen(false);
 		},
@@ -706,8 +739,8 @@ export function RemoteWorkflowsPanel({
 	);
 
 	const onSaveStepEdit = useCallback(
-		async (stepKey: string, form: StepFormState) => {
-			await runCommand("step.edit", buildStepPayload(stepKey, form));
+		async (step: SyncRemoteStepRow, form: StepFormState) => {
+			if (!(await runCommand("step.edit", buildStepPayload(step.step_key, form, step)))) return;
 			setEditingKey(null);
 		},
 		[runCommand],
@@ -747,7 +780,7 @@ export function RemoteWorkflowsPanel({
 	const clientError = fieldErrors(errors, "client_id")[0]?.message;
 	const agentError = fieldErrors(errors, "agent")[0]?.message;
 	const nameError = fieldErrors(errors, "name")[0]?.message;
-	const templateError = fieldErrors(errors, "template_id")[0]?.message;
+	const templateError = createTemplateReason ?? fieldErrors(errors, "template_id")[0]?.message;
 	const formError = fieldErrors(errors, "_")[0]?.message;
 
 	return (
@@ -776,7 +809,8 @@ export function RemoteWorkflowsPanel({
 							disabled={
 								busy ||
 								activeClients.length === 0 ||
-								(installedRunners.length > 0 && !agent)
+								(installedRunners.length > 0 && !agent) ||
+								createTemplateReason !== null
 							}
 						>
 							Create remote workflow
@@ -842,7 +876,7 @@ export function RemoteWorkflowsPanel({
 									</option>
 									{installedRunners.map((r) => (
 										<option key={r.id} value={r.id}>
-											{RUNNER_LABELS[r.id] ?? r.id}
+											{runnerLabel(r.id)}
 										</option>
 									))}
 								</select>
@@ -1112,6 +1146,7 @@ export function RemoteWorkflowsPanel({
 								<Field
 									label="Template"
 									hint="Adds every step from a server catalog template. TCP and RCI selections are merged into this workflow."
+									{...(appendTemplateReason ? { error: appendTemplateReason } : {})}
 								>
 									{(props) => (
 										<select
@@ -1133,7 +1168,7 @@ export function RemoteWorkflowsPanel({
 								<button
 									type="button"
 									className="btn btn--sm btn--on"
-									disabled={busy || !appendTemplateId}
+									disabled={busy || !appendTemplateId || appendTemplateReason !== null}
 									onClick={() => void onAppendTemplate()}
 								>
 									Append template
@@ -1367,7 +1402,16 @@ export function RemoteWorkflowsPanel({
 									</label>
 								) : null}
 								{permissions.addStep && !addOpen ? (
-									<button type="button" className="btn btn--sm btn--on" onClick={() => setAddOpen(true)}>
+									<button
+										type="button"
+										className="btn btn--sm btn--on"
+										onClick={() => {
+											setErrors([]);
+											setEditingKey(null);
+											setStepForm(EMPTY_STEP);
+											setAddOpen(true);
+										}}
+									>
 										+ Add step
 									</button>
 								) : null}
@@ -1382,10 +1426,16 @@ export function RemoteWorkflowsPanel({
 								busy={busy}
 								onSubmit={(e) => void onAddStep(e)}
 								onCancel={() => {
+									setErrors([]);
 									setAddOpen(false);
 									setStepForm(EMPTY_STEP);
 								}}
 								submitLabel="Add step"
+								error={errorText}
+								stored={null}
+								standaloneReason={standaloneReason}
+								runners={standaloneRunners}
+								models={standaloneModels}
 							/>
 						) : null}
 
@@ -1440,12 +1490,17 @@ export function RemoteWorkflowsPanel({
 													className="btn btn--sm"
 													disabled={busy}
 													onClick={() => {
+														setErrors([]);
+														setAddOpen(false);
 														setEditingKey(editingKey === step.step_key ? null : step.step_key);
 														setStepForm({
+															kind: step.kind ?? "task",
+															standalone: step.kind === "standalone" ? remoteStandaloneSettings(step) : INHERIT_ALL,
 															description: step.description,
 															acceptanceCriteria: step.acceptance_criteria ?? "",
 															manualReview: step.manual_review,
-															useSubagent: step.use_subagent,
+															// A standalone step has none; on is what any agent step starts with, should it become one.
+															useSubagent: step.kind === "standalone" || step.use_subagent,
 															maxRetries: String(step.max_retries),
 															retryInterval: String(step.retry_interval_seconds),
 															recoverOnFailure: step.recover_on_failure === true,
@@ -1469,9 +1524,10 @@ export function RemoteWorkflowsPanel({
 										</div>
 									</div>
 									<div className="sync-step-plan__meta">
+										{step.kind === "standalone" ? <StandaloneBadge /> : null}
 										{step.acceptance_criteria?.trim() ? <span className="badge badge--neutral">judged</span> : null}
 										{step.manual_review ? <span className="badge badge--neutral">manual review</span> : null}
-										{step.use_subagent ? <span className="badge badge--neutral">subagent</span> : null}
+										{step.use_subagent && step.kind !== "standalone" ? <span className="badge badge--neutral">subagent</span> : null}
 										{step.max_retries > 0 ? (
 											<span className="badge badge--neutral">{`retries ${step.max_retries}`}</span>
 										) : null}
@@ -1480,6 +1536,9 @@ export function RemoteWorkflowsPanel({
 											<span className="badge badge--neutral" title="Max recoveries">{`max recoveries ${step.max_recoveries ?? DEFAULT_MAX_RECOVERIES}`}</span>
 										) : null}
 									</div>
+									{step.kind === "standalone" ? (
+										<StandaloneFacts step={{ kind: "standalone", ...remoteStandaloneSettings(step) }} className="sync-step-plan__standalone" />
+									) : null}
 									{permissions.editStep && editingKey === step.step_key ? (
 										<StepEditorForm
 											form={stepForm}
@@ -1488,10 +1547,18 @@ export function RemoteWorkflowsPanel({
 											busy={busy}
 											onSubmit={(e) => {
 												e.preventDefault();
-												void onSaveStepEdit(step.step_key, stepForm);
+												void onSaveStepEdit(step, stepForm);
 											}}
-											onCancel={() => setEditingKey(null)}
+											onCancel={() => {
+												setErrors([]);
+												setEditingKey(null);
+											}}
 											submitLabel="Save step"
+											error={errorText}
+											stored={step}
+											standaloneReason={standaloneReason}
+											runners={standaloneRunners}
+											models={standaloneModels}
 										/>
 									) : null}
 								</li>
@@ -1520,7 +1587,9 @@ export function RemoteWorkflowsPanel({
 								Live run state from the client hub (same feed as Activity when reporting is enabled).
 							</p>
 							{reportedDetail ? (
-								<WorkflowDetail detail={reportedDetail} error={null} onClose={() => {}} embedded />
+								<div className="wf-embed">
+									<WorkflowDetail detail={reportedDetail} error={null} onClose={() => {}} embedded />
+								</div>
 							) : reportedDetailErr ? (
 								<div className="empty">
 									No ingest data for this workflow yet — ensure the client reports to this server
@@ -1532,7 +1601,7 @@ export function RemoteWorkflowsPanel({
 						</CollapsibleSection>
 					) : null}
 
-					{errors.length ? <div className="err">{errors.map((e) => e.message).join(" · ")}</div> : null}
+					{errorText && !addOpen && editingKey === null ? <div className="err">{errorText}</div> : null}
 
 					<CollapsibleSection
 						id="recent-events"
@@ -1567,6 +1636,11 @@ function StepEditorForm({
 	onSubmit,
 	onCancel,
 	submitLabel,
+	error,
+	stored,
+	standaloneReason,
+	runners,
+	models,
 }: {
 	form: StepFormState;
 	setForm: (next: StepFormState) => void;
@@ -1575,9 +1649,56 @@ function StepEditorForm({
 	onSubmit: (e: FormEvent) => void;
 	onCancel: () => void;
 	submitLabel: string;
+	/** Why the last save was refused; empty when it wasn't. */
+	error: string;
+	/** The step being edited, or null when adding one. */
+	stored: SyncRemoteStepRow | null;
+	/** Why this hub can't run standalone steps, or null when it can. */
+	standaloneReason: string | null;
+	/** The agents the hub has, and the models it is known to run. */
+	runners: readonly string[];
+	models: readonly string[];
 }) {
+	const standalone = form.kind === "standalone";
+	// Only a step that has not run yet can change kind (the hub's rule).
+	const kindLocked = stored !== null && stored.status != null && stored.status !== "pending";
+	const kindHint = standaloneReason
+		? `Standalone steps can't be used here: ${standaloneReason}`
+		: kindLocked
+			? "Only a step that has not run yet can change its type."
+			: "An agent step is a turn of the workflow's conversation. A standalone step runs outside it, in one of its own.";
 	return (
 		<form className="sync-step-form" onSubmit={onSubmit}>
+			{form.kind === "command" ? null : (
+				<Field label="Step type" hint={kindHint}>
+					{(props) => (
+						<select
+							{...props}
+							className="select"
+							value={form.kind}
+							disabled={kindLocked}
+							onChange={(e) => setForm({ ...form, kind: e.target.value === "standalone" ? "standalone" : "task" })}
+							data-step-kind
+						>
+							<option value="task">Agent step</option>
+							<option value="standalone" disabled={standaloneReason !== null && stored?.kind !== "standalone"}>
+								Standalone step{standaloneReason ? " (not supported by this hub)" : ""}
+							</option>
+						</select>
+					)}
+				</Field>
+			)}
+			{standalone ? (
+				<StandaloneStepFields
+					value={form.standalone}
+					onChange={(next) => setForm({ ...form, standalone: next })}
+					runners={runners}
+					runnerHint={runners.length === 0 ? "This client is not reporting its agents right now, so only the inherited one can be chosen." : undefined}
+					models={models}
+					modelHint="The hub does not report its list of models: type an id the agent knows. Blank = inherited."
+					keptHint="If it lets the step do more than its workflow, the hub refuses any edit made here, even one of the text."
+				/>
+			) : null}
 			<Field
 				label="Task description"
 				required
@@ -1626,22 +1747,24 @@ function StepEditorForm({
 					</label>
 				)}
 			</Field>
-			<Field
-				label="Use subagent"
-				hint="On: the agent delegates this step to a subagent, so the shared session only keeps its summary. Off: it solves the step itself."
-			>
-				{(props) => (
-					<label className="sync-toggle">
-						<input
-							{...props}
-							type="checkbox"
-							checked={form.useSubagent}
-							onChange={(e) => setForm({ ...form, useSubagent: e.target.checked })}
-						/>
-						Delegate this step to a subagent
-					</label>
-				)}
-			</Field>
+			{standalone ? null : (
+				<Field
+					label="Use subagent"
+					hint="On: the agent delegates this step to a subagent, so the shared session only keeps its summary. Off: it solves the step itself."
+				>
+					{(props) => (
+						<label className="sync-toggle">
+							<input
+								{...props}
+								type="checkbox"
+								checked={form.useSubagent}
+								onChange={(e) => setForm({ ...form, useSubagent: e.target.checked })}
+							/>
+							Delegate this step to a subagent
+						</label>
+					)}
+				</Field>
+			)}
 			<div className="sync-step-form__grid">
 				<Field label="Max retries" hint="How many times the step may re-run after a rejected result.">
 					{(props) => (
@@ -1678,6 +1801,11 @@ function StepEditorForm({
 				maxRecoveries={form.maxRecoveries}
 				onChange={(next) => setForm({ ...form, ...next })}
 			/>
+			{error ? (
+				<p className="msg msg--error" role="alert">
+					{error}
+				</p>
+			) : null}
 			<div className="sync-step-form__actions">
 				<button type="submit" className="btn btn--sm btn--on" disabled={busy || !form.description.trim()}>
 					{submitLabel}

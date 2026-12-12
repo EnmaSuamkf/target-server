@@ -102,6 +102,7 @@ const LABELS: Record<string, string> = {
 	retryable: "Retryable",
 	selected: "Selected",
 	session_id: "Session",
+	standalone: "Standalone step",
 	status_manual: "Status set by hand",
 	step_id: "Step id",
 	turns: "Turns",
@@ -223,7 +224,8 @@ function planBlock(raw: unknown): PlanBlock | null {
 		const notes: string[] = [];
 		if (entry.manual_review === true) notes.push("reviewed");
 		if (entry.manual_run === true) notes.push("manual run");
-		if (entry.use_subagent === true) notes.push("subagent");
+		if (entry.kind === "standalone") notes.push("standalone");
+		else if (entry.use_subagent === true) notes.push("subagent");
 		const retries = asNum(entry.retry_count);
 		if (retries && retries > 0) notes.push(`${retries} ${retries === 1 ? "retry" : "retries"}`);
 		if (entry.recover_on_failure === true || (asNum(entry.recovery_count) ?? 0) > 0) {
@@ -461,16 +463,17 @@ export function summarizeEvent(kind: string, data: Record<string, unknown> | nul
 				pct != null && window ? `${pct}% of ${compactNumber(window)} context` : null,
 				model,
 			].filter(Boolean);
-			headline = bits.join(" · ");
+			// Its own session: not how full the workflow's conversation is.
+			headline = `${data.standalone === true ? "Standalone step · " : ""}${bits.join(" · ")}`;
 			tone = pct != null && pct >= 80 ? "danger" : pct != null && pct >= 50 ? "warn" : "info";
-			take("input_tokens", "output_tokens", "context_pct", "context_window", "model", "context_tokens");
+			take("input_tokens", "output_tokens", "context_pct", "context_window", "model", "context_tokens", "standalone");
 			break;
 		}
 		case "conversation.snapshot": {
 			const turns = asNum(data.turns);
 			const mode = asStr(data.mode);
-			headline = `${turns ?? 0} ${turns === 1 ? "turn" : "turns"}${mode ? ` · ${mode} mode` : ""} · no message content is ever sent`;
-			take("turns", "mode");
+			headline = `${data.standalone === true ? "Standalone step · " : ""}${turns ?? 0} ${turns === 1 ? "turn" : "turns"}${mode ? ` · ${mode} mode` : ""} · no message content is ever sent`;
+			take("turns", "mode", "standalone");
 			break;
 		}
 		default:

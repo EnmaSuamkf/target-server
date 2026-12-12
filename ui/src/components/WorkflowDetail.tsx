@@ -1,9 +1,11 @@
 import { useState } from "react";
 import type { WorkflowDetailResponse } from "../api/types.ts";
-import { compactNumber, shortId } from "../lib/format.ts";
+import { compactNumber, formatUsd, shortId } from "../lib/format.ts";
 import { recoveryModelLabel } from "../lib/recovery.ts";
+import { sessionTotals, standaloneSessionStep } from "../lib/standalone.ts";
 import { AgentBadge, SandboxBadge, StatusBadge } from "./Badges.tsx";
 import { EventFeed } from "./EventFeed.tsx";
+import { StandaloneMark } from "./Standalone.tsx";
 import { StepCanvas } from "./StepCanvas.tsx";
 import { UsageMeter } from "./UsageMeter.tsx";
 import { WorkflowCanvas } from "./WorkflowCanvas.tsx";
@@ -28,7 +30,9 @@ interface WorkflowDetailProps {
  *
  * Under them comes the token usage, one meter per Claude session, printed the
  * way the operator's own client prints it — the point of reporting usage at all
- * is that the two agree.
+ * is that the two agree. Those are the main conversation's: a standalone step
+ * runs in a session of its own, listed apart with its step, so its window is
+ * never read as the conversation's.
  */
 export function WorkflowDetail({ detail, error, onClose, embedded = false }: WorkflowDetailProps) {
 	const [view, setView] = useState<"canvas" | "list">("canvas");
@@ -44,6 +48,8 @@ export function WorkflowDetail({ detail, error, onClose, embedded = false }: Wor
 	// the same as a workflow that never reported a snapshot.
 	const usage = detail.usage;
 	const sessions = usage?.sessions ?? [];
+	const mainTotals = sessionTotals(sessions);
+	const standaloneSessions = usage?.standaloneSessions ?? [];
 	// Restarts create a new Claude session each time — mirror the hub and show the
 	// current one by default, not every historical context bar stacked together.
 	const visibleSessions =
@@ -105,14 +111,19 @@ export function WorkflowDetail({ detail, error, onClose, embedded = false }: Wor
 
 			<h3>Token usage</h3>
 			{sessions.length === 0 ? (
-				<div className="empty">No usage snapshots reported for this workflow.</div>
+				<div className="empty">
+					{standaloneSessions.length === 0
+						? "No usage snapshots reported for this workflow."
+						: "No usage reported for the main conversation yet."}
+				</div>
 			) : (
-				<>
+				<div data-main-usage>
+					{standaloneSessions.length > 0 ? <p className="usage-heading">Main conversation</p> : null}
 					{sessions.length > 1 ? (
 						<div className="panel-note usage-summary">
 							<span>
 								{showAllUsageSessions
-									? `${sessions.length} sessions · in ${compactNumber(usage?.inputTokens ?? 0)} · out ${compactNumber(usage?.outputTokens ?? 0)} in total`
+									? `${sessions.length} sessions · in ${compactNumber(mainTotals.inputTokens)} · out ${compactNumber(mainTotals.outputTokens)} in total`
 									: `Latest of ${sessions.length} sessions · in ${compactNumber(visibleSessions[0]?.inputTokens ?? 0)} · out ${compactNumber(visibleSessions[0]?.outputTokens ?? 0)}`}
 							</span>
 							<button
@@ -129,8 +140,35 @@ export function WorkflowDetail({ detail, error, onClose, embedded = false }: Wor
 							<UsageMeter key={u.sessionId ?? u.receivedAt} usage={u} />
 						))}
 					</div>
-				</>
+				</div>
 			)}
+			{usage && standaloneSessions.length > 0 ? (
+				<section className="usage-standalone" data-standalone-usage aria-label="Usage of the standalone steps">
+					<p className="usage-heading usage-heading--standalone">
+						<StandaloneMark />
+						Standalone steps
+					</p>
+					<p className="hint">Each ran in a session of its own, so none of this is in the main conversation's context.</p>
+					<ul className="usage-standalone__list">
+						{standaloneSessions.map((u) => {
+							const step = standaloneSessionStep(detail.steps, u.stepId);
+							return (
+								<li key={u.sessionId ?? u.stepId ?? u.receivedAt} data-standalone-session>
+									<p className="usage-standalone__step">
+										<strong>{step.label}</strong>
+										{step.description ? ` · ${step.description}` : ""}
+									</p>
+									<UsageMeter usage={u} />
+								</li>
+							);
+						})}
+					</ul>
+					<p className="usage__totals" data-usage-total>
+						{`Whole workflow, standalone steps included: in ${compactNumber(usage.inputTokens)} · out ${compactNumber(usage.outputTokens)}`}
+						{usage.costUsd == null ? "" : ` · cost ${usage.unpricedSessions ? "at least " : ""}${formatUsd(usage.costUsd)}`}
+					</p>
+				</section>
+			) : null}
 
 			<h3>Recent events</h3>
 			<EventFeed events={detail.events} />

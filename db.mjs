@@ -19,6 +19,7 @@ import { stepCostDeltas } from "./estimates.mjs";
 import { parsePipeline, sourceHash } from "./pipeline-yaml.mjs";
 import { priceSession, sumCosts } from "./pricing.mjs";
 import { decryptSecret, encryptSecret, maskSecret, SecretsError, secretsAvailable } from "./secrets.mjs";
+import { isUnknownStepKind, standaloneSettings, standaloneSettingsFromWire, standaloneSettingsToWire, unknownStepKindMessage } from "./standalone.mjs";
 import {
 	DEFAULT_ORG_ID,
 	adoptJwtSecretFromOrgHandle,
@@ -562,6 +563,13 @@ function migrateSyncSchema(database) {
 	// and its budget, with the hub's step defaults (off, 1) for rows from before.
 	addColumn("remote_workflow_steps", "recover_on_failure", "INTEGER NOT NULL DEFAULT 0");
 	addColumn("remote_workflow_steps", "max_recoveries", "INTEGER NOT NULL DEFAULT 1");
+	// Standalone steps (standalone.mjs): the step's kind and, for a standalone one,
+	// its four settings (null = inherited). Rows from before are agent steps.
+	addColumn("remote_workflow_steps", "kind", "TEXT NOT NULL DEFAULT 'task'");
+	addColumn("remote_workflow_steps", "standalone_runner", "TEXT");
+	addColumn("remote_workflow_steps", "standalone_model", "TEXT");
+	addColumn("remote_workflow_steps", "standalone_permission_mode", "TEXT");
+	addColumn("remote_workflow_steps", "standalone_sandbox", "TEXT");
 	// The recovery model a server-created workflow was created with (null = none sent).
 	addColumn("remote_workflows", "recovery_model", "TEXT");
 	// Scheduled series (D21). created_by DEFAULT 'server': every pre-existing
@@ -2351,6 +2359,15 @@ function ownerScope(ownerUserId, alias = "") {
 }
 
 /**
+ * The events of a workflow's own conversation. A standalone step's
+ * `usage.snapshot` and `conversation.snapshot` carry `data.standalone: true`:
+ * what they say of an agent or a session is that step's, never the workflow's.
+ */
+function notStandalone(alias = "") {
+	return `json_extract(${alias ? `${alias}.` : ""}data, '$.standalone') IS NOT 1`;
+}
+
+/**
  * Shared WHERE builder for the dashboard filters. `user` is the instance's
  * display name (what the operator recognises); it resolves to every instance
  * carrying that name, so two machines reporting as the same user filter
@@ -2378,7 +2395,7 @@ function eventFilterWhere({ kind = null, instanceId = null, workflowId = null, u
 	// the workflows that reported this value". Instance-level events (heartbeat)
 	// have no workflow and drop out, which is correct: they belong to no agent.
 	if (agent) {
-		clauses.push("workflow_id IN (SELECT workflow_id FROM events WHERE json_extract(data, '$.agent') = ?)");
+		clauses.push(`workflow_id IN (SELECT workflow_id FROM events WHERE json_extract(data, '$.agent') = ? AND ${notStandalone()})`);
 		params.push(agent);
 	}
 	if (sandbox) {
@@ -2544,7 +2561,7 @@ export function stats({ kind = null, instanceId = null, workflowId = null, user 
 	// unfiltered /api/stats for kinds). Own-scope still hides other accounts.
 	const own = ownerScope(ownerUserId);
 	const agents = d
-		.prepare(`SELECT DISTINCT json_extract(data, '$.agent') AS a FROM events WHERE json_extract(data, '$.agent') IS NOT NULL${own.and} ORDER BY a`)
+		.prepare(`SELECT DISTINCT json_extract(data, '$.agent') AS a FROM events WHERE json_extract(data, '$.agent') IS NOT NULL AND ${notStandalone()}${own.and} ORDER BY a`)
 		.all(...own.params)
 		.map((r) => r.a);
 	const sandboxes = d
@@ -2739,6 +2756,11 @@ function latestUsageTotals(extraWhere, params) {
  * — but it keeps the snapshots whole instead of summing them down to two
  * numbers, because the context meter, the turn count and the model belong to a
  * session and cannot be added up across several. Newest session first.
+ *
+ * `sessions` is the workflow's own conversation, so its first entry is the one
+ * the context meter reads. A standalone step runs in a session of its own, which
+ * is listed apart, in `standaloneSessions`, with its step. The totals are what
+ * the workflow spent: both.
  */
 export function workflowUsage(workflowId, ownerUserId = null) {
 	const own = ownerScope(ownerUserId);
@@ -2766,7 +2788,9 @@ export function workflowUsage(workflowId, ownerUserId = null) {
 		const priced = priceSession(rules, { agent: snapshotAgent(data) ?? fallbackAgent, at: r.receivedAt, usage });
 		// `costUsd` is the PRICED figure: it replaces the hub's raw value, which
 		// only survives through priceSession (source "hub").
-		return { sessionId: r.sessionId ?? null, receivedAt: r.receivedAt, ...usage, costUsd: priced.costUsd, costSource: priced.source };
+		const session = { sessionId: r.sessionId ?? null, receivedAt: r.receivedAt, ...usage, costUsd: priced.costUsd, costSource: priced.source };
+		if (data.standalone !== true) return session;
+		return { ...session, standalone: true, stepId: typeof data.step_id === "string" ? data.step_id : null };
 	});
 	const total = sumCosts(sessions);
 	return {
@@ -2774,7 +2798,8 @@ export function workflowUsage(workflowId, ownerUserId = null) {
 		outputTokens: sessions.reduce((n, s) => n + s.outputTokens, 0),
 		costUsd: total.costUsd,
 		unpricedSessions: total.unpricedSessions,
-		sessions,
+		sessions: sessions.filter((s) => !s.standalone),
+		standaloneSessions: sessions.filter((s) => s.standalone),
 	};
 }
 
@@ -2802,7 +2827,7 @@ function latestWorkflowAgents(workflowIds, ownerUserId = null) {
 			   SELECT workflow_id, json_extract(data, '$.agent') AS agent,
 			          ROW_NUMBER() OVER (PARTITION BY workflow_id ORDER BY received_at DESC, rowid DESC) AS rn
 			   FROM events
-			   WHERE json_extract(data, '$.agent') IS NOT NULL
+			   WHERE json_extract(data, '$.agent') IS NOT NULL AND ${notStandalone()}
 			     AND workflow_id IN (${workflowIds.map(() => "?").join(",")})${own.and}
 			 ) WHERE rn = 1`,
 		)
@@ -2838,7 +2863,7 @@ function pricedLatestSessions(extraWhere, params, ownerUserId = null) {
 		const data = parseJson(r.data);
 		const usage = normalizeUsageSnapshot(data);
 		const agent = snapshotAgent(data) ?? agents.get(r.workflowId) ?? null;
-		return { workflowId: r.workflowId, sessionId: r.sessionId ?? null, receivedAt: r.receivedAt, agent, usage, priced: priceSession(rules, { agent, at: r.receivedAt, usage }) };
+		return { workflowId: r.workflowId, sessionId: r.sessionId ?? null, receivedAt: r.receivedAt, standalone: data.standalone === true, agent, usage, priced: priceSession(rules, { agent, at: r.receivedAt, usage }) };
 	});
 }
 
@@ -2994,7 +3019,7 @@ export function importPricingRules(rules, mode = "merge") {
  *  - `stepCosts` = per-step deltas between consecutive snapshots of a session
  *    (see `stepCostDeltas`), because each step close emits a cumulative snapshot;
  *  - `agent`/`model` come from the workflow's latest announced agent and the
- *    model of its most recent session that reported one;
+ *    model of its own conversation's most recent session that reported one;
  *  - `templateId` is `remote_workflows.template_id` joined on `local_id`.
  */
 export function estimateHistory(ownerUserId = null) {
@@ -3038,7 +3063,7 @@ export function estimateHistory(ownerUserId = null) {
 	}
 	return done.map((r) => {
 		const sessions = latest.filter((s) => s.workflowId === r.workflowId);
-		const model = [...sessions].sort((a, b) => String(b.receivedAt).localeCompare(String(a.receivedAt))).find((s) => s.usage.model)?.usage.model ?? null;
+		const model = sessions.filter((s) => !s.standalone).sort((a, b) => String(b.receivedAt).localeCompare(String(a.receivedAt))).find((s) => s.usage.model)?.usage.model ?? null;
 		const stepCosts = [...costsBySession]
 			.filter(([key]) => key.startsWith(`${r.workflowId}\u0000`))
 			.flatMap(([, costs]) => stepCostDeltas(costs));
@@ -3141,7 +3166,8 @@ function workflowAggregates({
 			            AND json_extract(c.data, '$.name') IS NOT NULL${ownC.and}
 			          ORDER BY c.received_at DESC, c.rowid DESC LIMIT 1) AS name,
 			        (SELECT json_extract(a.data, '$.agent') FROM events a
-			          WHERE a.workflow_id = e.workflow_id AND json_extract(a.data, '$.agent') IS NOT NULL${ownA.and}
+			          WHERE a.workflow_id = e.workflow_id AND json_extract(a.data, '$.agent') IS NOT NULL
+			            AND ${notStandalone("a")}${ownA.and}
 			          ORDER BY a.received_at DESC, a.rowid DESC LIMIT 1) AS agent,
 			        (SELECT json_extract(b.data, '$.sandbox') FROM events b
 			          WHERE b.workflow_id = e.workflow_id AND json_extract(b.data, '$.sandbox') IS NOT NULL${ownB.and}
@@ -3588,6 +3614,11 @@ export function workflowDetail(workflowId, { ownerUserId } = {}) {
 			acc.pipelineId = data.pipeline_id;
 			acc.useSubagent = false;
 		}
+		// A standalone step says so when it starts. Its settings ride only in the plan.
+		if (data.standalone === true) {
+			acc.kind = "standalone";
+			acc.useSubagent = false;
+		}
 		// The pipeline's name as the hub knows it: the only name for a hub-local
 		// pipeline, which is not in this server's catalog. An older hub sends none.
 		if (typeof data.pipeline_name === "string" && data.pipeline_name.trim()) acc.pipelineName = data.pipeline_name.trim();
@@ -3668,10 +3699,13 @@ export function workflowDetail(workflowId, { ownerUserId } = {}) {
 					const pipelineId = typeof s.pipeline_id === "string" && s.pipeline_id ? s.pipeline_id : (past.pipelineId ?? null);
 					// The name the hub reports with the snapshot, else the one the step events reported.
 					const pipelineName = typeof s.pipeline_name === "string" && s.pipeline_name.trim() ? s.pipeline_name.trim() : (past.pipelineName ?? null);
-					const command = s.kind === "command" || pipelineId !== null;
+					const standalone = s.kind === "standalone";
+					const command = !standalone && (s.kind === "command" || pipelineId !== null);
 					return {
 						stepId: s.step_id,
-						kind: s.kind === "context" ? "context" : command ? "command" : "task",
+						kind: s.kind === "context" || standalone ? s.kind : command ? "command" : "task",
+						// A standalone step's own settings, null = inherited. No other step has them.
+						...(standalone ? standaloneSettingsFromWire(s) : {}),
 						pipelineId: command ? pipelineId : null,
 						pipeline: command ? pipelineRef(pipelineId, pipelineName) : null,
 						orderIndex: typeof s.order_index === "number" ? s.order_index : null,
@@ -3689,7 +3723,7 @@ export function workflowDetail(workflowId, { ownerUserId } = {}) {
 						manualReview: s.manual_review === true,
 						hasAcceptanceCriteria: !!s.acceptance_criteria,
 						acceptanceCriteria: s.acceptance_criteria ?? null,
-						useSubagent: command ? false : s.use_subagent !== false,
+						useSubagent: command || standalone ? false : s.use_subagent !== false,
 						manualRun: s.manual_run === true,
 						selected: s.selected === true,
 						// A command step's branch agents (the hub's docs/pipelines.md,
@@ -3796,6 +3830,9 @@ function rowToRemoteStep(r) {
 		id: r.id,
 		remoteId: r.remote_id,
 		stepKey: r.step_key,
+		kind: r.kind ?? "task",
+		// Null = inherited. Only a standalone step has them.
+		...(r.kind === "standalone" ? standaloneSettingsFromWire(r) : {}),
 		orderIndex: r.order_index,
 		description: r.description,
 		acceptanceCriteria: r.acceptance_criteria ?? null,
@@ -4350,6 +4387,9 @@ export function nextRemoteStepKey(existingKeys = []) {
 export function upsertRemoteStep({
 	remoteId,
 	stepKey,
+	kind = "task",
+	/** A standalone step's four settings. Any other kind has none. */
+	standalone = {},
 	orderIndex,
 	description,
 	acceptanceCriteria = null,
@@ -4362,12 +4402,18 @@ export function upsertRemoteStep({
 	status = "pending",
 }) {
 	const id = randomUUID();
+	const settings = standaloneSettingsToWire(kind === "standalone" ? standalone : {});
 	open()
 		.prepare(
 			`INSERT INTO remote_workflow_steps
-			 (id, remote_id, step_key, order_index, description, acceptance_criteria, manual_review, use_subagent, max_retries, retry_interval_seconds, recover_on_failure, max_recoveries, status)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			 (id, remote_id, step_key, kind, standalone_runner, standalone_model, standalone_permission_mode, standalone_sandbox, order_index, description, acceptance_criteria, manual_review, use_subagent, max_retries, retry_interval_seconds, recover_on_failure, max_recoveries, status)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			 ON CONFLICT(remote_id, step_key) DO UPDATE SET
+			   kind = excluded.kind,
+			   standalone_runner = excluded.standalone_runner,
+			   standalone_model = excluded.standalone_model,
+			   standalone_permission_mode = excluded.standalone_permission_mode,
+			   standalone_sandbox = excluded.standalone_sandbox,
 			   order_index = excluded.order_index,
 			   description = excluded.description,
 			   acceptance_criteria = excluded.acceptance_criteria,
@@ -4383,11 +4429,17 @@ export function upsertRemoteStep({
 			id,
 			remoteId,
 			stepKey,
+			kind,
+			settings.standalone_runner,
+			settings.standalone_model,
+			settings.standalone_permission_mode,
+			settings.standalone_sandbox,
 			orderIndex,
 			description,
 			acceptanceCriteria,
 			manualReview ? 1 : 0,
-			useSubagent ? 1 : 0,
+			// A standalone step never has a subagent.
+			useSubagent && kind !== "standalone" ? 1 : 0,
 			maxRetries,
 			retryIntervalSeconds,
 			recoverOnFailure ? 1 : 0,
@@ -4453,6 +4505,8 @@ export function mirrorCommandToPlan({ remoteId, type, payload = {} }) {
 		upsertRemoteStep({
 			remoteId,
 			stepKey,
+			kind: payload.kind ?? "task",
+			standalone: standaloneSettingsFromWire(payload),
 			orderIndex,
 			description,
 			acceptanceCriteria: payload.acceptance_criteria?.trim() || null,
@@ -4473,9 +4527,16 @@ export function mirrorCommandToPlan({ remoteId, type, payload = {} }) {
 			.prepare("SELECT * FROM remote_workflow_steps WHERE remote_id = ? AND step_key = ?")
 			.get(remoteId, stepKey);
 		if (!existing) return;
+		// As on the hub: the kind changes only when the edit names another one, and a
+		// step that becomes an agent step gets a subagent unless the edit says no.
+		const kind = payload.kind ?? existing.kind;
+		const becomesAgent = kind === "task" && kind !== existing.kind;
 		upsertRemoteStep({
 			remoteId,
 			stepKey,
+			kind,
+			// What the edit leaves out is kept, and a null clears it (inherited).
+			standalone: standaloneSettingsFromWire({ ...existing, ...payload }),
 			orderIndex: existing.order_index,
 			description: typeof payload.description === "string" ? payload.description : existing.description,
 			acceptanceCriteria:
@@ -4485,7 +4546,7 @@ export function mirrorCommandToPlan({ remoteId, type, payload = {} }) {
 			manualReview:
 				typeof payload.manual_review === "boolean" ? payload.manual_review : Boolean(existing.manual_review),
 			useSubagent:
-				typeof payload.use_subagent === "boolean" ? payload.use_subagent : existing.use_subagent !== 0,
+				typeof payload.use_subagent === "boolean" ? payload.use_subagent : becomesAgent || existing.use_subagent !== 0,
 			maxRetries: typeof payload.max_retries === "number" ? payload.max_retries : existing.max_retries,
 			retryIntervalSeconds:
 				typeof payload.retry_interval_seconds === "number"
@@ -4917,6 +4978,9 @@ export function applyScheduleInstanceCreated({ clientId, remoteId, payload = {} 
 			upsertRemoteStep({
 				remoteId,
 				stepKey: stepKeys[index],
+				// Only a standalone step of the announcement carries a kind.
+				kind: step.kind === "standalone" ? "standalone" : "task",
+				standalone: standaloneSettingsFromWire(step),
 				orderIndex: index,
 				description: typeof step.description === "string" ? step.description : "",
 				acceptanceCriteria: typeof step.acceptance_criteria === "string" ? step.acceptance_criteria : null,
@@ -5282,12 +5346,40 @@ function branchTask(key, value) {
 	return typeof value === "string" && value.trim() !== "" ? { [key]: value.trim() } : {};
 }
 
+/**
+ * Refuses a template with a step of a kind this server does not have, which
+ * would otherwise be stored as an agent step. For the writes: what is stored
+ * already went through here.
+ */
+function assertKnownStepKinds(steps) {
+	if (!Array.isArray(steps)) return;
+	const problems = steps.flatMap((step, index) =>
+		isUnknownStepKind(step?.kind) ? [{ path: `steps[${index}].kind`, message: unknownStepKindMessage(step.kind) }] : [],
+	);
+	if (problems.length > 0) throw invalidTemplateStep(problems);
+}
+
+/** The 422 of a template whose steps can't be saved, with everything that is wrong with them. */
+function invalidTemplateStep(problems) {
+	const err = new Error("invalid_template_step");
+	err.statusCode = 422;
+	err.code = "invalid_template_step";
+	err.errors = problems;
+	return err;
+}
+
+/**
+ * Agent steps, command steps and standalone steps. A standalone step is an agent
+ * step with four settings of its own (null = inherited from the workflow) and
+ * never a subagent.
+ */
 function normalizeCatalogTemplateSteps(steps) {
 	if (!Array.isArray(steps)) return [];
 	return steps
 		.map((raw) => {
 			const obj = raw ?? {};
 			if (obj.kind === "command") return normalizeCatalogCommandStep(obj);
+			const standalone = obj.kind === "standalone";
 			const description = typeof obj.description === "string" ? obj.description.trim() : "";
 			const acceptanceCriteria =
 				typeof obj.acceptanceCriteria === "string" && obj.acceptanceCriteria.trim() !== ""
@@ -5295,16 +5387,18 @@ function normalizeCatalogTemplateSteps(steps) {
 					: null;
 			const notes = normalizeCatalogTemplateStepNotes(obj.notes);
 			return {
+				...(standalone ? { kind: "standalone" } : {}),
 				description,
 				acceptanceCriteria,
 				manualReview: obj.manualReview === true,
-				useSubagent: obj.useSubagent !== false,
+				useSubagent: standalone ? false : obj.useSubagent !== false,
 				maxRetries: Math.max(0, Math.floor(Number(obj.maxRetries ?? 0)) || 0),
 				retryIntervalSeconds: Math.max(0, Math.floor(Number(obj.retryIntervalSeconds ?? 0)) || 0),
 				// Failure recovery, with the hub's step defaults when a template or a
 				// bundle from before it omits them: off, and a budget of one.
 				recoverOnFailure: obj.recoverOnFailure === true,
 				maxRecoveries: normalizeMaxRecoveries(obj.maxRecoveries),
+				...(standalone ? standaloneSettings(obj) : {}),
 				...(notes.length > 0 ? { notes } : {}),
 			};
 		})
@@ -5350,13 +5444,7 @@ function resolveTemplateCommandSteps(steps, { allowUnresolved = false } = {}) {
 		}
 		return { ...step, description: step.description || pipeline.name };
 	});
-	if (problems.length > 0) {
-		const err = new Error("invalid_template_step");
-		err.statusCode = 422;
-		err.code = "invalid_template_step";
-		err.errors = problems;
-		throw err;
-	}
+	if (problems.length > 0) throw invalidTemplateStep(problems);
 	return resolved;
 }
 
@@ -5476,6 +5564,7 @@ export function getTemplate(id) {
 }
 
 export function createTemplate(input = {}, { allowUnresolved = false } = {}) {
+	assertKnownStepKinds(input.steps);
 	const syncRoleIds = resolveCatalogSyncRoleIds(input.syncRoleIds) ?? [];
 	const now = new Date().toISOString();
 	const selections = resolveCatalogTemplateSelections(input);
@@ -5501,6 +5590,7 @@ export function createTemplate(input = {}, { allowUnresolved = false } = {}) {
 export function updateTemplate(id, input = {}) {
 	const existing = getTemplate(id);
 	if (!existing) return null;
+	assertKnownStepKinds(input.steps);
 	const incomingSyncRoleIds = resolveCatalogSyncRoleIds(input.syncRoleIds);
 	const selections = resolveCatalogTemplateSelections(input, existing);
 	const steps =
@@ -6006,9 +6096,9 @@ export function catalogTemplateBundle(templates) {
 /** One step of a version 2 export: a command step names its embedded pipeline by `pipelineRef`. */
 function exportTemplateStep(step, embedded, refByHash) {
 	const { pipelineId, ...rest } = step;
-	// The step shape the hub writes: an agent step is a `task` with `pipelineInputs: null`, and an
-	// unbound command step has `pipelineInputs: null` too.
-	if (step.kind !== "command") return { ...rest, kind: "task", pipelineInputs: null };
+	// The step shape the hub writes: an agent step is a `task` with `pipelineInputs: null`, and a
+	// standalone or an unbound command step has `pipelineInputs: null` too.
+	if (step.kind !== "command") return { ...rest, kind: step.kind ?? "task", pipelineInputs: null };
 	if (!pipelineId) return { ...rest, pipelineInputs: null };
 	const pipeline = getPipeline(pipelineId);
 	if (!pipeline) return rest;

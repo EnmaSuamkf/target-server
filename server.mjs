@@ -245,6 +245,7 @@ import { OTEL_EXPORT_KINDS, createOtelWorker } from "./otel-worker.mjs";
 import { allowPrivateEndpoints, noRedirectFetch, validateOtelEndpoint } from "./otel-endpoint.mjs";
 import { buildTestPayloads } from "./otel-test-payload.mjs";
 import { initDevKey, secretsAvailable } from "./secrets.mjs";
+import { STANDALONE_FIELDS, standaloneSettingsToWire } from "./standalone.mjs";
 
 const PORT = Number.parseInt(process.env.PORT ?? "8900", 10);
 const HOST = process.env.HOST ?? "127.0.0.1";
@@ -1684,6 +1685,7 @@ function syncClientToApi(client) {
 					instance_id: typeof caps.instance_id === "string" ? caps.instance_id : null,
 					runners: normalizeClientRunners(caps.runners),
 					resources: caps.resources ?? null,
+					step_kinds: Array.isArray(caps.step_kinds) ? caps.step_kinds : [],
 				}
 			: null,
 		last_seen_at: client.lastSeenAt,
@@ -1796,6 +1798,16 @@ function clientSupportsResourceDomain(client, info) {
  */
 function clientSupportsPipelines(client) {
 	return clientSupportsResourceDomain(client, { capability: "pipelines" });
+}
+
+/**
+ * True when the hub runs standalone steps (`capabilities.step_kinds`). A hub from
+ * before them lists no kinds at all, and would run one as an agent step of the
+ * main conversation, so it must never be sent one.
+ */
+function clientSupportsStandaloneSteps(client) {
+	const kinds = client?.capabilities?.step_kinds;
+	return Array.isArray(kinds) && kinds.includes("standalone");
 }
 
 function clientSupportsResourceCommand(client, info, type) {
@@ -2002,6 +2014,41 @@ function pipelineStepCapabilityError(client, commandSteps) {
 	return null;
 }
 
+const isStandaloneStep = (step) => step?.kind === "standalone";
+
+/**
+ * Whether a command hands the hub a standalone step: one it adds, one it edits
+ * (naming the kind or one of the four settings, or addressing a step that is
+ * already one), or one among the steps of a create or of a template.
+ */
+function commandCarriesStandalone(type, payload, remoteId) {
+	if (type === "step.add") return isStandaloneStep(payload);
+	if (type === "step.edit") {
+		if (payload.kind != null) return isStandaloneStep(payload);
+		if (STANDALONE_FIELDS.some(([, wire]) => payload[wire] != null)) return true;
+		return listRemoteSteps(remoteId).some((step) => step.stepKey === payload.step_key && isStandaloneStep(step));
+	}
+	if (type === "workflow.create_with_steps") return Array.isArray(payload.steps) && payload.steps.some(isStandaloneStep);
+	if (type === "workflow.apply_template") return (getTemplate(payload.template_id)?.steps ?? []).some(isStandaloneStep);
+	if (type === "template.upsert") return resourceHasStandaloneStep(payload.resource);
+	return false;
+}
+
+/** The same for a remote resource: only a template has steps. */
+function resourceHasStandaloneStep(resource) {
+	return Array.isArray(resource?.data?.steps) && resource.data.steps.some(isStandaloneStep);
+}
+
+/** The 409 body for a standalone step and a hub that does not run them, or null. */
+function standaloneCapabilityError(client, type) {
+	if (clientSupportsStandaloneSteps(client)) return null;
+	return {
+		error: "capability_unsupported",
+		detail: "Client does not support standalone steps",
+		required: { step_kinds: ["standalone"], command: type },
+	};
+}
+
 function selectionCapabilityError(client, tcpSelections, resourceSelections) {
 	if (tcpSelections.length) {
 		const info = RESOURCE_DOMAINS["tcp-tools"];
@@ -2092,6 +2139,9 @@ function applyRemoteWorkflowSelections({ client, remoteId, tcpSelections, resour
 function remoteStepToApi(step) {
 	return {
 		step_key: step.stepKey,
+		kind: step.kind,
+		// Null = inherited. Only a standalone step has them.
+		...(isStandaloneStep(step) ? standaloneSettingsToWire(step) : {}),
 		order_index: step.orderIndex,
 		description: step.description,
 		acceptance_criteria: step.acceptanceCriteria,
@@ -2122,7 +2172,7 @@ function templateStepRecoveryPayload(step) {
 /**
  * One step given with a server-side remote create, as its step.add payload. The
  * Failure recovery fields ride only when given, so the hub applies its own step
- * defaults otherwise.
+ * defaults otherwise. So do a standalone step's settings: not given = inherited.
  */
 function remoteCreateStepToAddPayload(step, stepKey) {
 	const payload = {
@@ -2138,6 +2188,11 @@ function remoteCreateStepToAddPayload(step, stepKey) {
 	}
 	if (typeof step.recover_on_failure === "boolean") payload.recover_on_failure = step.recover_on_failure;
 	if (typeof step.max_recoveries === "number") payload.max_recoveries = step.max_recoveries;
+	if (isStandaloneStep(step)) {
+		payload.kind = "standalone";
+		payload.use_subagent = false;
+		for (const [, wire] of STANDALONE_FIELDS) if (step[wire] !== undefined) payload[wire] = step[wire];
+	}
 	return payload;
 }
 
@@ -2184,6 +2239,8 @@ export function templateStepToAddPayload(step, stepKey) {
 		retry_interval_seconds: step.retryIntervalSeconds ?? 0,
 		...templateStepRecoveryPayload(step),
 	};
+	// Callers only reach this for a hub that runs standalone steps.
+	if (isStandaloneStep(step)) Object.assign(payload, standaloneSettingsToWire(step), { kind: "standalone", use_subagent: false });
 	if (typeof step.acceptanceCriteria === "string" && step.acceptanceCriteria.trim()) {
 		payload.acceptance_criteria = step.acceptanceCriteria.trim();
 	}
@@ -2350,7 +2407,10 @@ async function handleSyncRoute(req, res, pathname, url) {
 		const hubRunsPipelines = clientSupportsPipelines(client);
 		const pipelinesAllowed = hubRunsPipelines && permissions.includes("client.pipelines.sync");
 		const pipelineIds = new Set(pipelinesAllowed ? syncable.pipelines.map((item) => item.id) : []);
+		// And so is a template with a standalone step, for a hub that does not run them.
+		const hubRunsStandalone = clientSupportsStandaloneSteps(client);
 		const templatesForHub = syncable.templates.filter((template) => {
+			if (!hubRunsStandalone && template.steps.some(isStandaloneStep)) return false;
 			const commandIds = template.pipelineIds ?? [];
 			if (commandIds.length === 0) return true;
 			return hubRunsPipelines && commandIds.every((id) => pipelineIds.has(id));
@@ -2417,6 +2477,9 @@ async function handleSyncRoute(req, res, pathname, url) {
 			...(v.value.capabilities ?? {}),
 			availability: v.value.status,
 		};
+		// A hub that went back to a version without `step_kinds` no longer sends it:
+		// what it said before must not outlive that.
+		if (v.value.capabilities && !v.value.capabilities.step_kinds) delete capabilities.step_kinds;
 		const version = v.value.version ?? v.value.hub_version;
 		if (version) capabilities.version = version;
 		upsertClient({
@@ -2616,6 +2679,10 @@ async function handleOperatorSyncRoute(req, res, pathname, url) {
 				errors: [{ field: "domain", code: "mismatch", message: "Bundle domain must match the import path" }],
 			});
 		}
+		if (pathDomain === "templates" && v.value.resources.some(resourceHasStandaloneStep)) {
+			const cap = standaloneCapabilityError(client, commandType);
+			if (cap) return sendJson(res, 409, cap);
+		}
 		const headerKey = req.headers["idempotency-key"];
 		const bundleKey = typeof headerKey === "string" && headerKey.trim() ? headerKey.trim() : null;
 		const commands = [];
@@ -2676,6 +2743,10 @@ async function handleOperatorSyncRoute(req, res, pathname, url) {
 			resource = v.value.resource;
 			if (resourceId && resource.id !== resourceId) {
 				return sendJson(res, 422, { errors: [{ field: "resource.id", code: "mismatch", message: "Resource id must match URL" }] });
+			}
+			if (pathDomain === "templates" && resourceHasStandaloneStep(resource)) {
+				const cap = standaloneCapabilityError(client, commandType);
+				if (cap) return sendJson(res, 409, cap);
 			}
 		}
 		const effectiveResourceId = resourceId ?? resource?.id;
@@ -2810,6 +2881,10 @@ async function handleOperatorSyncRoute(req, res, pathname, url) {
 			const pipelineCap = commandSteps.length ? pipelineStepCapabilityError(client, commandSteps) : null;
 			if (pipelineCap) return sendJson(res, pipelineCap.status, pipelineCap.body);
 		}
+		if ([...(template?.steps ?? []), ...(v.value.steps ?? [])].some(isStandaloneStep)) {
+			const cap = standaloneCapabilityError(client, "step.add");
+			if (cap) return sendJson(res, 409, cap);
+		}
 		const remoteId = randomUUID();
 		const conversationContext = v.value.conversation_context?.trim() || null;
 		createRemoteWorkflow({
@@ -2922,11 +2997,17 @@ async function handleOperatorSyncRoute(req, res, pathname, url) {
 		if (!(await requireCapability(req, res, permission))) return true;
 		const remoteWorkflow = getRemoteWorkflowById(commandMatch[1]);
 		if (!remoteWorkflow) return sendJson(res, 404, { error: "remote_workflow_not_found" });
-		const payload = resolveRunCommandPayload(remoteWorkflow.id, v.value.type, v.value.payload ?? {});
+		let payload = resolveRunCommandPayload(remoteWorkflow.id, v.value.type, v.value.payload ?? {});
 		if (RUN_WORKFLOW_COMMANDS.has(v.value.type) && (!Array.isArray(payload.step_keys) || !payload.step_keys.length)) {
 			return sendJson(res, 422, {
 				errors: [{ field: "payload.step_keys", code: "required", message: "Select at least one step to run" }],
 			});
+		}
+		if (commandCarriesStandalone(v.value.type, payload, remoteWorkflow.id)) {
+			const cap = standaloneCapabilityError(getClientById(remoteWorkflow.clientId), v.value.type);
+			if (cap) return sendJson(res, 409, cap);
+			// A standalone step never has a subagent, whatever the caller's form sends.
+			if (payload.use_subagent === true) payload = { ...payload, use_subagent: false };
 		}
 		let command;
 		try {
@@ -2973,6 +3054,10 @@ async function handleOperatorSyncRoute(req, res, pathname, url) {
 		const commandSteps = (template.steps ?? []).filter((step) => step.kind === "command");
 		const pipelineCap = commandSteps.length ? pipelineStepCapabilityError(client, commandSteps) : null;
 		if (pipelineCap) return sendJson(res, pipelineCap.status, pipelineCap.body);
+		if ((template.steps ?? []).some(isStandaloneStep)) {
+			const cap = standaloneCapabilityError(client, "step.add");
+			if (cap) return sendJson(res, 409, cap);
+		}
 		const mergedTcp = mergeTcpSelections(remoteWorkflow.tcpSelections, incomingTcp);
 		const mergedRci = mergeResourceSelections(remoteWorkflow.resourceSelections, incomingRci);
 		const applySelections = incomingTcp.length > 0 || incomingRci.length > 0;
