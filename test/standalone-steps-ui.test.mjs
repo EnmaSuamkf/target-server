@@ -276,7 +276,7 @@ test("the agents offered are the hub's, and the models it is known to run are su
 		{ value: "claude", label: "Claude" },
 		{ value: "free-code", label: "Free Code" },
 	]);
-	assert.deepEqual([...ALL_RUNNERS].sort(), ["claude", "copilot", "cursor", "free-code"], "a template has no hub to ask");
+	assert.deepEqual([...ALL_RUNNERS].sort(), ["claude", "codex", "copilot", "cursor", "free-code"], "a template has no hub to ask");
 	assert.deepEqual(suggestedModels(["sonnet", null, "haiku", undefined, "sonnet", ""]), ["haiku", "sonnet"]);
 });
 

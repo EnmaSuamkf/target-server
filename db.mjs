@@ -2860,6 +2860,8 @@ export function normalizeUsageSnapshot(data) {
 	return {
 		inputTokens,
 		outputTokens: num(d.output_tokens),
+		...(typeof d.reasoning_tokens === "number" ? { reasoningTokens: num(d.reasoning_tokens) } : {}),
+		...(d.context_estimated === true ? { contextEstimated: true } : {}),
 		inputTokensUncached: uncached,
 		cacheCreation,
 		cacheRead,

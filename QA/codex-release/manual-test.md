@@ -1,0 +1,1 @@
+Manual QA passed · QA/codex-release/report.html · Free-browser at 390 and 1440 px confirmed dashboard access, remote Codex steps, main context 80 / 400, separate standalone usage and totals 180 in / 16 out. Both runs cleaned up.

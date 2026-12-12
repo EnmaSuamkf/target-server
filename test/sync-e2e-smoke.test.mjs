@@ -106,12 +106,14 @@ test(
 			body: JSON.stringify({
 				client_id: clientId,
 				name: "Smoke remote workflow",
+				agent: "codex",
 				workdir: "/tmp/smoke-remote",
 			}),
 		});
 		assert.equal(createRes.status, 201);
 		const { remote_workflow: remoteWorkflow, command: createCmd } = await createRes.json();
 		const remoteId = remoteWorkflow.id;
+		assert.equal(remoteWorkflow.agent, "codex");
 
 		await runSyncTick({ hubConfig: hubCfg, config: syncCfg() });
 		let local = getWorkflowByRemoteId(remoteId);
