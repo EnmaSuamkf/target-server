@@ -16,6 +16,7 @@ import { resolve as resolvePath } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { TEMPLATE_BUNDLE_SCHEMA_VERSION, validateCommand } from "./blueprint.mjs";
 import { stepCostDeltas } from "./estimates.mjs";
+import { bumpDataVersion } from "./data-version.mjs";
 import { parsePipeline, sourceHash } from "./pipeline-yaml.mjs";
 import { priceSession, sumCosts } from "./pricing.mjs";
 import { decryptSecret, encryptSecret, maskSecret, SecretsError, secretsAvailable } from "./secrets.mjs";
@@ -365,6 +366,37 @@ function touchOrgDb(orgId, entry) {
 	orgDbs.set(orgId, entry);
 }
 
+/**
+ * Every write to an organization database bumps that organization's data version
+ * (data-version.mjs), whichever code path made it. Reads are untouched: only
+ * statements run with run() and DDL/transactions run with exec() can change data.
+ * The bump runs in a finally, so a write that throws part-way still counts.
+ */
+function trackOrgWrites(handle, orgId) {
+	const prepare = handle.prepare.bind(handle);
+	const exec = handle.exec.bind(handle);
+	handle.exec = (sql) => {
+		try {
+			return exec(sql);
+		} finally {
+			bumpDataVersion(orgId);
+		}
+	};
+	handle.prepare = (sql) => {
+		const statement = prepare(sql);
+		const run = statement.run.bind(statement);
+		statement.run = (...args) => {
+			try {
+				return run(...args);
+			} finally {
+				bumpDataVersion(orgId);
+			}
+		};
+		return statement;
+	};
+	return handle;
+}
+
 function getOrOpenOrgDb(orgId, dbPath) {
 	if (isOrgDbPathRetired(dbPath)) {
 		closeOrgDb(orgId);
@@ -377,7 +409,7 @@ function getOrOpenOrgDb(orgId, dbPath) {
 	}
 	evictLruOrgDb(orgId);
 	if (orgId === DEFAULT_ORG_ID) ensureDefaultOrganization({ dbPath });
-	const handle = openOrgFile(dbPath);
+	const handle = trackOrgWrites(openOrgFile(dbPath), orgId);
 	orgDbs.set(orgId, { handle, dbPath });
 	return handle;
 }
@@ -387,7 +419,43 @@ function getOrOpenOrgDb(orgId, dbPath) {
  * Throws `org_context_missing` when none is set — never silently opens a default DB.
  * Test/boot helper: `open(path)` at top level enters the implicit "default" org for that file.
  */
+/** The read-only handle a dashboard reader thread is serving a read with; see withReadHandle. */
+let readHandleOverride = null;
+
+/**
+ * A read-only connection for the dashboard reader thread: no migrations, no org
+ * context, no directory sync. A busy timeout lets a read wait out a checkpoint.
+ * WAL lets it read while the main thread writes.
+ */
+export function openReadOnlyDb(dbPath) {
+	const db = new DatabaseSync(dbPath, { readOnly: true });
+	db.exec("PRAGMA busy_timeout = 5000;");
+	return db;
+}
+
+/**
+ * Runs `fn` (a synchronous read) with `handle` as what every open() returns, so the
+ * read functions run unchanged against a read-only connection.
+ */
+export function withReadHandle(handle, fn) {
+	const previous = readHandleOverride;
+	readHandleOverride = handle;
+	try {
+		return fn();
+	} finally {
+		readHandleOverride = previous;
+	}
+}
+
+/** The database file of the current organization, for handing to a reader thread. */
+export function currentOrgDbPath() {
+	const ctx = orgContext.getStore() ?? processDefaultOrg;
+	if (!ctx) throw orgDbError("org_context_missing", "org_context_missing: a dashboard read needs an organization context");
+	return ctx.dbPath;
+}
+
 export function open(dbPath) {
+	if (readHandleOverride) return readHandleOverride;
 	let ctx = orgContext.getStore() ?? processDefaultOrg;
 	if (!ctx) {
 		if (arguments.length === 0) {
@@ -536,9 +604,44 @@ function openOrgFile(dbPath) {
 	ensureRemoteResourceDomains(db);
 	migratePricingSchema(db);
 	migrateOtelSchema(db);
+	ensureDashboardIndexes(db);
 	adoptJwtSecretFromOrgHandle(db);
 	seedAuth(db);
 	return db;
+}
+
+/**
+ * Indexes the dashboard's read queries need on a large events table. Each is
+ * CREATE INDEX IF NOT EXISTS, so a boot on an already-indexed database changes
+ * nothing; `PRAGMA optimize` runs only in a boot that created one. The partial
+ * expression indexes must be written with the same expression the queries use
+ * (`json_extract(data, '$.agent')`), or SQLite will not pick them.
+ * (workflow_id, received_at) is not repeated here: idx_events_workflow_received,
+ * created by migrateDeviceLinkSchema, already covers it.
+ */
+const DASHBOARD_INDEXES = Object.freeze([
+	[
+		"idx_events_agent",
+		"CREATE INDEX IF NOT EXISTS idx_events_agent ON events(json_extract(data, '$.agent')) WHERE json_extract(data, '$.agent') IS NOT NULL",
+	],
+	[
+		"idx_events_sandbox",
+		"CREATE INDEX IF NOT EXISTS idx_events_sandbox ON events(json_extract(data, '$.sandbox')) WHERE json_extract(data, '$.sandbox') IS NOT NULL",
+	],
+	["idx_events_workflow_kind_received", "CREATE INDEX IF NOT EXISTS idx_events_workflow_kind_received ON events(workflow_id, kind, received_at)"],
+]);
+
+function ensureDashboardIndexes(database) {
+	const present = new Set(
+		database
+			.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'events'")
+			.all()
+			.map((r) => r.name),
+	);
+	const missing = DASHBOARD_INDEXES.filter(([name]) => !present.has(name));
+	if (missing.length === 0) return;
+	for (const [, sql] of missing) database.exec(sql);
+	database.exec("PRAGMA optimize");
 }
 
 /** Additive migrations for existing target-server.db files. */
@@ -2317,27 +2420,72 @@ export function upsertInstance(batch, nowIso, device = null) {
  * A missing id is the only hard reject (we can't dedupe it); everything else is
  * stored as-is.
  */
+/** A workflow.plan payload is a usable snapshot when it carries a steps array. */
+export function planHasSteps(data) {
+	return data != null && typeof data === "object" && Array.isArray(data.steps);
+}
+
+/**
+ * Deletes one batch (at most 2000 rows) of a workflow's plan snapshots of the
+ * same owner that are older than the stored plan at (receivedAt, rowid), unless a pending
+ * otel_outbox row still references them. Returns the number of rows removed.
+ */
+const PLAN_BATCH_ROWS = 2000;
+function pruneOlderPlans(d, workflowId, ownerUserId, stored) {
+	return d
+		.prepare(
+			`DELETE FROM events WHERE rowid IN (
+			   SELECT e.rowid FROM events e
+			   WHERE e.kind = 'workflow.plan' AND e.workflow_id = ? AND e.owner_user_id IS ?
+			     AND (e.received_at < ? OR (e.received_at = ? AND e.rowid < ?))
+			     AND NOT EXISTS (SELECT 1 FROM otel_outbox o WHERE o.event_id = e.id AND o.status = 'pending')
+			   LIMIT ${PLAN_BATCH_ROWS})`,
+		)
+		.run(workflowId, ownerUserId, stored.at, stored.at, stored.rid).changes;
+}
+
+/**
+ * Stores one event idempotently. Returns "inserted" | "duplicate" | "rejected".
+ * A missing id is the only hard reject. Storing a workflow.plan whose payload has a
+ * steps array also deletes that workflow's older plan snapshots (same owner) in the
+ * same savepoint, so the insert and the prune are one unit. A plan without steps
+ * deletes nothing.
+ */
 export function insertEvent(instanceId, version, event, nowIso, device = null) {
 	if (!event || typeof event.id !== "string" || typeof event.kind !== "string") return "rejected";
-	const info = open()
-		.prepare(
-			`INSERT OR IGNORE INTO events (id, instance_id, kind, workflow_id, session_id, version, created_at, received_at, data, device_id, owner_user_id)
+	const d = open();
+	d.exec("SAVEPOINT store_event");
+	try {
+		const info = d
+			.prepare(
+				`INSERT OR IGNORE INTO events (id, instance_id, kind, workflow_id, session_id, version, created_at, received_at, data, device_id, owner_user_id)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		)
-		.run(
-			event.id,
-			instanceId,
-			event.kind,
-			event.workflow_id ?? null,
-			event.session_id ?? null,
-			version ?? null,
-			typeof event.created_at === "string" ? event.created_at : null,
-			nowIso,
-			JSON.stringify(event.data ?? {}),
-			device?.id ?? null,
-			device?.ownerUserId ?? null,
-		);
-	return info.changes > 0 ? "inserted" : "duplicate";
+			)
+			.run(
+				event.id,
+				instanceId,
+				event.kind,
+				event.workflow_id ?? null,
+				event.session_id ?? null,
+				version ?? null,
+				typeof event.created_at === "string" ? event.created_at : null,
+				nowIso,
+				JSON.stringify(event.data ?? {}),
+				device?.id ?? null,
+				device?.ownerUserId ?? null,
+			);
+		const outcome = info.changes > 0 ? "inserted" : "duplicate";
+		if (outcome === "inserted" && event.kind === "workflow.plan" && typeof event.workflow_id === "string" && event.workflow_id && planHasSteps(event.data)) {
+			const stored = d.prepare("SELECT rowid AS rid, received_at AS at FROM events WHERE id = ?").get(event.id);
+			pruneOlderPlans(d, event.workflow_id, device?.ownerUserId ?? null, stored);
+		}
+		d.exec("RELEASE store_event");
+		return outcome;
+	} catch (err) {
+		d.exec("ROLLBACK TO store_event");
+		d.exec("RELEASE store_event");
+		throw err;
+	}
 }
 
 /** Bump an instance's stored event counter by however many rows we actually added. */
@@ -2491,6 +2639,20 @@ function rowToEvent(r) {
 }
 
 /**
+ * The agent and sandbox facet queries behind the dropdowns. The expressions are
+ * the ones DASHBOARD_INDEXES indexes, so these scans read only the rows that
+ * carry the field. Exported so the index test can EXPLAIN this exact text.
+ */
+export function statsFacetSql(ownerUserId = null) {
+	const own = ownerScope(ownerUserId);
+	return {
+		agents: `SELECT DISTINCT json_extract(data, '$.agent') AS a FROM events WHERE json_extract(data, '$.agent') IS NOT NULL AND ${notStandalone()}${own.and} ORDER BY a`,
+		sandboxes: `SELECT DISTINCT json_extract(data, '$.sandbox') AS s FROM events WHERE json_extract(data, '$.sandbox') IS NOT NULL${own.and} ORDER BY s`,
+		params: own.params,
+	};
+}
+
+/**
  * Aggregate stats, honouring the same dashboard filters as recentEvents.
  * Event-derived numbers (totals, workflows, failures, byKind, usage) carry the
  * filters; instance-derived numbers (fleet size, versions) honour only the
@@ -2547,8 +2709,13 @@ export function stats({ kind = null, instanceId = null, workflowId = null, user 
 			 ) WHERE rn = 1 AND final_kind = 'step.failed'`,
 		)
 		.get(...ev.params).n;
+	// Kinds with equal counts come back in the order the planner gives them, as they
+	// always have. A workflow filter is pinned to idx_events_workflow: the covering
+	// (workflow_id, kind, received_at) index would reorder those ties, and the
+	// dashboard must keep returning exactly what it returned before.
+	const byKindFrom = workflowId ? "events INDEXED BY idx_events_workflow" : "events";
 	const byKind = d
-		.prepare(`SELECT kind, COUNT(*) AS n FROM events ${ev.where} GROUP BY kind ORDER BY n DESC`)
+		.prepare(`SELECT kind, COUNT(*) AS n FROM ${byKindFrom} ${ev.where} GROUP BY kind ORDER BY n DESC`)
 		.all(...ev.params)
 		.map((r) => ({ kind: r.kind, count: r.n }));
 	const byVersion = d
@@ -2559,14 +2726,14 @@ export function stats({ kind = null, instanceId = null, workflowId = null, user 
 	// Deliberately unfiltered by the dashboard filters: the options must stay
 	// put while one of them is selected (same trick the UI pulls with an
 	// unfiltered /api/stats for kinds). Own-scope still hides other accounts.
-	const own = ownerScope(ownerUserId);
+	const facets = statsFacetSql(ownerUserId);
 	const agents = d
-		.prepare(`SELECT DISTINCT json_extract(data, '$.agent') AS a FROM events WHERE json_extract(data, '$.agent') IS NOT NULL AND ${notStandalone()}${own.and} ORDER BY a`)
-		.all(...own.params)
+		.prepare(facets.agents)
+		.all(...facets.params)
 		.map((r) => r.a);
 	const sandboxes = d
-		.prepare(`SELECT DISTINCT json_extract(data, '$.sandbox') AS s FROM events WHERE json_extract(data, '$.sandbox') IS NOT NULL${own.and} ORDER BY s`)
-		.all(...own.params)
+		.prepare(facets.sandboxes)
+		.all(...facets.params)
 		.map((r) => r.s);
 	// Last snapshot per session, summed — see `latestUsageTotals` for why summing
 	// the snapshots themselves multiplies the real spend.
@@ -2612,23 +2779,30 @@ export function stats({ kind = null, instanceId = null, workflowId = null, user 
  * not a snapshot, and that workflow falls back to the event fold.
  */
 function latestPlans(workflowIds, ownerUserId = null) {
-	if (workflowIds.length === 0) return new Map();
-	const own = ownerScope(ownerUserId);
-	const rows = open()
-		.prepare(
-			`SELECT workflow_id AS wf, data, received_at AS at
-			 FROM events
-			 WHERE kind = 'workflow.plan' AND workflow_id IN (${workflowIds.map(() => "?").join(",")})${own.and}
-			 ORDER BY received_at ASC, rowid ASC`,
-		)
-		.all(...workflowIds, ...own.params);
 	const out = new Map();
-	for (const r of rows) {
-		try {
-			const data = JSON.parse(r.data ?? "{}");
-			if (Array.isArray(data.steps)) out.set(r.wf, { ...data, receivedAt: r.at });
-		} catch {
-			// Unparseable snapshot: leave whatever earlier one we had.
+	if (workflowIds.length === 0) return out;
+	const own = ownerScope(ownerUserId);
+	// Newest first, one workflow at a time: the first snapshot that parses and
+	// carries a steps array is the answer, so the older (large) snapshots behind
+	// it are never read. Same rule as before: an unusable newest snapshot falls
+	// back to the next older one.
+	const newestFirst = open().prepare(
+		`SELECT data, received_at AS at
+		 FROM events
+		 WHERE kind = 'workflow.plan' AND workflow_id = ?${own.and}
+		 ORDER BY received_at DESC, rowid DESC`,
+	);
+	for (const workflowId of workflowIds) {
+		for (const r of newestFirst.iterate(workflowId, ...own.params)) {
+			try {
+				const data = JSON.parse(r.data ?? "{}");
+				if (Array.isArray(data.steps)) {
+					out.set(workflowId, { ...data, receivedAt: r.at });
+					break;
+				}
+			} catch {
+				// Unparseable snapshot: try the next older one.
+			}
 		}
 	}
 	return out;
@@ -3108,6 +3282,45 @@ function usageByWorkflow(workflowIds, ownerUserId = null) {
 }
 
 /**
+ * The kinds that can carry each list field. Narrowing the metadata reads to
+ * these kinds lets SQLite answer each lookup from the (workflow_id, kind,
+ * received_at) index instead of visiting every event of the workflow.
+ *  - name, sandbox, image, recovery_model: `workflow.created` / `workflow.updated`
+ *    (the only kinds the hub writes them to; the local data agrees).
+ *  - agent: the same two, plus `usage.snapshot` and `conversation.snapshot`,
+ *    which the cost code reads an agent from. Standalone ones still don't count.
+ */
+const CREATED_KINDS = "('workflow.created', 'workflow.updated')";
+const AGENT_KINDS = "('workflow.created', 'workflow.updated', 'usage.snapshot', 'conversation.snapshot')";
+
+/**
+ * Per-workflow readers for the list's metadata: each returns the NEWEST value of
+ * one field, or null. Each reader is a prepared statement that is run per
+ * workflow, so a page of 25 costs 25 lookups per field rather than a correlated
+ * subquery per matching workflow.
+ */
+function workflowMetadataReader(d, ownerUserId) {
+	const readers = {};
+	const define = (field, alias, select, cond = "1") => {
+		const scope = ownerScope(ownerUserId, alias);
+		const stmt = d.prepare(
+			`SELECT ${select} AS v FROM events ${alias}
+			 WHERE ${alias}.workflow_id = ? AND ${cond}${scope.and}
+			 ORDER BY ${alias}.received_at DESC, ${alias}.rowid DESC LIMIT 1`,
+		);
+		readers[field] = (workflowId) => stmt.get(workflowId, ...scope.params)?.v ?? null;
+	};
+	define("name", "c", "json_extract(c.data, '$.name')", `c.kind IN ${CREATED_KINDS} AND json_extract(c.data, '$.name') IS NOT NULL`);
+	define("agent", "a", "json_extract(a.data, '$.agent')", `a.kind IN ${AGENT_KINDS} AND json_extract(a.data, '$.agent') IS NOT NULL AND ${notStandalone("a")}`);
+	define("sandbox", "b", "json_extract(b.data, '$.sandbox')", `b.kind IN ${CREATED_KINDS} AND json_extract(b.data, '$.sandbox') IS NOT NULL`);
+	define("image", "i", "json_extract(i.data, '$.image')", `i.kind IN ${CREATED_KINDS} AND json_extract(i.data, '$.image') IS NOT NULL`);
+	define("statusTo", "s", "json_extract(s.data, '$.to')", `s.kind = 'workflow.status_changed' AND json_extract(s.data, '$.to') IS NOT NULL`);
+	define("instanceId", "l", "l.instance_id");
+	define("recoveryModel", "m", "json_extract(m.data, '$.recovery_model')", `m.kind IN ${CREATED_KINDS} AND json_type(m.data, '$.recovery_model') IS NOT NULL`);
+	return readers;
+}
+
+/**
  * One aggregate row per workflow_id over the events matching the identity/date
  * filters. Counts, first/last activity and token sums honour those filters —
  * they answer "what happened in this range". The name, the owning instance
@@ -3138,61 +3351,56 @@ function workflowAggregates({
 	const ev = eventFilterWhere({ instanceId, user, agent, sandbox, from, to, workflowId, ownerUserId });
 	const and = (extra) => (ev.where ? `${ev.where} AND ${extra}` : `WHERE ${extra}`);
 	const own = ownerScope(ownerUserId);
-	const ownC = ownerScope(ownerUserId, "c");
-	const ownA = ownerScope(ownerUserId, "a");
-	const ownB = ownerScope(ownerUserId, "b");
-	const ownI = ownerScope(ownerUserId, "i");
-	const ownS = ownerScope(ownerUserId, "s");
-	const ownL = ownerScope(ownerUserId, "l");
-	const ownM = ownerScope(ownerUserId, "m");
-	const subOwnParams = [...ownC.params, ...ownA.params, ...ownB.params, ...ownI.params, ...ownS.params, ...ownL.params, ...ownM.params];
-	// Paging is applied to the GROUP BY above, not to the result — everything
-	// below this query (the plan snapshots, the usage totals, the lifecycle fold)
-	// runs per row, so a page of 25 costs a page of 25 regardless of how many
-	// workflows the filters match.
 	const page = limit == null ? "" : `LIMIT ${Number(limit)} OFFSET ${Number(offset) || 0}`;
-	const rows = d
+	// Phase 1 — the page of workflow ids, newest activity first. Only the ordering
+	// key (last activity) is computed for every matching workflow: it is what the
+	// page is cut from. Nothing else is computed until the page is known.
+	const pageRows = d
 		.prepare(
-			`SELECT e.workflow_id AS workflowId,
-			        MIN(e.received_at) AS firstSeenAt,
-			        MAX(e.received_at) AS lastActivityAt,
-			        SUM(e.kind = 'step.added')   AS stepsAdded,
-			        SUM(e.kind = 'step.started') AS stepsStarted,
-			        SUM(e.kind = 'step.done')    AS stepsDone,
-			        SUM(e.kind = 'step.failed')  AS stepsFailed,
-			        MAX(CASE WHEN e.kind LIKE 'step.%' THEN CAST(json_extract(e.data, '$.order_index') AS INTEGER) END) AS maxOrder,
-			        (SELECT json_extract(c.data, '$.name') FROM events c
-			          WHERE c.workflow_id = e.workflow_id AND c.kind IN ('workflow.created', 'workflow.updated')
-			            AND json_extract(c.data, '$.name') IS NOT NULL${ownC.and}
-			          ORDER BY c.received_at DESC, c.rowid DESC LIMIT 1) AS name,
-			        (SELECT json_extract(a.data, '$.agent') FROM events a
-			          WHERE a.workflow_id = e.workflow_id AND json_extract(a.data, '$.agent') IS NOT NULL
-			            AND ${notStandalone("a")}${ownA.and}
-			          ORDER BY a.received_at DESC, a.rowid DESC LIMIT 1) AS agent,
-			        (SELECT json_extract(b.data, '$.sandbox') FROM events b
-			          WHERE b.workflow_id = e.workflow_id AND json_extract(b.data, '$.sandbox') IS NOT NULL${ownB.and}
-			          ORDER BY b.received_at DESC, b.rowid DESC LIMIT 1) AS sandbox,
-			        (SELECT json_extract(i.data, '$.image') FROM events i
-			          WHERE i.workflow_id = e.workflow_id AND json_extract(i.data, '$.image') IS NOT NULL${ownI.and}
-			          ORDER BY i.received_at DESC, i.rowid DESC LIMIT 1) AS image,
-			        (SELECT json_extract(s.data, '$.to') FROM events s
-			          WHERE s.workflow_id = e.workflow_id AND s.kind = 'workflow.status_changed'
-			            AND json_extract(s.data, '$.to') IS NOT NULL${ownS.and}
-			          ORDER BY s.received_at DESC, s.rowid DESC LIMIT 1) AS statusTo,
-			        (SELECT l.instance_id FROM events l
-			          WHERE l.workflow_id = e.workflow_id${ownL.and}
-			          ORDER BY l.received_at DESC, l.rowid DESC LIMIT 1) AS instanceId,
-			        (SELECT json_extract(m.data, '$.recovery_model') FROM events m
-			          WHERE m.workflow_id = e.workflow_id AND m.kind IN ('workflow.created', 'workflow.updated')
-			            AND json_type(m.data, '$.recovery_model') IS NOT NULL${ownM.and}
-			          ORDER BY m.received_at DESC, m.rowid DESC LIMIT 1) AS recoveryModel
+			`SELECT e.workflow_id AS workflowId, MAX(e.received_at) AS lastActivityAt
 			 FROM events e
 			 ${and("e.workflow_id IS NOT NULL")}
 			 GROUP BY e.workflow_id
 			 ORDER BY lastActivityAt DESC, e.workflow_id DESC
 			 ${page}`,
 		)
-		.all(...subOwnParams, ...ev.params);
+		.all(...ev.params);
+	// Phase 2 — the remaining per-workflow columns, for the page's ids only. Chunked,
+	// so an unpaged call stays under SQLite's bound-parameter limit.
+	const columns = new Map();
+	const pageIds = pageRows.map((r) => r.workflowId);
+	for (let i = 0; i < pageIds.length; i += 500) {
+		const chunk = pageIds.slice(i, i + 500);
+		const marks = chunk.map(() => "?").join(",");
+		const grouped = d
+			.prepare(
+				`SELECT e.workflow_id AS workflowId,
+				        MIN(e.received_at) AS firstSeenAt,
+				        SUM(e.kind = 'step.added')   AS stepsAdded,
+				        SUM(e.kind = 'step.started') AS stepsStarted,
+				        SUM(e.kind = 'step.done')    AS stepsDone,
+				        SUM(e.kind = 'step.failed')  AS stepsFailed,
+				        MAX(CASE WHEN e.kind LIKE 'step.%' THEN CAST(json_extract(e.data, '$.order_index') AS INTEGER) END) AS maxOrder
+				 FROM events e
+				 ${and(`e.workflow_id IN (${marks})`)}
+				 GROUP BY e.workflow_id`,
+			)
+			.all(...ev.params, ...chunk);
+		for (const r of grouped) columns.set(r.workflowId, r);
+	}
+	// Phase 3 — the metadata of the page's rows, one index lookup per field.
+	const read = workflowMetadataReader(d, ownerUserId);
+	const rows = pageRows.map((r) => ({
+		...r,
+		...columns.get(r.workflowId),
+		name: read.name(r.workflowId),
+		agent: read.agent(r.workflowId),
+		sandbox: read.sandbox(r.workflowId),
+		image: read.image(r.workflowId),
+		statusTo: read.statusTo(r.workflowId),
+		instanceId: read.instanceId(r.workflowId),
+		recoveryModel: read.recoveryModel(r.workflowId),
+	}));
 
 	// Status: the NEWEST signal wins. An explicit terminal transition
 	// (workflow.status_changed) settles the workflow — unless a step started
@@ -3372,25 +3580,22 @@ export function listWorkflows({
  * (plans, usage, lifecycle) and stays cheap even with thousands of rows.
  */
 export function listWorkflowNames({ instanceId = null, user = null, agent = null, sandbox = null, from = null, to = null, ownerUserId = null, limit = 1000 } = {}) {
+	const d = open();
 	const ev = eventFilterWhere({ instanceId, user, agent, sandbox, from, to, ownerUserId });
-	const ownC = ownerScope(ownerUserId, "c");
 	const where = ev.where ? `${ev.where} AND e.workflow_id IS NOT NULL` : "WHERE e.workflow_id IS NOT NULL";
-	return open()
+	// The page of ids first; names are read for those rows only, as in workflowAggregates.
+	const ids = d
 		.prepare(
-			`SELECT e.workflow_id AS workflowId,
-			        MAX(e.received_at) AS lastActivityAt,
-			        (SELECT json_extract(c.data, '$.name') FROM events c
-			          WHERE c.workflow_id = e.workflow_id AND c.kind IN ('workflow.created', 'workflow.updated')
-			            AND json_extract(c.data, '$.name') IS NOT NULL${ownC.and}
-			          ORDER BY c.received_at DESC, c.rowid DESC LIMIT 1) AS name
+			`SELECT e.workflow_id AS workflowId, MAX(e.received_at) AS lastActivityAt
 			 FROM events e
 			 ${where}
 			 GROUP BY e.workflow_id
 			 ORDER BY lastActivityAt DESC, e.workflow_id DESC
 			 LIMIT ${Number(limit)}`,
 		)
-		.all(...ownC.params, ...ev.params)
-		.map((r) => ({ workflowId: r.workflowId, name: r.name ?? r.workflowId.slice(0, 8) }));
+		.all(...ev.params);
+	const read = workflowMetadataReader(d, ownerUserId);
+	return ids.map((r) => ({ workflowId: r.workflowId, name: read.name(r.workflowId) ?? r.workflowId.slice(0, 8) }));
 }
 
 /**

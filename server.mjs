@@ -40,6 +40,9 @@ import {
 } from "./google-oauth.mjs";
 import { EVENT_TYPES, validate, validateSyncEventBatch } from "./blueprint.mjs";
 import { INGEST_ENCODINGS, decodeIngestBatch } from "./ingest-encoding.mjs";
+import { createActivityCache, normalizeQuery } from "./dashboard-cache.mjs";
+import { createDashboardReader } from "./dashboard-reader.mjs";
+import { createRetention, heartbeatRetentionDays } from "./retention.mjs";
 import { parsePipeline } from "./pipeline-yaml.mjs";
 import { estimate } from "./estimates.mjs";
 import {
@@ -186,6 +189,7 @@ import {
 	getPermissionCatalog,
 	listSyncableCatalog,
 	DEFAULT_ORG_ID,
+	currentOrgDbPath,
 	currentOrgId,
 	currentOrganization,
 	runWithOrg,
@@ -387,6 +391,71 @@ function loginRedirect(query) {
 	const params = new URLSearchParams(query);
 	const q = params.toString();
 	return q ? `${authOrigin()}/login?${q}` : `${authOrigin()}/login`;
+}
+
+/** Response cache for the GET activity endpoints; see dashboard-cache.mjs. */
+const activityCache = createActivityCache();
+/**
+ * Runs the dashboard's activity reads in a worker thread (dashboard-reader.mjs), so a
+ * slow query never holds the event loop. Started at boot; the first log line of the
+ * reader says it is ready. The test hooks are on only when the test environment asks.
+ */
+export const dashboardReader = createDashboardReader({
+	log,
+	allowTestHooks: process.env.TARGET_DASHBOARD_READER_TEST_HOOKS === "1",
+});
+
+/** Data retention: old plan snapshots and heartbeats, swept at boot and hourly once the server listens. */
+const retention = createRetention({ log, days: heartbeatRetentionDays() });
+
+/** The run function for one dashboard read: `op` through the reader for the current org. */
+function activityRead(op, args, toPayload = (value) => value) {
+	return async () => {
+		const { value, reader } = await dashboardReader.read(op, currentOrgDbPath(), args);
+		return { status: 200, payload: toPayload(value), reader };
+	};
+}
+
+/**
+ * Answers a GET activity endpoint through the response cache. `run()` returns
+ * `{ status, payload }` and runs only on a miss. A 200 is cacheable and carries
+ * `Cache-Control: private, no-cache` and a weak ETag; any other status is sent
+ * uncached. The access scope was already checked by the caller, so a 401/403
+ * never reaches the cache.
+ */
+async function serveActivity(req, res, url, scope, run) {
+	let served;
+	try {
+		served = await activityCache.serve({
+			orgId: currentOrgId(),
+			scope: scope.ownerUserId == null ? "all" : `own:${scope.ownerUserId}`,
+			path: url.pathname,
+			query: normalizeQuery(url.searchParams),
+			ifNoneMatch: req.headers["if-none-match"] ?? null,
+			run,
+		});
+	} catch (err) {
+		// A reader failure (timeout, crashed or recycled worker) answers its own status, uncached.
+		if (!err?.statusCode) throw err;
+		return sendJson(res, err.statusCode, { error: err.code ?? "unavailable" }, { "x-target-reader": "worker" });
+	}
+	const reader = served.reader ?? "main";
+	if (served.status === 304) {
+		res.writeHead(304, { etag: served.etag, "cache-control": "private, no-cache", "x-target-cache": served.source, "x-target-reader": reader });
+		return res.end();
+	}
+	if (served.status === 200) {
+		res.writeHead(200, {
+			"content-type": "application/json; charset=utf-8",
+			etag: served.etag,
+			"cache-control": "private, no-cache",
+			"x-target-cache": served.source,
+			"x-target-reader": reader,
+		});
+		return res.end(served.body);
+	}
+	res.writeHead(served.status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-target-cache": served.source, "x-target-reader": reader });
+	res.end(served.body);
 }
 
 function sendJson(res, status, body, extraHeaders = {}) {
@@ -4219,6 +4288,13 @@ const server = createServer(async (req, res) => {
 		if (orgId == null) return;
 		await runWithOrg(orgId, async () => {
 		try {
+		if (req.method !== "GET" && req.method !== "HEAD") {
+			// A write can change what the activity endpoints answer. Bump the org's data
+			// version before the write (nothing cached before it survives) and again when
+			// the response is done (nothing computed while the write was in flight survives).
+			activityCache.bumpDataVersion(orgId);
+			res.once("finish", () => activityCache.bumpDataVersion(orgId));
+		}
 		if (req.method === "POST" && pathname === "/ingest") return void (await handleIngest(req, res));
 		if (req.method === "GET" && pathname === "/health") return sendJson(res, 200, { ok: true });
 
@@ -4296,48 +4372,48 @@ const server = createServer(async (req, res) => {
 		if (req.method === "GET" && pathname === "/api/stats") {
 			const scope = await requireActivityScope(req, res);
 			if (!scope) return;
-			return sendJson(res, 200, stats({ ...filters, ownerUserId: scope.ownerUserId }));
+			return serveActivity(req, res, url, scope, activityRead("stats", { ...filters, ownerUserId: scope.ownerUserId }));
 		}
 		if (req.method === "GET" && pathname === "/api/instances") {
 			const scope = await requireActivityScope(req, res);
 			if (!scope) return;
-			return sendJson(res, 200, { instances: listInstances({ ownerUserId: scope.ownerUserId }) });
+			return serveActivity(req, res, url, scope, activityRead("listInstances", { ownerUserId: scope.ownerUserId }, (instances) => ({ instances })));
 		}
 		if (req.method === "GET" && pathname === "/api/users") {
 			const scope = await requireActivityScope(req, res);
 			if (!scope) return;
-			return sendJson(res, 200, { users: listUsers({ ownerUserId: scope.ownerUserId }) });
+			return serveActivity(req, res, url, scope, activityRead("listUsers", { ownerUserId: scope.ownerUserId }, (users) => ({ users })));
 		}
 		if (req.method === "GET" && pathname === "/api/events") {
 			const scope = await requireActivityScope(req, res);
 			if (!scope) return;
-			return sendJson(res, 200, {
-				events: recentEvents({
-					limit: Number.parseInt(url.searchParams.get("limit") ?? "100", 10),
-					...filters,
-					ownerUserId: scope.ownerUserId,
-				}),
-			});
+			return serveActivity(req, res, url, scope, activityRead("recentEvents", {
+				limit: Number.parseInt(url.searchParams.get("limit") ?? "100", 10),
+				...filters,
+				ownerUserId: scope.ownerUserId,
+			}, (events) => ({ events })));
 		}
 		const listFilters = (({ instanceId, user, agent, sandbox, from, to }) => ({ instanceId, user, agent, sandbox, from, to }))(filters);
 
 		if (req.method === "GET" && pathname === "/api/workflows") {
 			const scope = await requireActivityScope(req, res);
 			if (!scope) return;
-			return sendJson(res, 200, listWorkflows({ ...listFilters, ...pageParams(url), ownerUserId: scope.ownerUserId }));
+			return serveActivity(req, res, url, scope, activityRead("listWorkflows", { ...listFilters, ...pageParams(url), ownerUserId: scope.ownerUserId }));
 		}
 		if (req.method === "GET" && pathname === "/api/workflows/names") {
 			const scope = await requireActivityScope(req, res);
 			if (!scope) return;
-			return sendJson(res, 200, { workflows: listWorkflowNames({ ...listFilters, ownerUserId: scope.ownerUserId }) });
+			return serveActivity(req, res, url, scope, activityRead("listWorkflowNames", { ...listFilters, ownerUserId: scope.ownerUserId }, (workflows) => ({ workflows })));
 		}
 		const workflowMatch = pathname.match(/^\/api\/workflows\/([A-Za-z0-9-]+)$/);
 		if (req.method === "GET" && workflowMatch) {
 			const scope = await requireActivityScope(req, res);
 			if (!scope) return;
-			const detail = workflowDetail(workflowMatch[1], { ownerUserId: scope.ownerUserId });
-			if (!detail) return sendJson(res, 404, { error: "unknown_workflow" });
-			return sendJson(res, 200, detail);
+			return serveActivity(req, res, url, scope, async () => {
+				const { value, reader } = await dashboardReader.read("workflowDetail", currentOrgDbPath(), { workflowId: workflowMatch[1], ownerUserId: scope.ownerUserId });
+				if (!value) return { status: 404, payload: { error: "unknown_workflow" }, reader };
+				return { status: 200, payload: value, reader };
+			});
 		}
 
 		if (req.method === "GET") return void (await serveStatic(res, pathname));
@@ -4359,6 +4435,8 @@ const server = createServer(async (req, res) => {
 export const otelWorker = createOtelWorker({ log });
 server.on("close", () => {
 	void otelWorker.stop();
+	dashboardReader.close();
+	retention.stop();
 });
 
 async function start() {
@@ -4400,6 +4478,7 @@ async function start() {
 			log(INGEST_TOKEN ? "ingest auth: Bearer token REQUIRED" : "ingest auth: open (set TARGET_INGEST_TOKEN to require one)");
 			log(`mail:       ${mailTransportName()}`);
 			if (otelWorker.start()) log("otel:       export worker running");
+			retention.start();
 			if (!dashboardIsBuilt()) log("WARNING: dashboard not built — run `npm run ui:install`");
 			else if (dashboardIsStale()) log("WARNING: dashboard bundle is older than ui/ — run `npm run build`");
 		});

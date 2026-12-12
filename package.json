@@ -11,6 +11,7 @@
     "prestart": "node scripts/check-node.mjs",
     "start": "node server.mjs",
     "start:fresh": "npm run build && node server.mjs",
+    "start:qa-load": "node QA/dashboard-load/make-db.mjs && npm run start:fresh",
     "pretest": "node scripts/check-node.mjs",
     "test": "node --test",
     "test:sync": "node --test test/sync.test.mjs test/sync-db.test.mjs test/sync-api.test.mjs test/sync-operator.test.mjs test/sync-e2e-smoke.test.mjs test/remote-workflow-templates.test.mjs test/remote-workflow-selections.test.mjs test/catalog-sync.test.mjs",

@@ -1,0 +1,854 @@
+{
+  "page0": {
+    "workflows": [
+      {
+        "workflowId": "wf-08-plan-only",
+        "name": "Plan only",
+        "user": "Bo",
+        "instanceId": "inst-bo-desk",
+        "agent": null,
+        "sandbox": "docker",
+        "image": null,
+        "firstSeenAt": "2026-01-05T14:00:00.000Z",
+        "lastActivityAt": "2026-01-05T14:01:00.000Z",
+        "stepsAdded": 0,
+        "stepsStarted": 0,
+        "stepsDone": 0,
+        "stepsFailed": 0,
+        "stepsTotal": 2,
+        "tokens": {
+          "input": 0,
+          "output": 0
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "draft",
+        "hasPlan": true,
+        "recoveryModel": null
+      },
+      {
+        "workflowId": "wf-06-review",
+        "name": "Review (renamed)",
+        "user": "Bo",
+        "instanceId": "inst-bo-desk",
+        "agent": "claude-code",
+        "sandbox": "docker",
+        "image": "node:24",
+        "firstSeenAt": "2026-01-05T12:20:00.000Z",
+        "lastActivityAt": "2026-01-05T12:50:00.000Z",
+        "stepsAdded": 1,
+        "stepsStarted": 1,
+        "stepsDone": 1,
+        "stepsFailed": 0,
+        "stepsTotal": 1,
+        "tokens": {
+          "input": 0,
+          "output": 0
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "draft",
+        "hasPlan": false,
+        "recoveryModel": null
+      }
+    ],
+    "total": 8,
+    "limit": 2,
+    "offset": 0
+  },
+  "page1": {
+    "workflows": [
+      {
+        "workflowId": "wf-05-noname",
+        "name": "wf-05-no",
+        "user": "Ada",
+        "instanceId": "inst-ada-laptop",
+        "agent": "claude-code",
+        "sandbox": null,
+        "image": null,
+        "firstSeenAt": "2026-01-05T12:00:00.000Z",
+        "lastActivityAt": "2026-01-05T12:10:00.000Z",
+        "stepsAdded": 2,
+        "stepsStarted": 1,
+        "stepsDone": 1,
+        "stepsFailed": 0,
+        "stepsTotal": 2,
+        "tokens": {
+          "input": 700,
+          "output": 80
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "draft",
+        "hasPlan": false,
+        "recoveryModel": null
+      },
+      {
+        "workflowId": "wf-07-deploy",
+        "name": "wf-07-de",
+        "user": "Ada",
+        "instanceId": "inst-ada-ci",
+        "agent": null,
+        "sandbox": null,
+        "image": null,
+        "firstSeenAt": "2026-01-05T11:30:00.000Z",
+        "lastActivityAt": "2026-01-05T11:31:00.000Z",
+        "stepsAdded": 0,
+        "stepsStarted": 0,
+        "stepsDone": 0,
+        "stepsFailed": 0,
+        "stepsTotal": 0,
+        "tokens": {
+          "input": 900,
+          "output": 120
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "draft",
+        "hasPlan": false,
+        "recoveryModel": null
+      }
+    ],
+    "total": 8,
+    "limit": 2,
+    "offset": 2
+  },
+  "page2": {
+    "workflows": [
+      {
+        "workflowId": "wf-01-api",
+        "name": "Build API v2",
+        "user": "Ada",
+        "instanceId": "inst-ada-laptop",
+        "agent": "claude-code",
+        "sandbox": "docker",
+        "image": "node:24-bookworm",
+        "firstSeenAt": "2026-01-05T09:00:00.000Z",
+        "lastActivityAt": "2026-01-05T11:31:00.000Z",
+        "stepsAdded": 3,
+        "stepsStarted": 4,
+        "stepsDone": 3,
+        "stepsFailed": 0,
+        "stepsTotal": 3,
+        "tokens": {
+          "input": 2300,
+          "output": 550
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "completed",
+        "hasPlan": true,
+        "recoveryModel": "claude-opus-5-5"
+      },
+      {
+        "workflowId": "wf-03-docs",
+        "name": "Docs",
+        "user": "Bo",
+        "instanceId": "inst-bo-desk",
+        "agent": "claude-code",
+        "sandbox": "docker",
+        "image": "node:22-bookworm",
+        "firstSeenAt": "2026-01-05T09:00:00.000Z",
+        "lastActivityAt": "2026-01-05T11:05:00.000Z",
+        "stepsAdded": 1,
+        "stepsStarted": 2,
+        "stepsDone": 2,
+        "stepsFailed": 0,
+        "stepsTotal": 3,
+        "tokens": {
+          "input": 0,
+          "output": 0
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "running",
+        "hasPlan": true,
+        "recoveryModel": null
+      }
+    ],
+    "total": 8,
+    "limit": 2,
+    "offset": 4
+  },
+  "page3": {
+    "workflows": [
+      {
+        "workflowId": "wf-02-nightly",
+        "name": "Nightly",
+        "user": "Ada",
+        "instanceId": "inst-ada-ci",
+        "agent": "free-code",
+        "sandbox": "host",
+        "image": null,
+        "firstSeenAt": "2026-01-05T09:00:00.000Z",
+        "lastActivityAt": "2026-01-05T11:00:00.000Z",
+        "stepsAdded": 2,
+        "stepsStarted": 2,
+        "stepsDone": 1,
+        "stepsFailed": 0,
+        "stepsTotal": 2,
+        "tokens": {
+          "input": 0,
+          "output": 0
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "running",
+        "hasPlan": true,
+        "recoveryModel": null
+      },
+      {
+        "workflowId": "wf-04-lint",
+        "name": "Lint",
+        "user": "Bo",
+        "instanceId": "inst-bo-desk",
+        "agent": "codex",
+        "sandbox": "docker",
+        "image": "node:24",
+        "firstSeenAt": "2026-01-05T10:00:00.000Z",
+        "lastActivityAt": "2026-01-05T10:15:00.000Z",
+        "stepsAdded": 2,
+        "stepsStarted": 1,
+        "stepsDone": 0,
+        "stepsFailed": 1,
+        "stepsTotal": 2,
+        "tokens": {
+          "input": 4000,
+          "output": 900
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "failed",
+        "hasPlan": true,
+        "recoveryModel": null
+      }
+    ],
+    "total": 8,
+    "limit": 2,
+    "offset": 6
+  },
+  "unpaged": {
+    "workflows": [
+      {
+        "workflowId": "wf-08-plan-only",
+        "name": "Plan only",
+        "user": "Bo",
+        "instanceId": "inst-bo-desk",
+        "agent": null,
+        "sandbox": "docker",
+        "image": null,
+        "firstSeenAt": "2026-01-05T14:00:00.000Z",
+        "lastActivityAt": "2026-01-05T14:01:00.000Z",
+        "stepsAdded": 0,
+        "stepsStarted": 0,
+        "stepsDone": 0,
+        "stepsFailed": 0,
+        "stepsTotal": 2,
+        "tokens": {
+          "input": 0,
+          "output": 0
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "draft",
+        "hasPlan": true,
+        "recoveryModel": null
+      },
+      {
+        "workflowId": "wf-06-review",
+        "name": "Review (renamed)",
+        "user": "Bo",
+        "instanceId": "inst-bo-desk",
+        "agent": "claude-code",
+        "sandbox": "docker",
+        "image": "node:24",
+        "firstSeenAt": "2026-01-05T12:20:00.000Z",
+        "lastActivityAt": "2026-01-05T12:50:00.000Z",
+        "stepsAdded": 1,
+        "stepsStarted": 1,
+        "stepsDone": 1,
+        "stepsFailed": 0,
+        "stepsTotal": 1,
+        "tokens": {
+          "input": 0,
+          "output": 0
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "draft",
+        "hasPlan": false,
+        "recoveryModel": null
+      },
+      {
+        "workflowId": "wf-05-noname",
+        "name": "wf-05-no",
+        "user": "Ada",
+        "instanceId": "inst-ada-laptop",
+        "agent": "claude-code",
+        "sandbox": null,
+        "image": null,
+        "firstSeenAt": "2026-01-05T12:00:00.000Z",
+        "lastActivityAt": "2026-01-05T12:10:00.000Z",
+        "stepsAdded": 2,
+        "stepsStarted": 1,
+        "stepsDone": 1,
+        "stepsFailed": 0,
+        "stepsTotal": 2,
+        "tokens": {
+          "input": 700,
+          "output": 80
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "draft",
+        "hasPlan": false,
+        "recoveryModel": null
+      },
+      {
+        "workflowId": "wf-07-deploy",
+        "name": "wf-07-de",
+        "user": "Ada",
+        "instanceId": "inst-ada-ci",
+        "agent": null,
+        "sandbox": null,
+        "image": null,
+        "firstSeenAt": "2026-01-05T11:30:00.000Z",
+        "lastActivityAt": "2026-01-05T11:31:00.000Z",
+        "stepsAdded": 0,
+        "stepsStarted": 0,
+        "stepsDone": 0,
+        "stepsFailed": 0,
+        "stepsTotal": 0,
+        "tokens": {
+          "input": 900,
+          "output": 120
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "draft",
+        "hasPlan": false,
+        "recoveryModel": null
+      },
+      {
+        "workflowId": "wf-01-api",
+        "name": "Build API v2",
+        "user": "Ada",
+        "instanceId": "inst-ada-laptop",
+        "agent": "claude-code",
+        "sandbox": "docker",
+        "image": "node:24-bookworm",
+        "firstSeenAt": "2026-01-05T09:00:00.000Z",
+        "lastActivityAt": "2026-01-05T11:31:00.000Z",
+        "stepsAdded": 3,
+        "stepsStarted": 4,
+        "stepsDone": 3,
+        "stepsFailed": 0,
+        "stepsTotal": 3,
+        "tokens": {
+          "input": 2300,
+          "output": 550
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "completed",
+        "hasPlan": true,
+        "recoveryModel": "claude-opus-5-5"
+      },
+      {
+        "workflowId": "wf-03-docs",
+        "name": "Docs",
+        "user": "Bo",
+        "instanceId": "inst-bo-desk",
+        "agent": "claude-code",
+        "sandbox": "docker",
+        "image": "node:22-bookworm",
+        "firstSeenAt": "2026-01-05T09:00:00.000Z",
+        "lastActivityAt": "2026-01-05T11:05:00.000Z",
+        "stepsAdded": 1,
+        "stepsStarted": 2,
+        "stepsDone": 2,
+        "stepsFailed": 0,
+        "stepsTotal": 3,
+        "tokens": {
+          "input": 0,
+          "output": 0
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "running",
+        "hasPlan": true,
+        "recoveryModel": null
+      },
+      {
+        "workflowId": "wf-02-nightly",
+        "name": "Nightly",
+        "user": "Ada",
+        "instanceId": "inst-ada-ci",
+        "agent": "free-code",
+        "sandbox": "host",
+        "image": null,
+        "firstSeenAt": "2026-01-05T09:00:00.000Z",
+        "lastActivityAt": "2026-01-05T11:00:00.000Z",
+        "stepsAdded": 2,
+        "stepsStarted": 2,
+        "stepsDone": 1,
+        "stepsFailed": 0,
+        "stepsTotal": 2,
+        "tokens": {
+          "input": 0,
+          "output": 0
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "running",
+        "hasPlan": true,
+        "recoveryModel": null
+      },
+      {
+        "workflowId": "wf-04-lint",
+        "name": "Lint",
+        "user": "Bo",
+        "instanceId": "inst-bo-desk",
+        "agent": "codex",
+        "sandbox": "docker",
+        "image": "node:24",
+        "firstSeenAt": "2026-01-05T10:00:00.000Z",
+        "lastActivityAt": "2026-01-05T10:15:00.000Z",
+        "stepsAdded": 2,
+        "stepsStarted": 1,
+        "stepsDone": 0,
+        "stepsFailed": 1,
+        "stepsTotal": 2,
+        "tokens": {
+          "input": 4000,
+          "output": 900
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "failed",
+        "hasPlan": true,
+        "recoveryModel": null
+      }
+    ],
+    "total": 8,
+    "limit": null,
+    "offset": 0
+  },
+  "agentClaudeCode": {
+    "workflows": [
+      {
+        "workflowId": "wf-06-review",
+        "name": "Review (renamed)",
+        "user": "Bo",
+        "instanceId": "inst-bo-desk",
+        "agent": "claude-code",
+        "sandbox": "docker",
+        "image": "node:24",
+        "firstSeenAt": "2026-01-05T12:20:00.000Z",
+        "lastActivityAt": "2026-01-05T12:50:00.000Z",
+        "stepsAdded": 1,
+        "stepsStarted": 1,
+        "stepsDone": 1,
+        "stepsFailed": 0,
+        "stepsTotal": 1,
+        "tokens": {
+          "input": 0,
+          "output": 0
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "draft",
+        "hasPlan": false,
+        "recoveryModel": null
+      },
+      {
+        "workflowId": "wf-05-noname",
+        "name": "wf-05-no",
+        "user": "Ada",
+        "instanceId": "inst-ada-laptop",
+        "agent": "claude-code",
+        "sandbox": null,
+        "image": null,
+        "firstSeenAt": "2026-01-05T12:00:00.000Z",
+        "lastActivityAt": "2026-01-05T12:10:00.000Z",
+        "stepsAdded": 2,
+        "stepsStarted": 1,
+        "stepsDone": 1,
+        "stepsFailed": 0,
+        "stepsTotal": 2,
+        "tokens": {
+          "input": 700,
+          "output": 80
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "draft",
+        "hasPlan": false,
+        "recoveryModel": null
+      }
+    ],
+    "total": 4,
+    "limit": 2,
+    "offset": 0
+  },
+  "userAda": {
+    "workflows": [
+      {
+        "workflowId": "wf-05-noname",
+        "name": "wf-05-no",
+        "user": "Ada",
+        "instanceId": "inst-ada-laptop",
+        "agent": "claude-code",
+        "sandbox": null,
+        "image": null,
+        "firstSeenAt": "2026-01-05T12:00:00.000Z",
+        "lastActivityAt": "2026-01-05T12:10:00.000Z",
+        "stepsAdded": 2,
+        "stepsStarted": 1,
+        "stepsDone": 1,
+        "stepsFailed": 0,
+        "stepsTotal": 2,
+        "tokens": {
+          "input": 700,
+          "output": 80
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "draft",
+        "hasPlan": false,
+        "recoveryModel": null
+      },
+      {
+        "workflowId": "wf-07-deploy",
+        "name": "wf-07-de",
+        "user": "Ada",
+        "instanceId": "inst-ada-ci",
+        "agent": null,
+        "sandbox": null,
+        "image": null,
+        "firstSeenAt": "2026-01-05T11:30:00.000Z",
+        "lastActivityAt": "2026-01-05T11:31:00.000Z",
+        "stepsAdded": 0,
+        "stepsStarted": 0,
+        "stepsDone": 0,
+        "stepsFailed": 0,
+        "stepsTotal": 0,
+        "tokens": {
+          "input": 900,
+          "output": 120
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "draft",
+        "hasPlan": false,
+        "recoveryModel": null
+      }
+    ],
+    "total": 4,
+    "limit": 2,
+    "offset": 0
+  },
+  "sandboxDocker": {
+    "workflows": [
+      {
+        "workflowId": "wf-01-api",
+        "name": "Build API v2",
+        "user": "Ada",
+        "instanceId": "inst-ada-laptop",
+        "agent": "claude-code",
+        "sandbox": "docker",
+        "image": "node:24-bookworm",
+        "firstSeenAt": "2026-01-05T09:00:00.000Z",
+        "lastActivityAt": "2026-01-05T11:31:00.000Z",
+        "stepsAdded": 3,
+        "stepsStarted": 4,
+        "stepsDone": 3,
+        "stepsFailed": 0,
+        "stepsTotal": 3,
+        "tokens": {
+          "input": 2300,
+          "output": 550
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "completed",
+        "hasPlan": true,
+        "recoveryModel": "claude-opus-5-5"
+      },
+      {
+        "workflowId": "wf-03-docs",
+        "name": "Docs",
+        "user": "Bo",
+        "instanceId": "inst-bo-desk",
+        "agent": "claude-code",
+        "sandbox": "docker",
+        "image": "node:22-bookworm",
+        "firstSeenAt": "2026-01-05T09:00:00.000Z",
+        "lastActivityAt": "2026-01-05T11:05:00.000Z",
+        "stepsAdded": 1,
+        "stepsStarted": 2,
+        "stepsDone": 2,
+        "stepsFailed": 0,
+        "stepsTotal": 3,
+        "tokens": {
+          "input": 0,
+          "output": 0
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "running",
+        "hasPlan": true,
+        "recoveryModel": null
+      }
+    ],
+    "total": 5,
+    "limit": 2,
+    "offset": 2
+  },
+  "dateRange": {
+    "workflows": [
+      {
+        "workflowId": "wf-06-review",
+        "name": "Review (renamed)",
+        "user": "Bo",
+        "instanceId": "inst-bo-desk",
+        "agent": "claude-code",
+        "sandbox": "docker",
+        "image": "node:24",
+        "firstSeenAt": "2026-01-05T12:20:00.000Z",
+        "lastActivityAt": "2026-01-05T12:20:00.000Z",
+        "stepsAdded": 0,
+        "stepsStarted": 0,
+        "stepsDone": 1,
+        "stepsFailed": 0,
+        "stepsTotal": 1,
+        "tokens": {
+          "input": 0,
+          "output": 0
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "draft",
+        "hasPlan": false,
+        "recoveryModel": null
+      },
+      {
+        "workflowId": "wf-05-noname",
+        "name": "wf-05-no",
+        "user": "Ada",
+        "instanceId": "inst-ada-laptop",
+        "agent": "claude-code",
+        "sandbox": null,
+        "image": null,
+        "firstSeenAt": "2026-01-05T12:00:00.000Z",
+        "lastActivityAt": "2026-01-05T12:10:00.000Z",
+        "stepsAdded": 2,
+        "stepsStarted": 1,
+        "stepsDone": 1,
+        "stepsFailed": 0,
+        "stepsTotal": 2,
+        "tokens": {
+          "input": 700,
+          "output": 80
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "draft",
+        "hasPlan": false,
+        "recoveryModel": null
+      },
+      {
+        "workflowId": "wf-07-deploy",
+        "name": "wf-07-de",
+        "user": "Ada",
+        "instanceId": "inst-ada-ci",
+        "agent": null,
+        "sandbox": null,
+        "image": null,
+        "firstSeenAt": "2026-01-05T11:30:00.000Z",
+        "lastActivityAt": "2026-01-05T11:31:00.000Z",
+        "stepsAdded": 0,
+        "stepsStarted": 0,
+        "stepsDone": 0,
+        "stepsFailed": 0,
+        "stepsTotal": 0,
+        "tokens": {
+          "input": 900,
+          "output": 120
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "draft",
+        "hasPlan": false,
+        "recoveryModel": null
+      }
+    ],
+    "total": 7,
+    "limit": 3,
+    "offset": 0
+  },
+  "ownerBo": {
+    "workflows": [
+      {
+        "workflowId": "wf-08-plan-only",
+        "name": "Plan only",
+        "user": "Bo",
+        "instanceId": "inst-bo-desk",
+        "agent": null,
+        "sandbox": "docker",
+        "image": null,
+        "firstSeenAt": "2026-01-05T14:00:00.000Z",
+        "lastActivityAt": "2026-01-05T14:01:00.000Z",
+        "stepsAdded": 0,
+        "stepsStarted": 0,
+        "stepsDone": 0,
+        "stepsFailed": 0,
+        "stepsTotal": 2,
+        "tokens": {
+          "input": 0,
+          "output": 0
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "draft",
+        "hasPlan": true,
+        "recoveryModel": null
+      },
+      {
+        "workflowId": "wf-06-review",
+        "name": "Review (renamed)",
+        "user": "Bo",
+        "instanceId": "inst-bo-desk",
+        "agent": "claude-code",
+        "sandbox": "docker",
+        "image": "node:24",
+        "firstSeenAt": "2026-01-05T12:20:00.000Z",
+        "lastActivityAt": "2026-01-05T12:50:00.000Z",
+        "stepsAdded": 1,
+        "stepsStarted": 1,
+        "stepsDone": 1,
+        "stepsFailed": 0,
+        "stepsTotal": 1,
+        "tokens": {
+          "input": 0,
+          "output": 0
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "draft",
+        "hasPlan": false,
+        "recoveryModel": null
+      }
+    ],
+    "total": 4,
+    "limit": 2,
+    "offset": 0
+  },
+  "ownerAda": {
+    "workflows": [
+      {
+        "workflowId": "wf-05-noname",
+        "name": "wf-05-no",
+        "user": "Ada",
+        "instanceId": "inst-ada-laptop",
+        "agent": "claude-code",
+        "sandbox": null,
+        "image": null,
+        "firstSeenAt": "2026-01-05T12:00:00.000Z",
+        "lastActivityAt": "2026-01-05T12:10:00.000Z",
+        "stepsAdded": 2,
+        "stepsStarted": 1,
+        "stepsDone": 1,
+        "stepsFailed": 0,
+        "stepsTotal": 2,
+        "tokens": {
+          "input": 700,
+          "output": 80
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "draft",
+        "hasPlan": false,
+        "recoveryModel": null
+      },
+      {
+        "workflowId": "wf-07-deploy",
+        "name": "wf-07-de",
+        "user": "Ada",
+        "instanceId": "inst-ada-ci",
+        "agent": null,
+        "sandbox": null,
+        "image": null,
+        "firstSeenAt": "2026-01-05T11:30:00.000Z",
+        "lastActivityAt": "2026-01-05T11:31:00.000Z",
+        "stepsAdded": 0,
+        "stepsStarted": 0,
+        "stepsDone": 0,
+        "stepsFailed": 0,
+        "stepsTotal": 0,
+        "tokens": {
+          "input": 900,
+          "output": 120
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "draft",
+        "hasPlan": false,
+        "recoveryModel": null
+      },
+      {
+        "workflowId": "wf-01-api",
+        "name": "Build API v2",
+        "user": "Ada",
+        "instanceId": "inst-ada-laptop",
+        "agent": "claude-code",
+        "sandbox": "docker",
+        "image": "node:24-bookworm",
+        "firstSeenAt": "2026-01-05T09:00:00.000Z",
+        "lastActivityAt": "2026-01-05T11:31:00.000Z",
+        "stepsAdded": 3,
+        "stepsStarted": 4,
+        "stepsDone": 3,
+        "stepsFailed": 0,
+        "stepsTotal": 3,
+        "tokens": {
+          "input": 2300,
+          "output": 550
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "completed",
+        "hasPlan": true,
+        "recoveryModel": "claude-opus-5-5"
+      },
+      {
+        "workflowId": "wf-02-nightly",
+        "name": "Nightly",
+        "user": "Ada",
+        "instanceId": "inst-ada-ci",
+        "agent": "free-code",
+        "sandbox": "host",
+        "image": null,
+        "firstSeenAt": "2026-01-05T09:00:00.000Z",
+        "lastActivityAt": "2026-01-05T11:00:00.000Z",
+        "stepsAdded": 2,
+        "stepsStarted": 2,
+        "stepsDone": 1,
+        "stepsFailed": 0,
+        "stepsTotal": 2,
+        "tokens": {
+          "input": 0,
+          "output": 0
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "running",
+        "hasPlan": true,
+        "recoveryModel": null
+      }
+    ],
+    "total": 4,
+    "limit": 25,
+    "offset": 0
+  }
+}

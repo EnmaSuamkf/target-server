@@ -1,0 +1,754 @@
+{
+  "unfiltered": {
+    "totalEvents": 74,
+    "totalInstances": 3,
+    "workflows": 8,
+    "failures": 1,
+    "byKind": [
+      {
+        "kind": "step.added",
+        "count": 11
+      },
+      {
+        "kind": "step.started",
+        "count": 11
+      },
+      {
+        "kind": "workflow.plan",
+        "count": 11
+      },
+      {
+        "kind": "heartbeat",
+        "count": 9
+      },
+      {
+        "kind": "step.done",
+        "count": 7
+      },
+      {
+        "kind": "usage.snapshot",
+        "count": 6
+      },
+      {
+        "kind": "workflow.created",
+        "count": 6
+      },
+      {
+        "kind": "workflow.status_changed",
+        "count": 4
+      },
+      {
+        "kind": "step.failed",
+        "count": 2
+      },
+      {
+        "kind": "step.note.added",
+        "count": 2
+      },
+      {
+        "kind": "workflow.updated",
+        "count": 2
+      },
+      {
+        "kind": "conversation.snapshot",
+        "count": 1
+      },
+      {
+        "kind": "step.judged",
+        "count": 1
+      },
+      {
+        "kind": "step.recovery",
+        "count": 1
+      }
+    ],
+    "byVersion": [
+      {
+        "version": "0.9.1",
+        "count": 2
+      },
+      {
+        "version": "0.9.0",
+        "count": 1
+      }
+    ],
+    "agents": [
+      "claude-code",
+      "codex",
+      "free-code"
+    ],
+    "sandboxes": [
+      "docker",
+      "host"
+    ],
+    "usage": {
+      "inputTokens": 7900,
+      "outputTokens": 1650,
+      "costUsd": null,
+      "unpricedSessions": 5
+    }
+  },
+  "dateRange": {
+    "totalEvents": 24,
+    "totalInstances": 3,
+    "workflows": 4,
+    "failures": 1,
+    "byKind": [
+      {
+        "kind": "workflow.plan",
+        "count": 6
+      },
+      {
+        "kind": "usage.snapshot",
+        "count": 4
+      },
+      {
+        "kind": "workflow.status_changed",
+        "count": 3
+      },
+      {
+        "kind": "heartbeat",
+        "count": 3
+      },
+      {
+        "kind": "step.started",
+        "count": 2
+      },
+      {
+        "kind": "step.added",
+        "count": 2
+      },
+      {
+        "kind": "workflow.updated",
+        "count": 1
+      },
+      {
+        "kind": "workflow.created",
+        "count": 1
+      },
+      {
+        "kind": "step.failed",
+        "count": 1
+      },
+      {
+        "kind": "step.done",
+        "count": 1
+      }
+    ],
+    "byVersion": [
+      {
+        "version": "0.9.1",
+        "count": 2
+      },
+      {
+        "version": "0.9.0",
+        "count": 1
+      }
+    ],
+    "agents": [
+      "claude-code",
+      "codex",
+      "free-code"
+    ],
+    "sandboxes": [
+      "docker",
+      "host"
+    ],
+    "usage": {
+      "inputTokens": 6300,
+      "outputTokens": 1450,
+      "costUsd": null,
+      "unpricedSessions": 3
+    }
+  },
+  "agentClaudeCode": {
+    "totalEvents": 44,
+    "totalInstances": 3,
+    "workflows": 4,
+    "failures": 0,
+    "byKind": [
+      {
+        "kind": "step.started",
+        "count": 8
+      },
+      {
+        "kind": "step.added",
+        "count": 7
+      },
+      {
+        "kind": "workflow.plan",
+        "count": 6
+      },
+      {
+        "kind": "step.done",
+        "count": 6
+      },
+      {
+        "kind": "usage.snapshot",
+        "count": 4
+      },
+      {
+        "kind": "workflow.status_changed",
+        "count": 3
+      },
+      {
+        "kind": "workflow.created",
+        "count": 3
+      },
+      {
+        "kind": "workflow.updated",
+        "count": 2
+      },
+      {
+        "kind": "step.recovery",
+        "count": 1
+      },
+      {
+        "kind": "step.note.added",
+        "count": 1
+      },
+      {
+        "kind": "step.judged",
+        "count": 1
+      },
+      {
+        "kind": "step.failed",
+        "count": 1
+      },
+      {
+        "kind": "conversation.snapshot",
+        "count": 1
+      }
+    ],
+    "byVersion": [
+      {
+        "version": "0.9.1",
+        "count": 2
+      },
+      {
+        "version": "0.9.0",
+        "count": 1
+      }
+    ],
+    "agents": [
+      "claude-code",
+      "codex",
+      "free-code"
+    ],
+    "sandboxes": [
+      "docker",
+      "host"
+    ],
+    "usage": {
+      "inputTokens": 3000,
+      "outputTokens": 630,
+      "costUsd": null,
+      "unpricedSessions": 3
+    }
+  },
+  "agentCodex": {
+    "totalEvents": 8,
+    "totalInstances": 3,
+    "workflows": 1,
+    "failures": 1,
+    "byKind": [
+      {
+        "kind": "step.added",
+        "count": 2
+      },
+      {
+        "kind": "workflow.status_changed",
+        "count": 1
+      },
+      {
+        "kind": "workflow.plan",
+        "count": 1
+      },
+      {
+        "kind": "workflow.created",
+        "count": 1
+      },
+      {
+        "kind": "usage.snapshot",
+        "count": 1
+      },
+      {
+        "kind": "step.started",
+        "count": 1
+      },
+      {
+        "kind": "step.failed",
+        "count": 1
+      }
+    ],
+    "byVersion": [
+      {
+        "version": "0.9.1",
+        "count": 2
+      },
+      {
+        "version": "0.9.0",
+        "count": 1
+      }
+    ],
+    "agents": [
+      "claude-code",
+      "codex",
+      "free-code"
+    ],
+    "sandboxes": [
+      "docker",
+      "host"
+    ],
+    "usage": {
+      "inputTokens": 4000,
+      "outputTokens": 900,
+      "costUsd": null,
+      "unpricedSessions": 1
+    }
+  },
+  "sandboxHost": {
+    "totalEvents": 9,
+    "totalInstances": 3,
+    "workflows": 1,
+    "failures": 0,
+    "byKind": [
+      {
+        "kind": "workflow.plan",
+        "count": 3
+      },
+      {
+        "kind": "step.started",
+        "count": 2
+      },
+      {
+        "kind": "step.added",
+        "count": 2
+      },
+      {
+        "kind": "workflow.created",
+        "count": 1
+      },
+      {
+        "kind": "step.done",
+        "count": 1
+      }
+    ],
+    "byVersion": [
+      {
+        "version": "0.9.1",
+        "count": 2
+      },
+      {
+        "version": "0.9.0",
+        "count": 1
+      }
+    ],
+    "agents": [
+      "claude-code",
+      "codex",
+      "free-code"
+    ],
+    "sandboxes": [
+      "docker",
+      "host"
+    ],
+    "usage": {
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "costUsd": null,
+      "unpricedSessions": 0
+    }
+  },
+  "userBo": {
+    "totalEvents": 30,
+    "totalInstances": 1,
+    "workflows": 4,
+    "failures": 1,
+    "byKind": [
+      {
+        "kind": "workflow.plan",
+        "count": 5
+      },
+      {
+        "kind": "workflow.created",
+        "count": 4
+      },
+      {
+        "kind": "step.started",
+        "count": 4
+      },
+      {
+        "kind": "step.added",
+        "count": 4
+      },
+      {
+        "kind": "step.done",
+        "count": 3
+      },
+      {
+        "kind": "heartbeat",
+        "count": 3
+      },
+      {
+        "kind": "workflow.status_changed",
+        "count": 2
+      },
+      {
+        "kind": "workflow.updated",
+        "count": 1
+      },
+      {
+        "kind": "usage.snapshot",
+        "count": 1
+      },
+      {
+        "kind": "step.recovery",
+        "count": 1
+      },
+      {
+        "kind": "step.note.added",
+        "count": 1
+      },
+      {
+        "kind": "step.failed",
+        "count": 1
+      }
+    ],
+    "byVersion": [
+      {
+        "version": "0.9.1",
+        "count": 1
+      }
+    ],
+    "agents": [
+      "claude-code",
+      "codex",
+      "free-code"
+    ],
+    "sandboxes": [
+      "docker",
+      "host"
+    ],
+    "usage": {
+      "inputTokens": 4000,
+      "outputTokens": 900,
+      "costUsd": null,
+      "unpricedSessions": 1
+    }
+  },
+  "instanceCi": {
+    "totalEvents": 14,
+    "totalInstances": 1,
+    "workflows": 2,
+    "failures": 0,
+    "byKind": [
+      {
+        "kind": "workflow.plan",
+        "count": 3
+      },
+      {
+        "kind": "heartbeat",
+        "count": 3
+      },
+      {
+        "kind": "step.started",
+        "count": 2
+      },
+      {
+        "kind": "step.added",
+        "count": 2
+      },
+      {
+        "kind": "workflow.created",
+        "count": 1
+      },
+      {
+        "kind": "usage.snapshot",
+        "count": 1
+      },
+      {
+        "kind": "step.note.added",
+        "count": 1
+      },
+      {
+        "kind": "step.done",
+        "count": 1
+      }
+    ],
+    "byVersion": [
+      {
+        "version": "0.9.1",
+        "count": 1
+      }
+    ],
+    "agents": [
+      "claude-code",
+      "codex",
+      "free-code"
+    ],
+    "sandboxes": [
+      "docker",
+      "host"
+    ],
+    "usage": {
+      "inputTokens": 900,
+      "outputTokens": 120,
+      "costUsd": null,
+      "unpricedSessions": 1
+    }
+  },
+  "kindFailed": {
+    "totalEvents": 2,
+    "totalInstances": 3,
+    "workflows": 2,
+    "failures": 2,
+    "byKind": [
+      {
+        "kind": "step.failed",
+        "count": 2
+      }
+    ],
+    "byVersion": [
+      {
+        "version": "0.9.1",
+        "count": 2
+      },
+      {
+        "version": "0.9.0",
+        "count": 1
+      }
+    ],
+    "agents": [
+      "claude-code",
+      "codex",
+      "free-code"
+    ],
+    "sandboxes": [
+      "docker",
+      "host"
+    ],
+    "usage": {
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "costUsd": null,
+      "unpricedSessions": 0
+    }
+  },
+  "workflowApi": {
+    "totalEvents": 22,
+    "totalInstances": 3,
+    "workflows": 1,
+    "failures": 0,
+    "byKind": [
+      {
+        "kind": "step.started",
+        "count": 4
+      },
+      {
+        "kind": "workflow.plan",
+        "count": 3
+      },
+      {
+        "kind": "usage.snapshot",
+        "count": 3
+      },
+      {
+        "kind": "step.added",
+        "count": 3
+      },
+      {
+        "kind": "workflow.status_changed",
+        "count": 2
+      },
+      {
+        "kind": "step.done",
+        "count": 2
+      },
+      {
+        "kind": "workflow.updated",
+        "count": 1
+      },
+      {
+        "kind": "workflow.created",
+        "count": 1
+      },
+      {
+        "kind": "step.judged",
+        "count": 1
+      },
+      {
+        "kind": "step.failed",
+        "count": 1
+      },
+      {
+        "kind": "conversation.snapshot",
+        "count": 1
+      }
+    ],
+    "byVersion": [
+      {
+        "version": "0.9.1",
+        "count": 2
+      },
+      {
+        "version": "0.9.0",
+        "count": 1
+      }
+    ],
+    "agents": [
+      "claude-code",
+      "codex",
+      "free-code"
+    ],
+    "sandboxes": [
+      "docker",
+      "host"
+    ],
+    "usage": {
+      "inputTokens": 2300,
+      "outputTokens": 550,
+      "costUsd": null,
+      "unpricedSessions": 2
+    }
+  },
+  "ownerAda": {
+    "totalEvents": 44,
+    "totalInstances": 2,
+    "workflows": 4,
+    "failures": 0,
+    "byKind": [
+      {
+        "kind": "step.added",
+        "count": 7
+      },
+      {
+        "kind": "step.started",
+        "count": 7
+      },
+      {
+        "kind": "heartbeat",
+        "count": 6
+      },
+      {
+        "kind": "workflow.plan",
+        "count": 6
+      },
+      {
+        "kind": "usage.snapshot",
+        "count": 5
+      },
+      {
+        "kind": "step.done",
+        "count": 4
+      },
+      {
+        "kind": "workflow.created",
+        "count": 2
+      },
+      {
+        "kind": "workflow.status_changed",
+        "count": 2
+      },
+      {
+        "kind": "conversation.snapshot",
+        "count": 1
+      },
+      {
+        "kind": "step.failed",
+        "count": 1
+      },
+      {
+        "kind": "step.judged",
+        "count": 1
+      },
+      {
+        "kind": "step.note.added",
+        "count": 1
+      },
+      {
+        "kind": "workflow.updated",
+        "count": 1
+      }
+    ],
+    "byVersion": [
+      {
+        "version": "0.9.1",
+        "count": 1
+      },
+      {
+        "version": "0.9.0",
+        "count": 1
+      }
+    ],
+    "agents": [
+      "claude-code",
+      "free-code"
+    ],
+    "sandboxes": [
+      "docker",
+      "host"
+    ],
+    "usage": {
+      "inputTokens": 3900,
+      "outputTokens": 750,
+      "costUsd": null,
+      "unpricedSessions": 4
+    }
+  },
+  "ownerBoCodex": {
+    "totalEvents": 8,
+    "totalInstances": 1,
+    "workflows": 1,
+    "failures": 1,
+    "byKind": [
+      {
+        "kind": "step.added",
+        "count": 2
+      },
+      {
+        "kind": "workflow.status_changed",
+        "count": 1
+      },
+      {
+        "kind": "workflow.plan",
+        "count": 1
+      },
+      {
+        "kind": "workflow.created",
+        "count": 1
+      },
+      {
+        "kind": "usage.snapshot",
+        "count": 1
+      },
+      {
+        "kind": "step.started",
+        "count": 1
+      },
+      {
+        "kind": "step.failed",
+        "count": 1
+      }
+    ],
+    "byVersion": [
+      {
+        "version": "0.9.1",
+        "count": 1
+      }
+    ],
+    "agents": [
+      "claude-code",
+      "codex"
+    ],
+    "sandboxes": [
+      "docker"
+    ],
+    "usage": {
+      "inputTokens": 4000,
+      "outputTokens": 900,
+      "costUsd": null,
+      "unpricedSessions": 1
+    }
+  }
+}
