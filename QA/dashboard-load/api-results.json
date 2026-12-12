@@ -1,0 +1,324 @@
+{
+  "suite": "dashboard-load C1–C12",
+  "baseUrl": "http://127.0.0.1:8990",
+  "manifest": "/tmp/target-server-load-8990.manifest.json",
+  "suffix": "mxkoauem",
+  "startedAt": "2026-12-12T17:12:47.470Z",
+  "finishedAt": "2026-12-12T17:14:00.935Z",
+  "summary": {
+    "passed": 12,
+    "failed": 0
+  },
+  "cases": {
+    "C1": {
+      "pass": true,
+      "summary": "boot retention ran; one plan per sampled workflow; heartbeats past 30 days gone; WAL 7.5 MB",
+      "reason": "",
+      "ms": 10690
+    },
+    "C2": {
+      "pass": true,
+      "summary": "/health p95 28 ms, max 56 ms over 361 samples, 0 errors",
+      "reason": "",
+      "ms": 0
+    },
+    "C3": {
+      "pass": true,
+      "summary": "byKind sums to totalEvents (197476); agents and sandboxes match the manifest; 20 instances",
+      "reason": "",
+      "ms": 71
+    },
+    "C4": {
+      "pass": true,
+      "summary": "two pages of 25, no overlap, newest first; total 420; 10 sampled workflows match the manifest",
+      "reason": "",
+      "ms": 78
+    },
+    "C5": {
+      "pass": true,
+      "summary": "after an ingest: stats 69 ms, list 14 ms, detail 4 ms (uncached); cached 2/1/1 ms with hit",
+      "reason": "",
+      "ms": 143
+    },
+    "C6": {
+      "pass": true,
+      "summary": "If-None-Match → 304 with an empty body; after an ingest → 200 with a new ETag",
+      "reason": "",
+      "ms": 150
+    },
+    "C7": {
+      "pass": true,
+      "summary": "ingested QA workflow is first in the list; totalEvents grew by exactly 4",
+      "reason": "",
+      "ms": 105
+    },
+    "C8": {
+      "pass": true,
+      "summary": "20 concurrent requests after an ingest: one miss, 19 hit or coalesced, one body",
+      "reason": "",
+      "ms": 91
+    },
+    "C9": {
+      "pass": true,
+      "summary": "5 dashboards for 60 s with 12 ingest batches: 525 requests, no 5xx, no network errors",
+      "reason": "",
+      "ms": 61600
+    },
+    "C10": {
+      "pass": true,
+      "summary": "three plans ingested → one plan kept (the newest) and the detail shows its steps; a plan without steps leaves it in place",
+      "reason": "",
+      "ms": 89
+    },
+    "C11": {
+      "pass": true,
+      "summary": "own-scope account sees 0 events, 0 instances and 0 workflows; ETags differ; the admin's cached body is unchanged",
+      "reason": "",
+      "ms": 289
+    },
+    "C12": {
+      "pass": true,
+      "summary": "activity responses come from the reader thread; the boot log says the worker is ready",
+      "reason": "",
+      "ms": 16
+    }
+  },
+  "measurements": {
+    "c1": {
+      "retentionLogLine": true,
+      "waitedMs": 10507,
+      "planCounts": [
+        {
+          "workflowId": "load-wf-0001",
+          "count": 1,
+          "status": 200
+        },
+        {
+          "workflowId": "load-wf-0043",
+          "count": 1,
+          "status": 200
+        },
+        {
+          "workflowId": "load-wf-0085",
+          "count": 1,
+          "status": 200
+        },
+        {
+          "workflowId": "load-wf-0127",
+          "count": 1,
+          "status": 200
+        },
+        {
+          "workflowId": "load-wf-0169",
+          "count": 1,
+          "status": 200
+        },
+        {
+          "workflowId": "load-wf-0211",
+          "count": 1,
+          "status": 200
+        },
+        {
+          "workflowId": "load-wf-0253",
+          "count": 1,
+          "status": 200
+        },
+        {
+          "workflowId": "load-wf-0295",
+          "count": 1,
+          "status": 200
+        },
+        {
+          "workflowId": "load-wf-0337",
+          "count": 1,
+          "status": 200
+        },
+        {
+          "workflowId": "load-wf-0379",
+          "count": 1,
+          "status": 200
+        }
+      ],
+      "heartbeatsOlderThan30dPlus1h": 0,
+      "heartbeatsSince29d": 1000,
+      "walBytes": 7885712,
+      "healthSamples": 53
+    },
+    "c3": {
+      "status": 200,
+      "totalEvents": 197476,
+      "byKindSum": 197476,
+      "agents": [
+        "claude-code",
+        "codex",
+        "free-code",
+        "gemini-cli"
+      ],
+      "sandboxes": [
+        "docker",
+        "host"
+      ],
+      "totalInstances": 20
+    },
+    "c4": {
+      "page0": 25,
+      "page1": 25,
+      "total": 420,
+      "overlap": 0,
+      "orderedPage0": true,
+      "orderedPage1": true,
+      "sampledChecked": 10,
+      "mismatches": 0
+    },
+    "c5": {
+      "write": 200,
+      "timings": {
+        "stats": {
+          "uncachedMs": 69,
+          "uncachedHeader": "miss",
+          "cachedMs": 2,
+          "cachedHeader": "hit",
+          "limitUncachedMs": 500
+        },
+        "list": {
+          "uncachedMs": 14,
+          "uncachedHeader": "miss",
+          "cachedMs": 1,
+          "cachedHeader": "hit",
+          "limitUncachedMs": 500
+        },
+        "detail": {
+          "uncachedMs": 4,
+          "uncachedHeader": "miss",
+          "cachedMs": 1,
+          "cachedHeader": "hit",
+          "limitUncachedMs": 300
+        }
+      }
+    },
+    "c6": {
+      "firstStatus": 200,
+      "etag1": "W/\"Y5M6OxNRZnPcqjnR6v4koZzt8nT\"",
+      "notModifiedStatus": 304,
+      "notModifiedBodyBytes": 0,
+      "afterWriteStatus": 200,
+      "etag2": "W/\"U1e8iJP3GJhe71bcVYShdOfOddY\""
+    },
+    "c7": {
+      "ingested": 4,
+      "accepted": 4,
+      "totalEventsBefore": 197481,
+      "totalEventsAfter": 197485,
+      "grew": 4,
+      "firstWorkflow": "QA-wf-c7-mxkoauem"
+    },
+    "c8": {
+      "ingestAccepted": 1,
+      "statuses": [
+        200
+      ],
+      "caches": {
+        "miss": 1,
+        "coalesced": 19
+      },
+      "distinctBodies": 1
+    },
+    "c9": {
+      "durationMs": 60000,
+      "dashboards": 5,
+      "polls": 75,
+      "requests": 525,
+      "statusCounts": {
+        "200": 525
+      },
+      "fiveXx": 0,
+      "networkErrors": 0,
+      "ingestBatches": 12,
+      "ingestBatchesAccepted": 12,
+      "perEndpointMaxMs": {
+        "/api/stats": 121,
+        "/api/instances": 108,
+        "/api/users": 87,
+        "/api/events?limit=80": 87,
+        "/api/workflows?limit=25&offset=0": 99,
+        "/api/workflows/names": 111,
+        "/api/workflows/load-wf-0001": 113
+      }
+    },
+    "c2": {
+      "samples": 361,
+      "errors": 0,
+      "p95Ms": 28,
+      "maxMs": 56
+    },
+    "c10": {
+      "created": 1,
+      "planWrites": [
+        1,
+        1,
+        1
+      ],
+      "planEventsAfterThree": 1,
+      "newestStepIds": [
+        "c-1",
+        "c-2",
+        "c-3",
+        "c-4"
+      ],
+      "detailStepIds": [
+        "c-1",
+        "c-2",
+        "c-3",
+        "c-4"
+      ],
+      "invalidAccepted": 1,
+      "planEventsAfterInvalid": 2,
+      "detailStepIdsAfterInvalid": [
+        "c-1",
+        "c-2",
+        "c-3",
+        "c-4"
+      ]
+    },
+    "c11": {
+      "adminEtag": "W/\"MeiR5nsScjsN95kIaJb0RNP1U6r\"",
+      "ownEtag": "W/\"7ROj9Ryx4wlgErgL8DKPAeY_euO\"",
+      "adminTotalEvents": 197609,
+      "ownTotalEvents": 0,
+      "ownTotalInstances": 0,
+      "ownWorkflowTotal": 0,
+      "adminAgainCache": "hit",
+      "adminAgainSameEtag": true
+    },
+    "c12": {
+      "statsReader": "worker",
+      "listReader": "worker",
+      "workerReadyLogged": true
+    }
+  },
+  "health": {
+    "c1": 53,
+    "c9": 308
+  },
+  "created": {
+    "role": {
+      "id": "5506b8ff-9b39-4f3d-814c-3a80a00ba552",
+      "name": "QA-scope-own-mxkoauem"
+    },
+    "user": {
+      "id": "416f8bb6-cfa9-4af5-840e-06341e7c1ab0",
+      "email": "qa-scope-mxkoauem@example.com"
+    },
+    "qaInstance": "QA-inst-mxkoauem",
+    "workflows": [
+      "QA-wf-c5-mxkoauem",
+      "QA-wf-c7-mxkoauem",
+      "QA-wf-c10-mxkoauem"
+    ]
+  },
+  "leftovers": [
+    "QA workflows QA-wf-c5-mxkoauem, QA-wf-c7-mxkoauem, QA-wf-c10-mxkoauem: no delete route, they die with the /tmp database",
+    "QA instance QA-inst-mxkoauem: no delete route, dies with the /tmp database"
+  ],
+  "notes": []
+}

@@ -6,41 +6,108 @@ interface ApiState<T> {
 	error: string | null;
 }
 
+/** The longest wait between two polls after failures. */
+export const MAX_BACKOFF_MS = 60_000;
+
 /**
- * GET a JSON endpoint and re-poll it on an interval.
- * A 401 invokes `onUnauthorized` from AuthGate instead of setting an error string.
+ * The wait before the next poll after `failures` consecutive failures: the poll interval
+ * for the first failure, then doubling each time, capped at MAX_BACKOFF_MS (or at the
+ * interval itself when the interval is longer). A success resets the count to zero.
+ */
+export function backoffDelay(intervalMs: number, failures: number): number {
+	if (failures <= 1) return intervalMs;
+	return Math.max(intervalMs, Math.min(MAX_BACKOFF_MS, intervalMs * 2 ** (failures - 1)));
+}
+
+/**
+ * GET a JSON endpoint. Without `intervalMs` it loads once. With it, each load is
+ * scheduled `intervalMs` after the previous one finished, so one hook never has more than
+ * one request in flight. Polling pauses while the tab is hidden and resumes with an
+ * immediate load when it is visible again. Consecutive failures back off (backoffDelay).
+ * Changing `path` or unmounting aborts the request in flight, and a response for an old
+ * path is ignored. A 401 invokes `onUnauthorized` from AuthGate instead of setting an error.
  */
 export function useApi<T>(path: string | null, intervalMs?: number): ApiState<T> {
 	const onUnauthorized = useUnauthorized();
 	const [data, setData] = useState<T | null>(null);
 	const [error, setError] = useState<string | null>(null);
 
-	const load = useCallback(async () => {
+	useEffect(() => {
 		if (!path) {
 			setData(null);
 			setError(null);
 			return;
 		}
-		try {
-			const res = await fetch(path);
-			if (res.status === 401) {
-				onUnauthorized?.();
-				return;
-			}
-			if (!res.ok) throw new Error(`${path} → ${res.status}`);
-			setData((await res.json()) as T);
-			setError(null);
-		} catch (e) {
-			setError(e instanceof Error ? e.message : String(e));
-		}
-	}, [path, onUnauthorized]);
+		const target: string = path;
+		const polling = Boolean(intervalMs);
+		const controller = new AbortController();
+		const { signal } = controller;
+		let timer: number | undefined;
+		let inFlight = false;
+		let failures = 0;
 
-	useEffect(() => {
-		void load();
-		if (!intervalMs) return;
-		const t = setInterval(() => void load(), intervalMs);
-		return () => clearInterval(t);
-	}, [load, intervalMs]);
+		const hidden = () => document.visibilityState === "hidden";
+
+		const cancelTimer = () => {
+			if (timer !== undefined) {
+				window.clearTimeout(timer);
+				timer = undefined;
+			}
+		};
+
+		const scheduleNext = (delay: number) => {
+			cancelTimer();
+			if (!polling || signal.aborted || hidden()) return;
+			timer = window.setTimeout(() => {
+				timer = undefined;
+				if (!hidden()) void load();
+			}, delay);
+		};
+
+		const load = async (): Promise<void> => {
+			if (signal.aborted || inFlight) return;
+			inFlight = true;
+			let next = intervalMs ?? 0;
+			try {
+				const res = await fetch(target, { signal });
+				if (signal.aborted) return;
+				if (res.status === 401) {
+					onUnauthorized?.();
+				} else if (!res.ok) {
+					throw new Error(`${target} → ${res.status}`);
+				} else {
+					const body = (await res.json()) as T;
+					if (signal.aborted) return;
+					setData(body);
+					setError(null);
+					failures = 0;
+				}
+			} catch (e) {
+				if (signal.aborted) return;
+				failures += 1;
+				setError(e instanceof Error ? e.message : String(e));
+				next = backoffDelay(intervalMs ?? 0, failures);
+			} finally {
+				inFlight = false;
+			}
+			if (!signal.aborted) scheduleNext(next);
+		};
+
+		const onVisibilityChange = () => {
+			if (!polling || hidden() || signal.aborted || inFlight) return;
+			cancelTimer();
+			void load();
+		};
+
+		if (polling) document.addEventListener("visibilitychange", onVisibilityChange);
+		if (!polling || !hidden()) void load();
+
+		return () => {
+			controller.abort();
+			cancelTimer();
+			document.removeEventListener("visibilitychange", onVisibilityChange);
+		};
+	}, [path, intervalMs, onUnauthorized]);
 
 	return { data, error };
 }

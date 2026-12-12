@@ -1,0 +1,2608 @@
+{
+  "wf-01-api": {
+    "ownerNull": {
+      "workflow": {
+        "workflowId": "wf-01-api",
+        "name": "Build API v2",
+        "user": "Ada",
+        "instanceId": "inst-ada-laptop",
+        "agent": "claude-code",
+        "sandbox": "docker",
+        "image": "node:24-bookworm",
+        "firstSeenAt": "2026-01-05T09:00:00.000Z",
+        "lastActivityAt": "2026-01-05T11:31:00.000Z",
+        "stepsAdded": 3,
+        "stepsStarted": 4,
+        "stepsDone": 3,
+        "stepsFailed": 0,
+        "stepsTotal": 3,
+        "tokens": {
+          "input": 2300,
+          "output": 550
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "completed",
+        "hasPlan": true,
+        "recoveryModel": "claude-opus-5-5"
+      },
+      "steps": [
+        {
+          "stepId": "ctx",
+          "kind": "context",
+          "pipelineId": null,
+          "pipeline": null,
+          "orderIndex": -1,
+          "description": "Context",
+          "status": "done",
+          "phase": "exec",
+          "statusAt": null,
+          "durationMs": null,
+          "retryAt": null,
+          "retryCount": null,
+          "maxRetries": null,
+          "startedAt": null,
+          "finishedAt": null,
+          "judged": null,
+          "manualReview": false,
+          "hasAcceptanceCriteria": false,
+          "acceptanceCriteria": null,
+          "useSubagent": true,
+          "manualRun": false,
+          "selected": false,
+          "onSuccessTask": null,
+          "onFailureTask": null,
+          "branchFailed": false,
+          "recoverOnFailure": false,
+          "maxRecoveries": 1,
+          "recoveryCount": 0,
+          "notes": []
+        },
+        {
+          "stepId": "s1",
+          "kind": "command",
+          "pipelineId": null,
+          "pipeline": null,
+          "orderIndex": 0,
+          "description": "Install",
+          "status": "done",
+          "phase": "exec",
+          "statusAt": "2026-01-05T09:40:00.000Z",
+          "durationMs": null,
+          "retryAt": null,
+          "retryCount": null,
+          "maxRetries": null,
+          "startedAt": null,
+          "finishedAt": null,
+          "judged": "fail",
+          "manualReview": false,
+          "hasAcceptanceCriteria": false,
+          "acceptanceCriteria": null,
+          "useSubagent": false,
+          "manualRun": false,
+          "selected": false,
+          "onSuccessTask": null,
+          "onFailureTask": null,
+          "branchFailed": false,
+          "recoverOnFailure": false,
+          "maxRecoveries": 1,
+          "recoveryCount": 0,
+          "notes": []
+        },
+        {
+          "stepId": "s2",
+          "kind": "command",
+          "pipelineId": null,
+          "pipeline": null,
+          "orderIndex": 1,
+          "description": "Test",
+          "status": "done",
+          "phase": "exec",
+          "statusAt": "2026-01-05T10:00:00.000Z",
+          "durationMs": null,
+          "retryAt": null,
+          "retryCount": null,
+          "maxRetries": null,
+          "startedAt": null,
+          "finishedAt": null,
+          "judged": null,
+          "manualReview": false,
+          "hasAcceptanceCriteria": false,
+          "acceptanceCriteria": null,
+          "useSubagent": false,
+          "manualRun": false,
+          "selected": false,
+          "onSuccessTask": null,
+          "onFailureTask": null,
+          "branchFailed": false,
+          "recoverOnFailure": false,
+          "maxRecoveries": 1,
+          "recoveryCount": 0,
+          "notes": []
+        },
+        {
+          "stepId": "s3",
+          "kind": "command",
+          "pipelineId": null,
+          "pipeline": null,
+          "orderIndex": 2,
+          "description": "Ship",
+          "status": "done",
+          "phase": "exec",
+          "statusAt": "2026-01-05T10:05:00.000Z",
+          "durationMs": null,
+          "retryAt": null,
+          "retryCount": null,
+          "maxRetries": null,
+          "startedAt": null,
+          "finishedAt": null,
+          "judged": null,
+          "manualReview": false,
+          "hasAcceptanceCriteria": false,
+          "acceptanceCriteria": null,
+          "useSubagent": false,
+          "manualRun": false,
+          "selected": false,
+          "onSuccessTask": null,
+          "onFailureTask": null,
+          "branchFailed": false,
+          "recoverOnFailure": false,
+          "maxRecoveries": 1,
+          "recoveryCount": 0,
+          "notes": []
+        }
+      ],
+      "usage": {
+        "inputTokens": 2300,
+        "outputTokens": 550,
+        "costUsd": null,
+        "unpricedSessions": 2,
+        "sessions": [
+          {
+            "sessionId": "sess-api-1",
+            "receivedAt": "2026-01-05T11:05:00.000Z",
+            "inputTokens": 2000,
+            "outputTokens": 500,
+            "inputTokensUncached": 2000,
+            "cacheCreation": 0,
+            "cacheRead": 0,
+            "contextTokens": 0,
+            "contextWindow": 0,
+            "contextPct": 0,
+            "model": "claude-sonnet-5-5",
+            "turns": 0,
+            "includesSubagents": false,
+            "compacted": false,
+            "costUsd": null,
+            "costSource": "unpriced"
+          }
+        ],
+        "standaloneSessions": [
+          {
+            "sessionId": "sess-api-sa",
+            "receivedAt": "2026-01-05T11:10:00.000Z",
+            "inputTokens": 300,
+            "outputTokens": 50,
+            "inputTokensUncached": 300,
+            "cacheCreation": 0,
+            "cacheRead": 0,
+            "contextTokens": 0,
+            "contextWindow": 0,
+            "contextPct": 0,
+            "model": "gpt-x",
+            "turns": 0,
+            "includesSubagents": false,
+            "compacted": false,
+            "costUsd": null,
+            "costSource": "unpriced",
+            "standalone": true,
+            "stepId": null
+          }
+        ]
+      },
+      "events": [
+        {
+          "id": "ev-0022",
+          "instanceId": "inst-ada-laptop",
+          "kind": "workflow.status_changed",
+          "workflowId": "wf-01-api",
+          "sessionId": null,
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T11:31:00.000Z",
+          "receivedAt": "2026-01-05T11:31:00.000Z",
+          "data": {
+            "from": "running",
+            "to": "completed"
+          }
+        },
+        {
+          "id": "ev-0021",
+          "instanceId": "inst-ada-laptop",
+          "kind": "workflow.plan",
+          "workflowId": "wf-01-api",
+          "sessionId": null,
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T11:30:00.000Z",
+          "receivedAt": "2026-01-05T11:30:00.000Z",
+          "data": {
+            "name": "Build API v2",
+            "status": "completed",
+            "steps": [
+              {
+                "step_id": "ctx",
+                "order_index": -1,
+                "kind": "context",
+                "description": "Context",
+                "status": "done"
+              },
+              {
+                "step_id": "s1",
+                "order_index": 0,
+                "kind": "command",
+                "description": "Install",
+                "status": "done"
+              },
+              {
+                "step_id": "s2",
+                "order_index": 1,
+                "kind": "command",
+                "description": "Test",
+                "status": "done"
+              },
+              {
+                "step_id": "s3",
+                "order_index": 2,
+                "kind": "command",
+                "description": "Ship",
+                "status": "done"
+              }
+            ]
+          }
+        },
+        {
+          "id": "ev-0020",
+          "instanceId": "inst-ada-laptop",
+          "kind": "conversation.snapshot",
+          "workflowId": "wf-01-api",
+          "sessionId": "sess-api-sa",
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T11:11:00.000Z",
+          "receivedAt": "2026-01-05T11:11:00.000Z",
+          "data": {
+            "standalone": true,
+            "agent": "codex",
+            "turns": 3,
+            "mode": "plan"
+          }
+        },
+        {
+          "id": "ev-0019",
+          "instanceId": "inst-ada-laptop",
+          "kind": "usage.snapshot",
+          "workflowId": "wf-01-api",
+          "sessionId": "sess-api-sa",
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T11:10:00.000Z",
+          "receivedAt": "2026-01-05T11:10:00.000Z",
+          "data": {
+            "agent": "codex",
+            "standalone": true,
+            "input_tokens": 300,
+            "output_tokens": 50,
+            "model": "gpt-x"
+          }
+        },
+        {
+          "id": "ev-0018",
+          "instanceId": "inst-ada-laptop",
+          "kind": "usage.snapshot",
+          "workflowId": "wf-01-api",
+          "sessionId": "sess-api-1",
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T11:05:00.000Z",
+          "receivedAt": "2026-01-05T11:05:00.000Z",
+          "data": {
+            "input_tokens": 2000,
+            "output_tokens": 500,
+            "model": "claude-sonnet-5-5"
+          }
+        },
+        {
+          "id": "ev-0017",
+          "instanceId": "inst-ada-laptop",
+          "kind": "workflow.updated",
+          "workflowId": "wf-01-api",
+          "sessionId": null,
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T11:00:00.000Z",
+          "receivedAt": "2026-01-05T11:00:00.000Z",
+          "data": {
+            "name": "Build API v2",
+            "agent": "claude-code",
+            "sandbox": "docker",
+            "image": "node:24-bookworm",
+            "recovery_model": "claude-opus-5-5"
+          }
+        },
+        {
+          "id": "ev-0016",
+          "instanceId": "inst-ada-laptop",
+          "kind": "usage.snapshot",
+          "workflowId": "wf-01-api",
+          "sessionId": "sess-api-1",
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T10:35:00.000Z",
+          "receivedAt": "2026-01-05T10:35:00.000Z",
+          "data": {
+            "input_tokens": 1000,
+            "output_tokens": 200,
+            "model": "claude-sonnet-5-5"
+          }
+        },
+        {
+          "id": "ev-0015",
+          "instanceId": "inst-ada-laptop",
+          "kind": "workflow.plan",
+          "workflowId": "wf-01-api",
+          "sessionId": null,
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T10:30:00.000Z",
+          "receivedAt": "2026-01-05T10:30:00.000Z",
+          "data": {
+            "name": "Build API",
+            "status": "running",
+            "steps": [
+              {
+                "step_id": "ctx",
+                "order_index": -1,
+                "kind": "context",
+                "description": "Context",
+                "status": "done"
+              },
+              {
+                "step_id": "s1",
+                "order_index": 0,
+                "kind": "command",
+                "description": "Install",
+                "status": "done"
+              },
+              {
+                "step_id": "s2",
+                "order_index": 1,
+                "kind": "command",
+                "description": "Test",
+                "status": "done"
+              },
+              {
+                "step_id": "s3",
+                "order_index": 2,
+                "kind": "command",
+                "description": "Ship",
+                "status": "running"
+              }
+            ]
+          }
+        },
+        {
+          "id": "ev-0014",
+          "instanceId": "inst-ada-laptop",
+          "kind": "workflow.status_changed",
+          "workflowId": "wf-01-api",
+          "sessionId": null,
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T10:06:00.000Z",
+          "receivedAt": "2026-01-05T10:06:00.000Z",
+          "data": {
+            "from": "draft",
+            "to": "running"
+          }
+        },
+        {
+          "id": "ev-0013",
+          "instanceId": "inst-ada-laptop",
+          "kind": "step.started",
+          "workflowId": "wf-01-api",
+          "sessionId": null,
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T10:05:00.000Z",
+          "receivedAt": "2026-01-05T10:05:00.000Z",
+          "data": {
+            "step_id": "s3",
+            "order_index": 2
+          }
+        },
+        {
+          "id": "ev-0012",
+          "instanceId": "inst-ada-laptop",
+          "kind": "step.done",
+          "workflowId": "wf-01-api",
+          "sessionId": null,
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T10:00:00.000Z",
+          "receivedAt": "2026-01-05T10:00:00.000Z",
+          "data": {
+            "step_id": "s2",
+            "order_index": 1
+          }
+        },
+        {
+          "id": "ev-0011",
+          "instanceId": "inst-ada-laptop",
+          "kind": "step.started",
+          "workflowId": "wf-01-api",
+          "sessionId": null,
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T09:45:00.000Z",
+          "receivedAt": "2026-01-05T09:45:00.000Z",
+          "data": {
+            "step_id": "s2",
+            "order_index": 1
+          }
+        },
+        {
+          "id": "ev-0010",
+          "instanceId": "inst-ada-laptop",
+          "kind": "step.judged",
+          "workflowId": "wf-01-api",
+          "sessionId": null,
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T09:42:00.000Z",
+          "receivedAt": "2026-01-05T09:42:00.000Z",
+          "data": {
+            "step_id": "s1",
+            "order_index": 0,
+            "verdict": "pass",
+            "reason": "installed"
+          }
+        },
+        {
+          "id": "ev-0009",
+          "instanceId": "inst-ada-laptop",
+          "kind": "step.done",
+          "workflowId": "wf-01-api",
+          "sessionId": null,
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T09:40:00.000Z",
+          "receivedAt": "2026-01-05T09:40:00.000Z",
+          "data": {
+            "step_id": "s1",
+            "order_index": 0
+          }
+        },
+        {
+          "id": "ev-0008",
+          "instanceId": "inst-ada-laptop",
+          "kind": "step.started",
+          "workflowId": "wf-01-api",
+          "sessionId": null,
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T09:30:00.000Z",
+          "receivedAt": "2026-01-05T09:30:00.000Z",
+          "data": {
+            "step_id": "s1",
+            "order_index": 0
+          }
+        },
+        {
+          "id": "ev-0007",
+          "instanceId": "inst-ada-laptop",
+          "kind": "step.failed",
+          "workflowId": "wf-01-api",
+          "sessionId": null,
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T09:25:00.000Z",
+          "receivedAt": "2026-01-05T09:25:00.000Z",
+          "data": {
+            "step_id": "s1",
+            "order_index": 0,
+            "error": "npm ERR! code 1"
+          }
+        },
+        {
+          "id": "ev-0006",
+          "instanceId": "inst-ada-laptop",
+          "kind": "step.started",
+          "workflowId": "wf-01-api",
+          "sessionId": null,
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T09:20:00.000Z",
+          "receivedAt": "2026-01-05T09:20:00.000Z",
+          "data": {
+            "step_id": "s1",
+            "order_index": 0
+          }
+        },
+        {
+          "id": "ev-0005",
+          "instanceId": "inst-ada-laptop",
+          "kind": "step.added",
+          "workflowId": "wf-01-api",
+          "sessionId": null,
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T09:17:00.000Z",
+          "receivedAt": "2026-01-05T09:17:00.000Z",
+          "data": {
+            "step_id": "s3",
+            "order_index": 2,
+            "description": "Ship"
+          }
+        },
+        {
+          "id": "ev-0004",
+          "instanceId": "inst-ada-laptop",
+          "kind": "step.added",
+          "workflowId": "wf-01-api",
+          "sessionId": null,
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T09:16:00.000Z",
+          "receivedAt": "2026-01-05T09:16:00.000Z",
+          "data": {
+            "step_id": "s2",
+            "order_index": 1,
+            "description": "Test"
+          }
+        },
+        {
+          "id": "ev-0003",
+          "instanceId": "inst-ada-laptop",
+          "kind": "step.added",
+          "workflowId": "wf-01-api",
+          "sessionId": null,
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T09:15:00.000Z",
+          "receivedAt": "2026-01-05T09:15:00.000Z",
+          "data": {
+            "step_id": "s1",
+            "order_index": 0,
+            "description": "Install"
+          }
+        },
+        {
+          "id": "ev-0002",
+          "instanceId": "inst-ada-laptop",
+          "kind": "workflow.plan",
+          "workflowId": "wf-01-api",
+          "sessionId": null,
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T09:10:00.000Z",
+          "receivedAt": "2026-01-05T09:10:00.000Z",
+          "data": {
+            "name": "Build API",
+            "status": "draft",
+            "steps": [
+              {
+                "step_id": "ctx",
+                "order_index": -1,
+                "kind": "context",
+                "description": "Context",
+                "status": "done"
+              },
+              {
+                "step_id": "s1",
+                "order_index": 0,
+                "kind": "command",
+                "description": "Install",
+                "status": "pending"
+              },
+              {
+                "step_id": "s2",
+                "order_index": 1,
+                "kind": "command",
+                "description": "Test",
+                "status": "pending"
+              },
+              {
+                "step_id": "s3",
+                "order_index": 2,
+                "kind": "command",
+                "description": "Ship",
+                "status": "pending"
+              }
+            ]
+          }
+        },
+        {
+          "id": "ev-0001",
+          "instanceId": "inst-ada-laptop",
+          "kind": "workflow.created",
+          "workflowId": "wf-01-api",
+          "sessionId": null,
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T09:00:00.000Z",
+          "receivedAt": "2026-01-05T09:00:00.000Z",
+          "data": {
+            "name": "Build API",
+            "agent": "claude-code",
+            "sandbox": "docker",
+            "image": "node:24-bookworm"
+          }
+        }
+      ]
+    }
+  },
+  "wf-02-nightly": {
+    "ownerNull": {
+      "workflow": {
+        "workflowId": "wf-02-nightly",
+        "name": "Nightly",
+        "user": "Ada",
+        "instanceId": "inst-ada-ci",
+        "agent": "free-code",
+        "sandbox": "host",
+        "image": null,
+        "firstSeenAt": "2026-01-05T09:00:00.000Z",
+        "lastActivityAt": "2026-01-05T11:00:00.000Z",
+        "stepsAdded": 2,
+        "stepsStarted": 2,
+        "stepsDone": 1,
+        "stepsFailed": 0,
+        "stepsTotal": 2,
+        "tokens": {
+          "input": 0,
+          "output": 0
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "running",
+        "hasPlan": true,
+        "recoveryModel": null
+      },
+      "steps": [
+        {
+          "stepId": "ctx",
+          "kind": "context",
+          "pipelineId": null,
+          "pipeline": null,
+          "orderIndex": -1,
+          "description": "Context",
+          "status": "done",
+          "phase": "exec",
+          "statusAt": null,
+          "durationMs": null,
+          "retryAt": null,
+          "retryCount": null,
+          "maxRetries": null,
+          "startedAt": null,
+          "finishedAt": null,
+          "judged": null,
+          "manualReview": false,
+          "hasAcceptanceCriteria": false,
+          "acceptanceCriteria": null,
+          "useSubagent": true,
+          "manualRun": false,
+          "selected": false,
+          "onSuccessTask": null,
+          "onFailureTask": null,
+          "branchFailed": false,
+          "recoverOnFailure": false,
+          "maxRecoveries": 1,
+          "recoveryCount": 0,
+          "notes": []
+        },
+        {
+          "stepId": "a",
+          "kind": "command",
+          "pipelineId": null,
+          "pipeline": null,
+          "orderIndex": 0,
+          "description": "Build",
+          "status": "done",
+          "phase": "exec",
+          "statusAt": "2026-01-05T09:50:00.000Z",
+          "durationMs": null,
+          "retryAt": null,
+          "retryCount": null,
+          "maxRetries": null,
+          "startedAt": null,
+          "finishedAt": null,
+          "judged": null,
+          "manualReview": false,
+          "hasAcceptanceCriteria": false,
+          "acceptanceCriteria": null,
+          "useSubagent": false,
+          "manualRun": false,
+          "selected": false,
+          "onSuccessTask": null,
+          "onFailureTask": null,
+          "branchFailed": false,
+          "recoverOnFailure": false,
+          "maxRecoveries": 1,
+          "recoveryCount": 0,
+          "notes": []
+        },
+        {
+          "stepId": "b",
+          "kind": "command",
+          "pipelineId": null,
+          "pipeline": null,
+          "orderIndex": 1,
+          "description": "Report",
+          "status": "running",
+          "phase": "exec",
+          "statusAt": "2026-01-05T09:55:00.000Z",
+          "durationMs": null,
+          "retryAt": null,
+          "retryCount": null,
+          "maxRetries": null,
+          "startedAt": null,
+          "finishedAt": null,
+          "judged": null,
+          "manualReview": false,
+          "hasAcceptanceCriteria": false,
+          "acceptanceCriteria": null,
+          "useSubagent": false,
+          "manualRun": false,
+          "selected": false,
+          "onSuccessTask": null,
+          "onFailureTask": null,
+          "branchFailed": false,
+          "recoverOnFailure": false,
+          "maxRecoveries": 1,
+          "recoveryCount": 0,
+          "notes": []
+        }
+      ],
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "costUsd": null,
+        "unpricedSessions": 0,
+        "sessions": [],
+        "standaloneSessions": []
+      },
+      "events": [
+        {
+          "id": "ev-0039",
+          "instanceId": "inst-ada-ci",
+          "kind": "workflow.plan",
+          "workflowId": "wf-02-nightly",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T11:00:00.000Z",
+          "receivedAt": "2026-01-05T11:00:00.000Z",
+          "data": "snapshot body lost in transit"
+        },
+        {
+          "id": "ev-0038",
+          "instanceId": "inst-ada-ci",
+          "kind": "workflow.plan",
+          "workflowId": "wf-02-nightly",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T10:00:00.000Z",
+          "receivedAt": "2026-01-05T10:00:00.000Z",
+          "data": {
+            "name": "Nightly",
+            "status": "running",
+            "steps": [
+              {
+                "step_id": "ctx",
+                "order_index": -1,
+                "kind": "context",
+                "description": "Context",
+                "status": "done"
+              },
+              {
+                "step_id": "a",
+                "order_index": 0,
+                "kind": "command",
+                "description": "Build",
+                "status": "done"
+              },
+              {
+                "step_id": "b",
+                "order_index": 1,
+                "kind": "command",
+                "description": "Report",
+                "status": "running"
+              }
+            ]
+          }
+        },
+        {
+          "id": "ev-0037",
+          "instanceId": "inst-ada-ci",
+          "kind": "step.started",
+          "workflowId": "wf-02-nightly",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T09:55:00.000Z",
+          "receivedAt": "2026-01-05T09:55:00.000Z",
+          "data": {
+            "step_id": "b",
+            "order_index": 1
+          }
+        },
+        {
+          "id": "ev-0036",
+          "instanceId": "inst-ada-ci",
+          "kind": "step.done",
+          "workflowId": "wf-02-nightly",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T09:50:00.000Z",
+          "receivedAt": "2026-01-05T09:50:00.000Z",
+          "data": {
+            "step_id": "a",
+            "order_index": 0
+          }
+        },
+        {
+          "id": "ev-0035",
+          "instanceId": "inst-ada-ci",
+          "kind": "step.started",
+          "workflowId": "wf-02-nightly",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T09:40:00.000Z",
+          "receivedAt": "2026-01-05T09:40:00.000Z",
+          "data": {
+            "step_id": "a",
+            "order_index": 0
+          }
+        },
+        {
+          "id": "ev-0034",
+          "instanceId": "inst-ada-ci",
+          "kind": "step.added",
+          "workflowId": "wf-02-nightly",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T09:31:00.000Z",
+          "receivedAt": "2026-01-05T09:31:00.000Z",
+          "data": {
+            "step_id": "b",
+            "order_index": 1,
+            "description": "Report"
+          }
+        },
+        {
+          "id": "ev-0033",
+          "instanceId": "inst-ada-ci",
+          "kind": "step.added",
+          "workflowId": "wf-02-nightly",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T09:30:00.000Z",
+          "receivedAt": "2026-01-05T09:30:00.000Z",
+          "data": {
+            "step_id": "a",
+            "order_index": 0,
+            "description": "Build"
+          }
+        },
+        {
+          "id": "ev-0032",
+          "instanceId": "inst-ada-ci",
+          "kind": "workflow.plan",
+          "workflowId": "wf-02-nightly",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T09:05:00.000Z",
+          "receivedAt": "2026-01-05T09:05:00.000Z",
+          "data": {
+            "name": "Nightly",
+            "status": "draft",
+            "steps": [
+              {
+                "step_id": "ctx",
+                "order_index": -1,
+                "kind": "context",
+                "description": "Context",
+                "status": "done"
+              },
+              {
+                "step_id": "a",
+                "order_index": 0,
+                "kind": "command",
+                "description": "Build",
+                "status": "pending"
+              },
+              {
+                "step_id": "b",
+                "order_index": 1,
+                "kind": "command",
+                "description": "Report",
+                "status": "pending"
+              }
+            ]
+          }
+        },
+        {
+          "id": "ev-0031",
+          "instanceId": "inst-ada-ci",
+          "kind": "workflow.created",
+          "workflowId": "wf-02-nightly",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T09:00:00.000Z",
+          "receivedAt": "2026-01-05T09:00:00.000Z",
+          "data": {
+            "name": "Nightly",
+            "agent": "free-code",
+            "sandbox": "host"
+          }
+        }
+      ]
+    }
+  },
+  "wf-03-docs": {
+    "ownerNull": {
+      "workflow": {
+        "workflowId": "wf-03-docs",
+        "name": "Docs",
+        "user": "Bo",
+        "instanceId": "inst-bo-desk",
+        "agent": "claude-code",
+        "sandbox": "docker",
+        "image": "node:22-bookworm",
+        "firstSeenAt": "2026-01-05T09:00:00.000Z",
+        "lastActivityAt": "2026-01-05T11:05:00.000Z",
+        "stepsAdded": 1,
+        "stepsStarted": 2,
+        "stepsDone": 2,
+        "stepsFailed": 0,
+        "stepsTotal": 3,
+        "tokens": {
+          "input": 0,
+          "output": 0
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "running",
+        "hasPlan": true,
+        "recoveryModel": null
+      },
+      "steps": [
+        {
+          "stepId": "ctx",
+          "kind": "context",
+          "pipelineId": null,
+          "pipeline": null,
+          "orderIndex": -1,
+          "description": "Context",
+          "status": "done",
+          "phase": "exec",
+          "statusAt": null,
+          "durationMs": null,
+          "retryAt": null,
+          "retryCount": null,
+          "maxRetries": null,
+          "startedAt": null,
+          "finishedAt": null,
+          "judged": null,
+          "manualReview": false,
+          "hasAcceptanceCriteria": false,
+          "acceptanceCriteria": null,
+          "useSubagent": true,
+          "manualRun": false,
+          "selected": false,
+          "onSuccessTask": null,
+          "onFailureTask": null,
+          "branchFailed": false,
+          "recoverOnFailure": false,
+          "maxRecoveries": 1,
+          "recoveryCount": 0,
+          "notes": []
+        },
+        {
+          "stepId": "d1",
+          "kind": "command",
+          "pipelineId": null,
+          "pipeline": null,
+          "orderIndex": 0,
+          "description": "Write",
+          "status": "done",
+          "phase": "exec",
+          "statusAt": "2026-01-05T09:35:00.000Z",
+          "durationMs": null,
+          "retryAt": null,
+          "retryCount": null,
+          "maxRetries": null,
+          "startedAt": null,
+          "finishedAt": null,
+          "judged": null,
+          "manualReview": false,
+          "hasAcceptanceCriteria": false,
+          "acceptanceCriteria": null,
+          "useSubagent": false,
+          "manualRun": false,
+          "selected": false,
+          "onSuccessTask": null,
+          "onFailureTask": null,
+          "branchFailed": false,
+          "recoverOnFailure": false,
+          "maxRecoveries": 1,
+          "recoveryCount": 0,
+          "notes": []
+        },
+        {
+          "stepId": "d2",
+          "kind": "command",
+          "pipelineId": null,
+          "pipeline": null,
+          "orderIndex": 1,
+          "description": "Review",
+          "status": "done",
+          "phase": "exec",
+          "statusAt": "2026-01-05T09:50:00.000Z",
+          "durationMs": null,
+          "retryAt": null,
+          "retryCount": null,
+          "maxRetries": null,
+          "startedAt": null,
+          "finishedAt": null,
+          "judged": null,
+          "manualReview": false,
+          "hasAcceptanceCriteria": false,
+          "acceptanceCriteria": null,
+          "useSubagent": false,
+          "manualRun": false,
+          "selected": false,
+          "onSuccessTask": null,
+          "onFailureTask": null,
+          "branchFailed": false,
+          "recoverOnFailure": false,
+          "maxRecoveries": 1,
+          "recoveryCount": 0,
+          "notes": []
+        },
+        {
+          "stepId": "d3",
+          "kind": "command",
+          "pipelineId": null,
+          "pipeline": null,
+          "orderIndex": 2,
+          "description": "Publish",
+          "status": "pending",
+          "phase": "exec",
+          "statusAt": null,
+          "durationMs": null,
+          "retryAt": null,
+          "retryCount": null,
+          "maxRetries": null,
+          "startedAt": null,
+          "finishedAt": null,
+          "judged": null,
+          "manualReview": false,
+          "hasAcceptanceCriteria": false,
+          "acceptanceCriteria": null,
+          "useSubagent": false,
+          "manualRun": false,
+          "selected": false,
+          "onSuccessTask": null,
+          "onFailureTask": null,
+          "branchFailed": false,
+          "recoverOnFailure": false,
+          "maxRecoveries": 1,
+          "recoveryCount": 0,
+          "notes": []
+        }
+      ],
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "costUsd": null,
+        "unpricedSessions": 0,
+        "sessions": [],
+        "standaloneSessions": []
+      },
+      "events": [
+        {
+          "id": "ev-0054",
+          "instanceId": "inst-bo-desk",
+          "kind": "workflow.status_changed",
+          "workflowId": "wf-03-docs",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T11:05:00.000Z",
+          "receivedAt": "2026-01-05T11:05:00.000Z",
+          "data": {
+            "to": "completed"
+          }
+        },
+        {
+          "id": "ev-0053",
+          "instanceId": "inst-bo-desk",
+          "kind": "workflow.plan",
+          "workflowId": "wf-03-docs",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T11:00:00.000Z",
+          "receivedAt": "2026-01-05T11:00:00.000Z",
+          "data": {
+            "name": "Docs",
+            "status": "completed"
+          }
+        },
+        {
+          "id": "ev-0052",
+          "instanceId": "inst-bo-desk",
+          "kind": "workflow.plan",
+          "workflowId": "wf-03-docs",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T10:00:00.000Z",
+          "receivedAt": "2026-01-05T10:00:00.000Z",
+          "data": {
+            "name": "Docs",
+            "status": "running",
+            "steps": [
+              {
+                "step_id": "ctx",
+                "order_index": -1,
+                "kind": "context",
+                "description": "Context",
+                "status": "done"
+              },
+              {
+                "step_id": "d1",
+                "order_index": 0,
+                "kind": "command",
+                "description": "Write",
+                "status": "done"
+              },
+              {
+                "step_id": "d2",
+                "order_index": 1,
+                "kind": "command",
+                "description": "Review",
+                "status": "done"
+              },
+              {
+                "step_id": "d3",
+                "order_index": 2,
+                "kind": "command",
+                "description": "Publish",
+                "status": "pending"
+              }
+            ]
+          }
+        },
+        {
+          "id": "ev-0051",
+          "instanceId": "inst-bo-desk",
+          "kind": "step.done",
+          "workflowId": "wf-03-docs",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T09:50:00.000Z",
+          "receivedAt": "2026-01-05T09:50:00.000Z",
+          "data": {
+            "step_id": "d2",
+            "order_index": 1
+          }
+        },
+        {
+          "id": "ev-0050",
+          "instanceId": "inst-bo-desk",
+          "kind": "step.started",
+          "workflowId": "wf-03-docs",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T09:40:00.000Z",
+          "receivedAt": "2026-01-05T09:40:00.000Z",
+          "data": {
+            "step_id": "d2",
+            "order_index": 1
+          }
+        },
+        {
+          "id": "ev-0049",
+          "instanceId": "inst-bo-desk",
+          "kind": "step.done",
+          "workflowId": "wf-03-docs",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T09:35:00.000Z",
+          "receivedAt": "2026-01-05T09:35:00.000Z",
+          "data": {
+            "step_id": "d1",
+            "order_index": 0
+          }
+        },
+        {
+          "id": "ev-0048",
+          "instanceId": "inst-bo-desk",
+          "kind": "step.started",
+          "workflowId": "wf-03-docs",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T09:20:00.000Z",
+          "receivedAt": "2026-01-05T09:20:00.000Z",
+          "data": {
+            "step_id": "d1",
+            "order_index": 0
+          }
+        },
+        {
+          "id": "ev-0047",
+          "instanceId": "inst-bo-desk",
+          "kind": "step.added",
+          "workflowId": "wf-03-docs",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T09:10:00.000Z",
+          "receivedAt": "2026-01-05T09:10:00.000Z",
+          "data": {
+            "step_id": "d1",
+            "order_index": 0,
+            "description": "Write"
+          }
+        },
+        {
+          "id": "ev-0046",
+          "instanceId": "inst-bo-desk",
+          "kind": "workflow.plan",
+          "workflowId": "wf-03-docs",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T09:05:00.000Z",
+          "receivedAt": "2026-01-05T09:05:00.000Z",
+          "data": {
+            "name": "Docs",
+            "status": "draft",
+            "steps": [
+              {
+                "step_id": "ctx",
+                "order_index": -1,
+                "kind": "context",
+                "description": "Context",
+                "status": "done"
+              },
+              {
+                "step_id": "d1",
+                "order_index": 0,
+                "kind": "command",
+                "description": "Write",
+                "status": "pending"
+              },
+              {
+                "step_id": "d2",
+                "order_index": 1,
+                "kind": "command",
+                "description": "Review",
+                "status": "pending"
+              },
+              {
+                "step_id": "d3",
+                "order_index": 2,
+                "kind": "command",
+                "description": "Publish",
+                "status": "pending"
+              }
+            ]
+          }
+        },
+        {
+          "id": "ev-0045",
+          "instanceId": "inst-bo-desk",
+          "kind": "workflow.created",
+          "workflowId": "wf-03-docs",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T09:00:00.000Z",
+          "receivedAt": "2026-01-05T09:00:00.000Z",
+          "data": {
+            "name": "Docs",
+            "agent": "claude-code",
+            "sandbox": "docker",
+            "image": "node:22-bookworm"
+          }
+        }
+      ]
+    }
+  },
+  "wf-04-lint": {
+    "ownerNull": {
+      "workflow": {
+        "workflowId": "wf-04-lint",
+        "name": "Lint",
+        "user": "Bo",
+        "instanceId": "inst-bo-desk",
+        "agent": "codex",
+        "sandbox": "docker",
+        "image": "node:24",
+        "firstSeenAt": "2026-01-05T10:00:00.000Z",
+        "lastActivityAt": "2026-01-05T10:15:00.000Z",
+        "stepsAdded": 2,
+        "stepsStarted": 1,
+        "stepsDone": 0,
+        "stepsFailed": 1,
+        "stepsTotal": 2,
+        "tokens": {
+          "input": 4000,
+          "output": 900
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "failed",
+        "hasPlan": true,
+        "recoveryModel": null
+      },
+      "steps": [
+        {
+          "stepId": "ctx",
+          "kind": "context",
+          "pipelineId": null,
+          "pipeline": null,
+          "orderIndex": -1,
+          "description": "Context",
+          "status": "done",
+          "phase": "exec",
+          "statusAt": null,
+          "durationMs": null,
+          "retryAt": null,
+          "retryCount": null,
+          "maxRetries": null,
+          "startedAt": null,
+          "finishedAt": null,
+          "judged": null,
+          "manualReview": false,
+          "hasAcceptanceCriteria": false,
+          "acceptanceCriteria": null,
+          "useSubagent": true,
+          "manualRun": false,
+          "selected": false,
+          "onSuccessTask": null,
+          "onFailureTask": null,
+          "branchFailed": false,
+          "recoverOnFailure": false,
+          "maxRecoveries": 1,
+          "recoveryCount": 0,
+          "notes": []
+        },
+        {
+          "stepId": "l1",
+          "kind": "command",
+          "pipelineId": null,
+          "pipeline": null,
+          "orderIndex": 0,
+          "description": "Lint",
+          "status": "failed",
+          "phase": "exec",
+          "statusAt": "2026-01-05T10:10:00.000Z",
+          "durationMs": null,
+          "retryAt": null,
+          "retryCount": null,
+          "maxRetries": null,
+          "startedAt": null,
+          "finishedAt": null,
+          "judged": null,
+          "manualReview": false,
+          "hasAcceptanceCriteria": false,
+          "acceptanceCriteria": null,
+          "useSubagent": false,
+          "manualRun": false,
+          "selected": false,
+          "onSuccessTask": null,
+          "onFailureTask": null,
+          "branchFailed": false,
+          "recoverOnFailure": false,
+          "maxRecoveries": 1,
+          "recoveryCount": 0,
+          "notes": []
+        },
+        {
+          "stepId": "l2",
+          "kind": "command",
+          "pipelineId": null,
+          "pipeline": null,
+          "orderIndex": 1,
+          "description": "Test",
+          "status": "pending",
+          "phase": "exec",
+          "statusAt": null,
+          "durationMs": null,
+          "retryAt": null,
+          "retryCount": null,
+          "maxRetries": null,
+          "startedAt": null,
+          "finishedAt": null,
+          "judged": null,
+          "manualReview": false,
+          "hasAcceptanceCriteria": false,
+          "acceptanceCriteria": null,
+          "useSubagent": false,
+          "manualRun": false,
+          "selected": false,
+          "onSuccessTask": null,
+          "onFailureTask": null,
+          "branchFailed": false,
+          "recoverOnFailure": false,
+          "maxRecoveries": 1,
+          "recoveryCount": 0,
+          "notes": []
+        }
+      ],
+      "usage": {
+        "inputTokens": 4000,
+        "outputTokens": 900,
+        "costUsd": null,
+        "unpricedSessions": 1,
+        "sessions": [
+          {
+            "sessionId": "sess-lint",
+            "receivedAt": "2026-01-05T10:15:00.000Z",
+            "inputTokens": 4000,
+            "outputTokens": 900,
+            "inputTokensUncached": 4000,
+            "cacheCreation": 0,
+            "cacheRead": 0,
+            "contextTokens": 0,
+            "contextWindow": 0,
+            "contextPct": 0,
+            "model": "gpt-x",
+            "turns": 0,
+            "includesSubagents": false,
+            "compacted": false,
+            "costUsd": null,
+            "costSource": "unpriced"
+          }
+        ],
+        "standaloneSessions": []
+      },
+      "events": [
+        {
+          "id": "ev-0062",
+          "instanceId": "inst-bo-desk",
+          "kind": "usage.snapshot",
+          "workflowId": "wf-04-lint",
+          "sessionId": "sess-lint",
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T10:15:00.000Z",
+          "receivedAt": "2026-01-05T10:15:00.000Z",
+          "data": {
+            "input_tokens": 4000,
+            "output_tokens": 900,
+            "model": "gpt-x",
+            "agent": "codex"
+          }
+        },
+        {
+          "id": "ev-0061",
+          "instanceId": "inst-bo-desk",
+          "kind": "workflow.plan",
+          "workflowId": "wf-04-lint",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T10:13:00.000Z",
+          "receivedAt": "2026-01-05T10:13:00.000Z",
+          "data": {
+            "name": "Lint",
+            "status": "failed",
+            "steps": [
+              {
+                "step_id": "ctx",
+                "order_index": -1,
+                "kind": "context",
+                "description": "Context",
+                "status": "done"
+              },
+              {
+                "step_id": "l1",
+                "order_index": 0,
+                "kind": "command",
+                "description": "Lint",
+                "status": "failed"
+              },
+              {
+                "step_id": "l2",
+                "order_index": 1,
+                "kind": "command",
+                "description": "Test",
+                "status": "pending"
+              }
+            ]
+          }
+        },
+        {
+          "id": "ev-0060",
+          "instanceId": "inst-bo-desk",
+          "kind": "workflow.status_changed",
+          "workflowId": "wf-04-lint",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T10:12:00.000Z",
+          "receivedAt": "2026-01-05T10:12:00.000Z",
+          "data": {
+            "to": "failed"
+          }
+        },
+        {
+          "id": "ev-0059",
+          "instanceId": "inst-bo-desk",
+          "kind": "step.failed",
+          "workflowId": "wf-04-lint",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T10:10:00.000Z",
+          "receivedAt": "2026-01-05T10:10:00.000Z",
+          "data": {
+            "step_id": "l1",
+            "order_index": 0,
+            "error": "2 errors"
+          }
+        },
+        {
+          "id": "ev-0058",
+          "instanceId": "inst-bo-desk",
+          "kind": "step.started",
+          "workflowId": "wf-04-lint",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T10:05:00.000Z",
+          "receivedAt": "2026-01-05T10:05:00.000Z",
+          "data": {
+            "step_id": "l1",
+            "order_index": 0
+          }
+        },
+        {
+          "id": "ev-0057",
+          "instanceId": "inst-bo-desk",
+          "kind": "step.added",
+          "workflowId": "wf-04-lint",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T10:02:00.000Z",
+          "receivedAt": "2026-01-05T10:02:00.000Z",
+          "data": {
+            "step_id": "l2",
+            "order_index": 1,
+            "description": "Test"
+          }
+        },
+        {
+          "id": "ev-0056",
+          "instanceId": "inst-bo-desk",
+          "kind": "step.added",
+          "workflowId": "wf-04-lint",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T10:01:00.000Z",
+          "receivedAt": "2026-01-05T10:01:00.000Z",
+          "data": {
+            "step_id": "l1",
+            "order_index": 0,
+            "description": "Lint"
+          }
+        },
+        {
+          "id": "ev-0055",
+          "instanceId": "inst-bo-desk",
+          "kind": "workflow.created",
+          "workflowId": "wf-04-lint",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T10:00:00.000Z",
+          "receivedAt": "2026-01-05T10:00:00.000Z",
+          "data": {
+            "name": "Lint",
+            "agent": "codex",
+            "sandbox": "docker",
+            "image": "node:24"
+          }
+        }
+      ]
+    }
+  },
+  "wf-05-noname": {
+    "ownerNull": {
+      "workflow": {
+        "workflowId": "wf-05-noname",
+        "name": "wf-05-no",
+        "user": "Ada",
+        "instanceId": "inst-ada-laptop",
+        "agent": "claude-code",
+        "sandbox": null,
+        "image": null,
+        "firstSeenAt": "2026-01-05T12:00:00.000Z",
+        "lastActivityAt": "2026-01-05T12:10:00.000Z",
+        "stepsAdded": 2,
+        "stepsStarted": 1,
+        "stepsDone": 1,
+        "stepsFailed": 0,
+        "stepsTotal": 2,
+        "tokens": {
+          "input": 700,
+          "output": 80
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "draft",
+        "hasPlan": false,
+        "recoveryModel": null
+      },
+      "steps": [
+        {
+          "stepId": "n1",
+          "kind": "task",
+          "pipelineId": null,
+          "orderIndex": 0,
+          "description": "Lint",
+          "status": "done",
+          "phase": "exec",
+          "statusAt": "2026-01-05T12:05:00.000Z",
+          "durationMs": null,
+          "retryCount": null,
+          "maxRetries": null,
+          "startedAt": null,
+          "finishedAt": null,
+          "judged": null,
+          "manualReview": false,
+          "hasAcceptanceCriteria": false,
+          "acceptanceCriteria": null,
+          "useSubagent": true,
+          "selected": true,
+          "recoverOnFailure": false,
+          "maxRecoveries": 1,
+          "recoveryCount": 0,
+          "pipeline": null,
+          "notes": []
+        },
+        {
+          "stepId": "n2",
+          "kind": "task",
+          "pipelineId": null,
+          "orderIndex": 1,
+          "description": "Publish",
+          "status": "pending",
+          "phase": "exec",
+          "statusAt": null,
+          "durationMs": null,
+          "retryCount": null,
+          "maxRetries": null,
+          "startedAt": null,
+          "finishedAt": null,
+          "judged": null,
+          "manualReview": false,
+          "hasAcceptanceCriteria": false,
+          "acceptanceCriteria": null,
+          "useSubagent": true,
+          "selected": true,
+          "recoverOnFailure": false,
+          "maxRecoveries": 1,
+          "recoveryCount": 0,
+          "pipeline": null,
+          "notes": []
+        }
+      ],
+      "usage": {
+        "inputTokens": 700,
+        "outputTokens": 80,
+        "costUsd": null,
+        "unpricedSessions": 1,
+        "sessions": [
+          {
+            "sessionId": "sess-noname",
+            "receivedAt": "2026-01-05T12:10:00.000Z",
+            "inputTokens": 700,
+            "outputTokens": 80,
+            "inputTokensUncached": 700,
+            "cacheCreation": 0,
+            "cacheRead": 0,
+            "contextTokens": 0,
+            "contextWindow": 0,
+            "contextPct": 0,
+            "model": "claude-sonnet-5-5",
+            "turns": 0,
+            "includesSubagents": false,
+            "compacted": false,
+            "costUsd": null,
+            "costSource": "unpriced"
+          }
+        ],
+        "standaloneSessions": []
+      },
+      "events": [
+        {
+          "id": "ev-0030",
+          "instanceId": "inst-ada-laptop",
+          "kind": "usage.snapshot",
+          "workflowId": "wf-05-noname",
+          "sessionId": "sess-noname",
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T12:10:00.000Z",
+          "receivedAt": "2026-01-05T12:10:00.000Z",
+          "data": {
+            "input_tokens": 700,
+            "output_tokens": 80,
+            "model": "claude-sonnet-5-5",
+            "agent": "claude-code"
+          }
+        },
+        {
+          "id": "ev-0029",
+          "instanceId": "inst-ada-laptop",
+          "kind": "step.added",
+          "workflowId": "wf-05-noname",
+          "sessionId": null,
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T12:06:00.000Z",
+          "receivedAt": "2026-01-05T12:06:00.000Z",
+          "data": {
+            "step_id": "n2",
+            "order_index": 1,
+            "description": "Publish"
+          }
+        },
+        {
+          "id": "ev-0028",
+          "instanceId": "inst-ada-laptop",
+          "kind": "step.done",
+          "workflowId": "wf-05-noname",
+          "sessionId": null,
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T12:05:00.000Z",
+          "receivedAt": "2026-01-05T12:05:00.000Z",
+          "data": {
+            "step_id": "n1",
+            "order_index": 0
+          }
+        },
+        {
+          "id": "ev-0027",
+          "instanceId": "inst-ada-laptop",
+          "kind": "step.started",
+          "workflowId": "wf-05-noname",
+          "sessionId": null,
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T12:01:00.000Z",
+          "receivedAt": "2026-01-05T12:01:00.000Z",
+          "data": {
+            "step_id": "n1",
+            "order_index": 0
+          }
+        },
+        {
+          "id": "ev-0026",
+          "instanceId": "inst-ada-laptop",
+          "kind": "step.added",
+          "workflowId": "wf-05-noname",
+          "sessionId": null,
+          "version": "0.9.0",
+          "createdAt": "2026-01-05T12:00:00.000Z",
+          "receivedAt": "2026-01-05T12:00:00.000Z",
+          "data": {
+            "step_id": "n1",
+            "order_index": 0,
+            "description": "Lint"
+          }
+        }
+      ]
+    }
+  },
+  "wf-06-review": {
+    "ownerNull": {
+      "workflow": {
+        "workflowId": "wf-06-review",
+        "name": "Review (renamed)",
+        "user": "Bo",
+        "instanceId": "inst-bo-desk",
+        "agent": "claude-code",
+        "sandbox": "docker",
+        "image": "node:24",
+        "firstSeenAt": "2026-01-05T12:20:00.000Z",
+        "lastActivityAt": "2026-01-05T12:50:00.000Z",
+        "stepsAdded": 1,
+        "stepsStarted": 1,
+        "stepsDone": 1,
+        "stepsFailed": 0,
+        "stepsTotal": 1,
+        "tokens": {
+          "input": 0,
+          "output": 0
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "draft",
+        "hasPlan": false,
+        "recoveryModel": null
+      },
+      "steps": [
+        {
+          "stepId": "r1",
+          "kind": "task",
+          "pipelineId": null,
+          "orderIndex": 0,
+          "description": "Review",
+          "status": "done",
+          "phase": "exec",
+          "statusAt": "2026-01-05T12:35:00.000Z",
+          "durationMs": null,
+          "retryCount": null,
+          "maxRetries": null,
+          "startedAt": null,
+          "finishedAt": null,
+          "judged": null,
+          "manualReview": false,
+          "hasAcceptanceCriteria": false,
+          "acceptanceCriteria": null,
+          "useSubagent": true,
+          "selected": true,
+          "recoverOnFailure": true,
+          "maxRecoveries": 1,
+          "recoveryCount": 0,
+          "pipeline": null,
+          "notes": [
+            {
+              "id": "note-r1",
+              "theme": "neutral",
+              "content": "Check the diff",
+              "source": "operator",
+              "createdAt": "2026-01-05T12:50:00.000Z",
+              "updatedAt": "2026-01-05T12:50:00.000Z"
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "costUsd": null,
+        "unpricedSessions": 0,
+        "sessions": [],
+        "standaloneSessions": []
+      },
+      "events": [
+        {
+          "id": "ev-0069",
+          "instanceId": "inst-bo-desk",
+          "kind": "step.note.added",
+          "workflowId": "wf-06-review",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T12:50:00.000Z",
+          "receivedAt": "2026-01-05T12:50:00.000Z",
+          "data": {
+            "step_id": "r1",
+            "note_id": "note-r1",
+            "content": "Check the diff",
+            "theme": "neutral",
+            "source": "operator"
+          }
+        },
+        {
+          "id": "ev-0068",
+          "instanceId": "inst-bo-desk",
+          "kind": "workflow.updated",
+          "workflowId": "wf-06-review",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T12:40:00.000Z",
+          "receivedAt": "2026-01-05T12:40:00.000Z",
+          "data": {
+            "name": "Review (renamed)",
+            "agent": "claude-code",
+            "sandbox": "docker",
+            "image": "node:24",
+            "recovery_model": null
+          }
+        },
+        {
+          "id": "ev-0067",
+          "instanceId": "inst-bo-desk",
+          "kind": "step.done",
+          "workflowId": "wf-06-review",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T12:35:00.000Z",
+          "receivedAt": "2026-01-05T12:35:00.000Z",
+          "data": {
+            "step_id": "r1",
+            "order_index": 0
+          }
+        },
+        {
+          "id": "ev-0066",
+          "instanceId": "inst-bo-desk",
+          "kind": "step.recovery",
+          "workflowId": "wf-06-review",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T12:30:00.000Z",
+          "receivedAt": "2026-01-05T12:30:00.000Z",
+          "data": {
+            "step_id": "r1",
+            "order_index": 0,
+            "changes": "step 1 model: claude-sonnet-5-5 -> claude-opus-5-5",
+            "reason": "judge rejected"
+          }
+        },
+        {
+          "id": "ev-0065",
+          "instanceId": "inst-bo-desk",
+          "kind": "step.started",
+          "workflowId": "wf-06-review",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T12:25:00.000Z",
+          "receivedAt": "2026-01-05T12:25:00.000Z",
+          "data": {
+            "step_id": "r1",
+            "order_index": 0
+          }
+        },
+        {
+          "id": "ev-0064",
+          "instanceId": "inst-bo-desk",
+          "kind": "step.added",
+          "workflowId": "wf-06-review",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T12:21:00.000Z",
+          "receivedAt": "2026-01-05T12:21:00.000Z",
+          "data": {
+            "step_id": "r1",
+            "order_index": 0,
+            "description": "Review"
+          }
+        },
+        {
+          "id": "ev-0063",
+          "instanceId": "inst-bo-desk",
+          "kind": "workflow.created",
+          "workflowId": "wf-06-review",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T12:20:00.000Z",
+          "receivedAt": "2026-01-05T12:20:00.000Z",
+          "data": {
+            "name": "Review",
+            "agent": "claude-code",
+            "sandbox": "docker",
+            "image": "node:24",
+            "recovery_model": "claude-sonnet-5-5"
+          }
+        }
+      ]
+    }
+  },
+  "wf-07-deploy": {
+    "ownerNull": {
+      "workflow": {
+        "workflowId": "wf-07-deploy",
+        "name": "wf-07-de",
+        "user": "Ada",
+        "instanceId": "inst-ada-ci",
+        "agent": null,
+        "sandbox": null,
+        "image": null,
+        "firstSeenAt": "2026-01-05T11:30:00.000Z",
+        "lastActivityAt": "2026-01-05T11:31:00.000Z",
+        "stepsAdded": 0,
+        "stepsStarted": 0,
+        "stepsDone": 0,
+        "stepsFailed": 0,
+        "stepsTotal": 0,
+        "tokens": {
+          "input": 900,
+          "output": 120
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "draft",
+        "hasPlan": false,
+        "recoveryModel": null
+      },
+      "steps": [],
+      "usage": {
+        "inputTokens": 900,
+        "outputTokens": 120,
+        "costUsd": null,
+        "unpricedSessions": 1,
+        "sessions": [],
+        "standaloneSessions": [
+          {
+            "sessionId": "sess-deploy-sa",
+            "receivedAt": "2026-01-05T11:30:00.000Z",
+            "inputTokens": 900,
+            "outputTokens": 120,
+            "inputTokensUncached": 900,
+            "cacheCreation": 0,
+            "cacheRead": 0,
+            "contextTokens": 0,
+            "contextWindow": 0,
+            "contextPct": 0,
+            "model": "gpt-x",
+            "turns": 0,
+            "includesSubagents": false,
+            "compacted": false,
+            "costUsd": null,
+            "costSource": "unpriced",
+            "standalone": true,
+            "stepId": null
+          }
+        ]
+      },
+      "events": [
+        {
+          "id": "ev-0044",
+          "instanceId": "inst-ada-ci",
+          "kind": "step.note.added",
+          "workflowId": "wf-07-deploy",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T11:31:00.000Z",
+          "receivedAt": "2026-01-05T11:31:00.000Z",
+          "data": {
+            "step_id": "d-s1",
+            "note_id": "note-1",
+            "content": "Check the rollout",
+            "theme": "warning",
+            "source": "agent"
+          }
+        },
+        {
+          "id": "ev-0043",
+          "instanceId": "inst-ada-ci",
+          "kind": "usage.snapshot",
+          "workflowId": "wf-07-deploy",
+          "sessionId": "sess-deploy-sa",
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T11:30:00.000Z",
+          "receivedAt": "2026-01-05T11:30:00.000Z",
+          "data": {
+            "agent": "codex",
+            "standalone": true,
+            "input_tokens": 900,
+            "output_tokens": 120,
+            "model": "gpt-x"
+          }
+        }
+      ]
+    }
+  },
+  "wf-08-plan-only": {
+    "ownerNull": {
+      "workflow": {
+        "workflowId": "wf-08-plan-only",
+        "name": "Plan only",
+        "user": "Bo",
+        "instanceId": "inst-bo-desk",
+        "agent": null,
+        "sandbox": "docker",
+        "image": null,
+        "firstSeenAt": "2026-01-05T14:00:00.000Z",
+        "lastActivityAt": "2026-01-05T14:01:00.000Z",
+        "stepsAdded": 0,
+        "stepsStarted": 0,
+        "stepsDone": 0,
+        "stepsFailed": 0,
+        "stepsTotal": 2,
+        "tokens": {
+          "input": 0,
+          "output": 0
+        },
+        "costUsd": null,
+        "costPartial": false,
+        "status": "draft",
+        "hasPlan": true,
+        "recoveryModel": null
+      },
+      "steps": [
+        {
+          "stepId": "ctx",
+          "kind": "context",
+          "pipelineId": null,
+          "pipeline": null,
+          "orderIndex": -1,
+          "description": "Context",
+          "status": "done",
+          "phase": "exec",
+          "statusAt": null,
+          "durationMs": null,
+          "retryAt": null,
+          "retryCount": null,
+          "maxRetries": null,
+          "startedAt": null,
+          "finishedAt": null,
+          "judged": null,
+          "manualReview": false,
+          "hasAcceptanceCriteria": false,
+          "acceptanceCriteria": null,
+          "useSubagent": true,
+          "manualRun": false,
+          "selected": false,
+          "onSuccessTask": null,
+          "onFailureTask": null,
+          "branchFailed": false,
+          "recoverOnFailure": false,
+          "maxRecoveries": 1,
+          "recoveryCount": 0,
+          "notes": []
+        },
+        {
+          "stepId": "p1",
+          "kind": "command",
+          "pipelineId": null,
+          "pipeline": null,
+          "orderIndex": 0,
+          "description": "Prepare",
+          "status": "pending",
+          "phase": "exec",
+          "statusAt": null,
+          "durationMs": null,
+          "retryAt": null,
+          "retryCount": null,
+          "maxRetries": null,
+          "startedAt": null,
+          "finishedAt": null,
+          "judged": null,
+          "manualReview": false,
+          "hasAcceptanceCriteria": false,
+          "acceptanceCriteria": null,
+          "useSubagent": false,
+          "manualRun": false,
+          "selected": false,
+          "onSuccessTask": null,
+          "onFailureTask": null,
+          "branchFailed": false,
+          "recoverOnFailure": false,
+          "maxRecoveries": 1,
+          "recoveryCount": 0,
+          "notes": []
+        },
+        {
+          "stepId": "p2",
+          "kind": "command",
+          "pipelineId": null,
+          "pipeline": null,
+          "orderIndex": 1,
+          "description": "Run",
+          "status": "pending",
+          "phase": "exec",
+          "statusAt": null,
+          "durationMs": null,
+          "retryAt": null,
+          "retryCount": null,
+          "maxRetries": null,
+          "startedAt": null,
+          "finishedAt": null,
+          "judged": null,
+          "manualReview": false,
+          "hasAcceptanceCriteria": false,
+          "acceptanceCriteria": null,
+          "useSubagent": false,
+          "manualRun": false,
+          "selected": false,
+          "onSuccessTask": null,
+          "onFailureTask": null,
+          "branchFailed": false,
+          "recoverOnFailure": false,
+          "maxRecoveries": 1,
+          "recoveryCount": 0,
+          "notes": []
+        }
+      ],
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "costUsd": null,
+        "unpricedSessions": 0,
+        "sessions": [],
+        "standaloneSessions": []
+      },
+      "events": [
+        {
+          "id": "ev-0071",
+          "instanceId": "inst-bo-desk",
+          "kind": "workflow.plan",
+          "workflowId": "wf-08-plan-only",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T14:01:00.000Z",
+          "receivedAt": "2026-01-05T14:01:00.000Z",
+          "data": {
+            "name": "Plan only",
+            "status": "draft",
+            "steps": [
+              {
+                "step_id": "ctx",
+                "order_index": -1,
+                "kind": "context",
+                "description": "Context",
+                "status": "done"
+              },
+              {
+                "step_id": "p1",
+                "order_index": 0,
+                "kind": "command",
+                "description": "Prepare",
+                "status": "pending"
+              },
+              {
+                "step_id": "p2",
+                "order_index": 1,
+                "kind": "command",
+                "description": "Run",
+                "status": "pending"
+              }
+            ]
+          }
+        },
+        {
+          "id": "ev-0070",
+          "instanceId": "inst-bo-desk",
+          "kind": "workflow.created",
+          "workflowId": "wf-08-plan-only",
+          "sessionId": null,
+          "version": "0.9.1",
+          "createdAt": "2026-01-05T14:00:00.000Z",
+          "receivedAt": "2026-01-05T14:00:00.000Z",
+          "data": {
+            "name": "Plan only",
+            "sandbox": "docker"
+          }
+        }
+      ]
+    }
+  },
+  "wf-03-docs:owner-bo": {
+    "workflow": {
+      "workflowId": "wf-03-docs",
+      "name": "Docs",
+      "user": "Bo",
+      "instanceId": "inst-bo-desk",
+      "agent": "claude-code",
+      "sandbox": "docker",
+      "image": "node:22-bookworm",
+      "firstSeenAt": "2026-01-05T09:00:00.000Z",
+      "lastActivityAt": "2026-01-05T11:05:00.000Z",
+      "stepsAdded": 1,
+      "stepsStarted": 2,
+      "stepsDone": 2,
+      "stepsFailed": 0,
+      "stepsTotal": 3,
+      "tokens": {
+        "input": 0,
+        "output": 0
+      },
+      "costUsd": null,
+      "costPartial": false,
+      "status": "running",
+      "hasPlan": true,
+      "recoveryModel": null
+    },
+    "steps": [
+      {
+        "stepId": "ctx",
+        "kind": "context",
+        "pipelineId": null,
+        "pipeline": null,
+        "orderIndex": -1,
+        "description": "Context",
+        "status": "done",
+        "phase": "exec",
+        "statusAt": null,
+        "durationMs": null,
+        "retryAt": null,
+        "retryCount": null,
+        "maxRetries": null,
+        "startedAt": null,
+        "finishedAt": null,
+        "judged": null,
+        "manualReview": false,
+        "hasAcceptanceCriteria": false,
+        "acceptanceCriteria": null,
+        "useSubagent": true,
+        "manualRun": false,
+        "selected": false,
+        "onSuccessTask": null,
+        "onFailureTask": null,
+        "branchFailed": false,
+        "recoverOnFailure": false,
+        "maxRecoveries": 1,
+        "recoveryCount": 0,
+        "notes": []
+      },
+      {
+        "stepId": "d1",
+        "kind": "command",
+        "pipelineId": null,
+        "pipeline": null,
+        "orderIndex": 0,
+        "description": "Write",
+        "status": "done",
+        "phase": "exec",
+        "statusAt": "2026-01-05T09:35:00.000Z",
+        "durationMs": null,
+        "retryAt": null,
+        "retryCount": null,
+        "maxRetries": null,
+        "startedAt": null,
+        "finishedAt": null,
+        "judged": null,
+        "manualReview": false,
+        "hasAcceptanceCriteria": false,
+        "acceptanceCriteria": null,
+        "useSubagent": false,
+        "manualRun": false,
+        "selected": false,
+        "onSuccessTask": null,
+        "onFailureTask": null,
+        "branchFailed": false,
+        "recoverOnFailure": false,
+        "maxRecoveries": 1,
+        "recoveryCount": 0,
+        "notes": []
+      },
+      {
+        "stepId": "d2",
+        "kind": "command",
+        "pipelineId": null,
+        "pipeline": null,
+        "orderIndex": 1,
+        "description": "Review",
+        "status": "done",
+        "phase": "exec",
+        "statusAt": "2026-01-05T09:50:00.000Z",
+        "durationMs": null,
+        "retryAt": null,
+        "retryCount": null,
+        "maxRetries": null,
+        "startedAt": null,
+        "finishedAt": null,
+        "judged": null,
+        "manualReview": false,
+        "hasAcceptanceCriteria": false,
+        "acceptanceCriteria": null,
+        "useSubagent": false,
+        "manualRun": false,
+        "selected": false,
+        "onSuccessTask": null,
+        "onFailureTask": null,
+        "branchFailed": false,
+        "recoverOnFailure": false,
+        "maxRecoveries": 1,
+        "recoveryCount": 0,
+        "notes": []
+      },
+      {
+        "stepId": "d3",
+        "kind": "command",
+        "pipelineId": null,
+        "pipeline": null,
+        "orderIndex": 2,
+        "description": "Publish",
+        "status": "pending",
+        "phase": "exec",
+        "statusAt": null,
+        "durationMs": null,
+        "retryAt": null,
+        "retryCount": null,
+        "maxRetries": null,
+        "startedAt": null,
+        "finishedAt": null,
+        "judged": null,
+        "manualReview": false,
+        "hasAcceptanceCriteria": false,
+        "acceptanceCriteria": null,
+        "useSubagent": false,
+        "manualRun": false,
+        "selected": false,
+        "onSuccessTask": null,
+        "onFailureTask": null,
+        "branchFailed": false,
+        "recoverOnFailure": false,
+        "maxRecoveries": 1,
+        "recoveryCount": 0,
+        "notes": []
+      }
+    ],
+    "usage": {
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "costUsd": null,
+      "unpricedSessions": 0,
+      "sessions": [],
+      "standaloneSessions": []
+    },
+    "events": [
+      {
+        "id": "ev-0054",
+        "instanceId": "inst-bo-desk",
+        "kind": "workflow.status_changed",
+        "workflowId": "wf-03-docs",
+        "sessionId": null,
+        "version": "0.9.1",
+        "createdAt": "2026-01-05T11:05:00.000Z",
+        "receivedAt": "2026-01-05T11:05:00.000Z",
+        "data": {
+          "to": "completed"
+        }
+      },
+      {
+        "id": "ev-0053",
+        "instanceId": "inst-bo-desk",
+        "kind": "workflow.plan",
+        "workflowId": "wf-03-docs",
+        "sessionId": null,
+        "version": "0.9.1",
+        "createdAt": "2026-01-05T11:00:00.000Z",
+        "receivedAt": "2026-01-05T11:00:00.000Z",
+        "data": {
+          "name": "Docs",
+          "status": "completed"
+        }
+      },
+      {
+        "id": "ev-0052",
+        "instanceId": "inst-bo-desk",
+        "kind": "workflow.plan",
+        "workflowId": "wf-03-docs",
+        "sessionId": null,
+        "version": "0.9.1",
+        "createdAt": "2026-01-05T10:00:00.000Z",
+        "receivedAt": "2026-01-05T10:00:00.000Z",
+        "data": {
+          "name": "Docs",
+          "status": "running",
+          "steps": [
+            {
+              "step_id": "ctx",
+              "order_index": -1,
+              "kind": "context",
+              "description": "Context",
+              "status": "done"
+            },
+            {
+              "step_id": "d1",
+              "order_index": 0,
+              "kind": "command",
+              "description": "Write",
+              "status": "done"
+            },
+            {
+              "step_id": "d2",
+              "order_index": 1,
+              "kind": "command",
+              "description": "Review",
+              "status": "done"
+            },
+            {
+              "step_id": "d3",
+              "order_index": 2,
+              "kind": "command",
+              "description": "Publish",
+              "status": "pending"
+            }
+          ]
+        }
+      },
+      {
+        "id": "ev-0051",
+        "instanceId": "inst-bo-desk",
+        "kind": "step.done",
+        "workflowId": "wf-03-docs",
+        "sessionId": null,
+        "version": "0.9.1",
+        "createdAt": "2026-01-05T09:50:00.000Z",
+        "receivedAt": "2026-01-05T09:50:00.000Z",
+        "data": {
+          "step_id": "d2",
+          "order_index": 1
+        }
+      },
+      {
+        "id": "ev-0050",
+        "instanceId": "inst-bo-desk",
+        "kind": "step.started",
+        "workflowId": "wf-03-docs",
+        "sessionId": null,
+        "version": "0.9.1",
+        "createdAt": "2026-01-05T09:40:00.000Z",
+        "receivedAt": "2026-01-05T09:40:00.000Z",
+        "data": {
+          "step_id": "d2",
+          "order_index": 1
+        }
+      },
+      {
+        "id": "ev-0049",
+        "instanceId": "inst-bo-desk",
+        "kind": "step.done",
+        "workflowId": "wf-03-docs",
+        "sessionId": null,
+        "version": "0.9.1",
+        "createdAt": "2026-01-05T09:35:00.000Z",
+        "receivedAt": "2026-01-05T09:35:00.000Z",
+        "data": {
+          "step_id": "d1",
+          "order_index": 0
+        }
+      },
+      {
+        "id": "ev-0048",
+        "instanceId": "inst-bo-desk",
+        "kind": "step.started",
+        "workflowId": "wf-03-docs",
+        "sessionId": null,
+        "version": "0.9.1",
+        "createdAt": "2026-01-05T09:20:00.000Z",
+        "receivedAt": "2026-01-05T09:20:00.000Z",
+        "data": {
+          "step_id": "d1",
+          "order_index": 0
+        }
+      },
+      {
+        "id": "ev-0047",
+        "instanceId": "inst-bo-desk",
+        "kind": "step.added",
+        "workflowId": "wf-03-docs",
+        "sessionId": null,
+        "version": "0.9.1",
+        "createdAt": "2026-01-05T09:10:00.000Z",
+        "receivedAt": "2026-01-05T09:10:00.000Z",
+        "data": {
+          "step_id": "d1",
+          "order_index": 0,
+          "description": "Write"
+        }
+      },
+      {
+        "id": "ev-0046",
+        "instanceId": "inst-bo-desk",
+        "kind": "workflow.plan",
+        "workflowId": "wf-03-docs",
+        "sessionId": null,
+        "version": "0.9.1",
+        "createdAt": "2026-01-05T09:05:00.000Z",
+        "receivedAt": "2026-01-05T09:05:00.000Z",
+        "data": {
+          "name": "Docs",
+          "status": "draft",
+          "steps": [
+            {
+              "step_id": "ctx",
+              "order_index": -1,
+              "kind": "context",
+              "description": "Context",
+              "status": "done"
+            },
+            {
+              "step_id": "d1",
+              "order_index": 0,
+              "kind": "command",
+              "description": "Write",
+              "status": "pending"
+            },
+            {
+              "step_id": "d2",
+              "order_index": 1,
+              "kind": "command",
+              "description": "Review",
+              "status": "pending"
+            },
+            {
+              "step_id": "d3",
+              "order_index": 2,
+              "kind": "command",
+              "description": "Publish",
+              "status": "pending"
+            }
+          ]
+        }
+      },
+      {
+        "id": "ev-0045",
+        "instanceId": "inst-bo-desk",
+        "kind": "workflow.created",
+        "workflowId": "wf-03-docs",
+        "sessionId": null,
+        "version": "0.9.1",
+        "createdAt": "2026-01-05T09:00:00.000Z",
+        "receivedAt": "2026-01-05T09:00:00.000Z",
+        "data": {
+          "name": "Docs",
+          "agent": "claude-code",
+          "sandbox": "docker",
+          "image": "node:22-bookworm"
+        }
+      }
+    ]
+  },
+  "wf-01-api:owner-bo": null
+}

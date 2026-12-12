@@ -1,0 +1,78 @@
+{
+  "unfiltered": [
+    {
+      "workflowId": "wf-08-plan-only",
+      "name": "Plan only"
+    },
+    {
+      "workflowId": "wf-06-review",
+      "name": "Review (renamed)"
+    },
+    {
+      "workflowId": "wf-05-noname",
+      "name": "wf-05-no"
+    },
+    {
+      "workflowId": "wf-07-deploy",
+      "name": "wf-07-de"
+    },
+    {
+      "workflowId": "wf-01-api",
+      "name": "Build API v2"
+    },
+    {
+      "workflowId": "wf-03-docs",
+      "name": "Docs"
+    },
+    {
+      "workflowId": "wf-02-nightly",
+      "name": "Nightly"
+    },
+    {
+      "workflowId": "wf-04-lint",
+      "name": "Lint"
+    }
+  ],
+  "ownerAda": [
+    {
+      "workflowId": "wf-05-noname",
+      "name": "wf-05-no"
+    },
+    {
+      "workflowId": "wf-07-deploy",
+      "name": "wf-07-de"
+    },
+    {
+      "workflowId": "wf-01-api",
+      "name": "Build API v2"
+    },
+    {
+      "workflowId": "wf-02-nightly",
+      "name": "Nightly"
+    }
+  ],
+  "agentCodex": [
+    {
+      "workflowId": "wf-04-lint",
+      "name": "Lint"
+    }
+  ],
+  "userBo": [
+    {
+      "workflowId": "wf-08-plan-only",
+      "name": "Plan only"
+    },
+    {
+      "workflowId": "wf-06-review",
+      "name": "Review (renamed)"
+    },
+    {
+      "workflowId": "wf-03-docs",
+      "name": "Docs"
+    },
+    {
+      "workflowId": "wf-04-lint",
+      "name": "Lint"
+    }
+  ]
+}
