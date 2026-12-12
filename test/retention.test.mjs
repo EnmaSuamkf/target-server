@@ -203,3 +203,26 @@ test("every organization database is swept, not only the default one", async () 
 	const left = await db.runWithOrg(org.id, () => db.open().prepare("SELECT COUNT(*) AS n FROM events WHERE id = 'second-hb'").get().n);
 	assert.equal(left, 0);
 });
+
+test("a sweep keeps going when its organization handle is closed between batches", async () => {
+	const total = RETENTION_BATCH_ROWS + 300;
+	d().exec("BEGIN");
+	for (let i = 0; i < total; i += 1) rawInsert(`evict-${i}`, "heartbeat", null, iso(60 * DAY), {});
+	d().exec("COMMIT");
+	let closed = false;
+	// What LRU eviction does to an idle org in the middle of a sweep: the handle is closed.
+	const job = createRetention({
+		now: () => NOW,
+		days: 30,
+		onBatch: () => {
+			if (!closed) {
+				closed = true;
+				db.closeOrgDb(db.DEFAULT_ORG_ID);
+			}
+		},
+	});
+	const result = await job.runOnce();
+	assert.ok(closed, "the handle was closed during the sweep");
+	assert.ok(result.heartbeats >= total, `removed ${result.heartbeats}, expected at least ${total}`);
+	assert.equal(d().prepare("SELECT COUNT(*) AS n FROM events WHERE id LIKE 'evict-%'").get().n, 0);
+});

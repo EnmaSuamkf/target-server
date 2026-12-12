@@ -351,3 +351,13 @@ test("a write made straight to the database, with no HTTP request, also invalida
 	assert.equal(after.headers.get("x-target-cache"), "miss");
 	assert.ok(JSON.parse(await after.text()).instances.some((i) => i.instanceId === "inst-direct"));
 });
+
+test("a PRAGMA moves no data version; a write does", async () => {
+	const { dataVersion } = await import("../data-version.mjs");
+	const handle = db.open();
+	const before = dataVersion(db.DEFAULT_ORG_ID);
+	handle.exec("PRAGMA wal_checkpoint(PASSIVE);");
+	assert.equal(dataVersion(db.DEFAULT_ORG_ID), before, "a checkpoint must not invalidate the cache");
+	handle.prepare("UPDATE instances SET events_count = events_count WHERE 0").run();
+	assert.equal(dataVersion(db.DEFAULT_ORG_ID), before + 1);
+});

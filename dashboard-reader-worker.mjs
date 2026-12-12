@@ -3,23 +3,51 @@
  *
  * It answers one job at a time from the main thread: `{ id, op, dbPath, args }`.
  * Each job runs the named read (dashboard-reads.mjs) against a read-only
- * DatabaseSync connection for `dbPath`, which it opens on first use and keeps.
+ * DatabaseSync connection for `dbPath`. The connection is kept while the file it
+ * opened is still there; if the file is replaced (a new database at the same path,
+ * say an org deleted and its path reused) or removed, the connection is closed and a
+ * new one is opened, so a read never serves a file the path no longer names.
  * The operations starting with `__` exist only for tests and are enabled by
  * `workerData.allowTestHooks`.
  */
 import { parentPort, workerData } from "node:worker_threads";
+import fs from "node:fs";
 import v8 from "node:v8";
 import { openReadOnlyDb, withReadHandle } from "./db.mjs";
 import { READ_OPS } from "./dashboard-reads.mjs";
 
-const connections = new Map(); // dbPath -> read-only DatabaseSync
+const connections = new Map(); // dbPath -> { connection, identity }
+
+/** What the file at `dbPath` is right now: a replaced file has a new inode or birth time. */
+function fileIdentity(dbPath) {
+	const st = fs.statSync(dbPath);
+	return `${st.dev}:${st.ino}:${st.birthtimeMs}`;
+}
+
+function dropConnection(dbPath) {
+	const held = connections.get(dbPath);
+	if (!held) return;
+	connections.delete(dbPath);
+	try {
+		held.connection.close();
+	} catch {
+		// already closed
+	}
+}
 
 function connectionFor(dbPath) {
-	let connection = connections.get(dbPath);
-	if (!connection) {
-		connection = openReadOnlyDb(dbPath);
-		connections.set(dbPath, connection);
+	let identity;
+	try {
+		identity = fileIdentity(dbPath);
+	} catch (err) {
+		dropConnection(dbPath);
+		throw err;
 	}
+	const held = connections.get(dbPath);
+	if (held && held.identity === identity) return held.connection;
+	dropConnection(dbPath);
+	const connection = openReadOnlyDb(dbPath);
+	connections.set(dbPath, { connection, identity });
 	return connection;
 }
 
@@ -49,6 +77,8 @@ function run(op, dbPath, args) {
 }
 
 parentPort.on("message", ({ id, op, dbPath, args }) => {
+	// Tells the main thread the read has begun, so its time budget covers the run alone.
+	parentPort.postMessage({ type: "started", id });
 	try {
 		parentPort.postMessage({ id, ok: true, value: run(op, dbPath, args) });
 	} catch (err) {

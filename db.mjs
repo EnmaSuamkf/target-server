@@ -376,6 +376,8 @@ function trackOrgWrites(handle, orgId) {
 	const prepare = handle.prepare.bind(handle);
 	const exec = handle.exec.bind(handle);
 	handle.exec = (sql) => {
+		// A PRAGMA (a WAL checkpoint, for one) changes no data; every other statement might.
+		if (/^\s*PRAGMA\b/i.test(sql)) return exec(sql);
 		try {
 			return exec(sql);
 		} finally {
@@ -3282,16 +3284,13 @@ function usageByWorkflow(workflowIds, ownerUserId = null) {
 }
 
 /**
- * The kinds that can carry each list field. Narrowing the metadata reads to
- * these kinds lets SQLite answer each lookup from the (workflow_id, kind,
- * received_at) index instead of visiting every event of the workflow.
- *  - name, sandbox, image, recovery_model: `workflow.created` / `workflow.updated`
- *    (the only kinds the hub writes them to; the local data agrees).
- *  - agent: the same two, plus `usage.snapshot` and `conversation.snapshot`,
- *    which the cost code reads an agent from. Standalone ones still don't count.
+ * The kinds the list's identity fields are read from. name and recovery_model come
+ * from `workflow.created` / `workflow.updated`, and the status from
+ * `workflow.status_changed`, as before. agent, sandbox and image are read from every
+ * kind that carries them (as before), so a value that only a step event reports
+ * still shows. Standalone steps never supply the workflow's agent.
  */
 const CREATED_KINDS = "('workflow.created', 'workflow.updated')";
-const AGENT_KINDS = "('workflow.created', 'workflow.updated', 'usage.snapshot', 'conversation.snapshot')";
 
 /**
  * Per-workflow readers for the list's metadata: each returns the NEWEST value of
@@ -3311,9 +3310,9 @@ function workflowMetadataReader(d, ownerUserId) {
 		readers[field] = (workflowId) => stmt.get(workflowId, ...scope.params)?.v ?? null;
 	};
 	define("name", "c", "json_extract(c.data, '$.name')", `c.kind IN ${CREATED_KINDS} AND json_extract(c.data, '$.name') IS NOT NULL`);
-	define("agent", "a", "json_extract(a.data, '$.agent')", `a.kind IN ${AGENT_KINDS} AND json_extract(a.data, '$.agent') IS NOT NULL AND ${notStandalone("a")}`);
-	define("sandbox", "b", "json_extract(b.data, '$.sandbox')", `b.kind IN ${CREATED_KINDS} AND json_extract(b.data, '$.sandbox') IS NOT NULL`);
-	define("image", "i", "json_extract(i.data, '$.image')", `i.kind IN ${CREATED_KINDS} AND json_extract(i.data, '$.image') IS NOT NULL`);
+	define("agent", "a", "json_extract(a.data, '$.agent')", `json_extract(a.data, '$.agent') IS NOT NULL AND ${notStandalone("a")}`);
+	define("sandbox", "b", "json_extract(b.data, '$.sandbox')", `json_extract(b.data, '$.sandbox') IS NOT NULL`);
+	define("image", "i", "json_extract(i.data, '$.image')", `json_extract(i.data, '$.image') IS NOT NULL`);
 	define("statusTo", "s", "json_extract(s.data, '$.to')", `s.kind = 'workflow.status_changed' AND json_extract(s.data, '$.to') IS NOT NULL`);
 	define("instanceId", "l", "l.instance_id");
 	define("recoveryModel", "m", "json_extract(m.data, '$.recovery_model')", `m.kind IN ${CREATED_KINDS} AND json_type(m.data, '$.recovery_model') IS NOT NULL`);

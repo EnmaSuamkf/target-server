@@ -14,6 +14,7 @@ import os from "node:os";
 import path from "node:path";
 import test, { after, before } from "node:test";
 import { once } from "node:events";
+import { DatabaseSync } from "node:sqlite";
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "target-dashboard-worker-"));
 const dbPath = path.join(tmpDir, "t.db");
@@ -205,5 +206,92 @@ test("the reader's connection is read-only, skips migrations, and needs no org c
 		assert.ok(ro.prepare("SELECT COUNT(*) AS n FROM events").get().n > 0);
 	} finally {
 		ro.close();
+	}
+});
+
+test("a database file replaced at the same path is read as the new file, not the old one", async () => {
+	const dir = fs.mkdtempSync(path.join(tmpDir, "replaced-"));
+	const target = path.join(dir, "org.db");
+	db.open().exec("PRAGMA wal_checkpoint(TRUNCATE);");
+	fs.copyFileSync(dbPath, target);
+	const setJournal = new DatabaseSync(target);
+	setJournal.exec("PRAGMA journal_mode = DELETE;");
+	setJournal.close();
+	const reader = createDashboardReader({ log: () => {}, jobTimeoutMs: 5000 });
+	try {
+		const before = await reader.read("stats", target, {});
+		const next = path.join(dir, "next.db");
+		fs.copyFileSync(target, next);
+		const raw = new DatabaseSync(next);
+		raw.prepare("INSERT INTO events (id, instance_id, kind, received_at) VALUES ('replaced-ev', 'inst-replaced', 'heartbeat', '2026-06-01T00:00:00.000Z')").run();
+		raw.close();
+		fs.renameSync(next, target);
+		const after = await reader.read("stats", target, {});
+		assert.equal(after.value.totalEvents, before.value.totalEvents + 1, "the reader still served the replaced file");
+	} finally {
+		reader.close();
+	}
+});
+
+test("a read waiting behind another read is not charged for that wait", async () => {
+	// Each read runs 600 ms; the second waits for the first, so its own run starts about 600 ms in.
+	// A budget that counted the wait would expire (a 1 s budget covers the run, not 1.2 s of both).
+	const reader = createDashboardReader({ log: () => {}, allowTestHooks: true, jobTimeoutMs: 1000 });
+	try {
+		const [first, second] = await Promise.all([reader.read("__sleep", dbPath, { ms: 600 }), reader.read("__sleep", dbPath, { ms: 600 })]);
+		assert.equal(first.value.slept, 600);
+		assert.equal(second.value.slept, 600);
+		assert.equal(reader.stats().starts, 1, "no worker was recycled");
+		assert.equal(reader.stats().timeouts, 0);
+	} finally {
+		reader.close();
+	}
+});
+
+test("a timeout fails the read that ran long and recycles the worker; a read that waited past its budget fails alone", async () => {
+	const reader = createDashboardReader({ log: () => {}, allowTestHooks: true, jobTimeoutMs: 800 });
+	try {
+		const slow = reader.read("__sleep", dbPath, { ms: 3000 });
+		const queued = reader.read("stats", dbPath, {});
+		// The queued read waited behind the slow one for its whole budget, so it fails on its own.
+		// Both outcomes are attached before either is awaited: the queued one settles first.
+		const slowOutcome = assert.rejects(slow, (err) => err.code === "dashboard_read_timeout" && err.statusCode === 503);
+		const queuedOutcome = assert.rejects(queued, (err) => err.code === "dashboard_reader_busy" && err.statusCode === 503);
+		await slowOutcome;
+		await queuedOutcome;
+		const next = await reader.read("stats", dbPath, {});
+		assert.equal(next.reader, "worker");
+		assert.deepEqual(normalize(next.value), normalize(direct("stats", {})));
+		assert.equal(reader.stats().starts, 2, "a fresh worker replaced the recycled one");
+		assert.equal(reader.stats().timeouts, 1);
+	} finally {
+		reader.close();
+	}
+});
+
+test("the fallback to the main thread ends after its window, and the worker is tried again", async () => {
+	let clock = 1_000_000;
+	const logs = [];
+	const reader = createDashboardReader({
+		log: (line) => logs.push(line),
+		allowTestHooks: true,
+		jobTimeoutMs: 5000,
+		maxCrashes: 3,
+		fallbackMs: 60_000,
+		now: () => clock,
+	});
+	try {
+		for (let i = 0; i < 3; i += 1) {
+			await assert.rejects(reader.read("__crash", dbPath, {}), (err) => err.code === "worker_crashed");
+		}
+		assert.equal(reader.stats().fallback, true);
+		assert.equal((await reader.read("stats", dbPath, {})).reader, "main");
+		clock += 60_000;
+		const again = await reader.read("stats", dbPath, {});
+		assert.equal(again.reader, "worker");
+		assert.equal(reader.stats().fallback, false);
+		assert.ok(logs.some((line) => line.includes("trying the worker thread again")));
+	} finally {
+		reader.close();
 	}
 });

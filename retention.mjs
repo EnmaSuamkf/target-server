@@ -56,8 +56,10 @@ function planRowToKeep(d, workflowId, ownerUserId) {
  * Removes the rows that `selectSql` finds, in batches, yielding and checkpointing between
  * them. `selectSql` takes `params` followed by the batch size and returns `rid` values.
  */
-async function deleteInBatches(d, orgId, counts, key, selectSql, params, onBatch) {
+async function deleteInBatches(orgId, counts, key, selectSql, params, onBatch) {
 	for (;;) {
+		// Looked up afresh after every pause: the org's handle may have been evicted meanwhile.
+		const d = open();
 		const rows = d.prepare(selectSql).all(...params, RETENTION_BATCH_ROWS);
 		if (rows.length === 0) break;
 		const marks = rows.map(() => "?").join(",");
@@ -66,7 +68,7 @@ async function deleteInBatches(d, orgId, counts, key, selectSql, params, onBatch
 		counts.batches += 1;
 		bumpDataVersion(orgId);
 		onBatch(rows.length);
-		d.exec("PRAGMA wal_checkpoint(PASSIVE);");
+		open().exec("PRAGMA wal_checkpoint(PASSIVE);");
 		await yieldTurn();
 		if (removed === 0 || rows.length < RETENTION_BATCH_ROWS) break;
 	}
@@ -74,15 +76,14 @@ async function deleteInBatches(d, orgId, counts, key, selectSql, params, onBatch
 
 const NOT_PENDING_OUTBOX = "NOT EXISTS (SELECT 1 FROM otel_outbox o WHERE o.event_id = e.id AND o.status = 'pending')";
 
-async function backfillPlans(d, orgId, counts, onBatch) {
-	const pairs = d
+async function backfillPlans(orgId, counts, onBatch) {
+	const pairs = open()
 		.prepare("SELECT DISTINCT workflow_id AS wf, owner_user_id AS owner FROM events WHERE kind = 'workflow.plan' AND workflow_id IS NOT NULL")
 		.all();
 	for (const { wf, owner } of pairs) {
-		const keep = planRowToKeep(d, wf, owner);
+		const keep = planRowToKeep(open(), wf, owner);
 		if (keep == null) continue;
 		await deleteInBatches(
-			d,
 			orgId,
 			counts,
 			"plans",
@@ -95,9 +96,8 @@ async function backfillPlans(d, orgId, counts, onBatch) {
 	}
 }
 
-async function sweepHeartbeats(d, orgId, counts, cutoffIso, onBatch) {
+async function sweepHeartbeats(orgId, counts, cutoffIso, onBatch) {
 	await deleteInBatches(
-		d,
 		orgId,
 		counts,
 		"heartbeats",
@@ -127,15 +127,18 @@ export function createRetention({
 	async function sweepOrg(org, { backfill }, totals) {
 		const counts = { plans: 0, heartbeats: 0, batches: 0 };
 		const orgId = org.id;
-		await runWithOrg(orgId, async () => {
-			const d = open();
-			if (backfill) await backfillPlans(d, orgId, counts, onBatch);
-			const cutoff = new Date(now() - days * 86_400_000).toISOString();
-			await sweepHeartbeats(d, orgId, counts, cutoff, onBatch);
-		});
-		totals.plans += counts.plans;
-		totals.heartbeats += counts.heartbeats;
-		totals.batches += counts.batches;
+		try {
+			await runWithOrg(orgId, async () => {
+				if (backfill) await backfillPlans(orgId, counts, onBatch);
+				const cutoff = new Date(now() - days * 86_400_000).toISOString();
+				await sweepHeartbeats(orgId, counts, cutoff, onBatch);
+			});
+		} finally {
+			// What was removed before a failure is still removed, so it is still counted.
+			totals.plans += counts.plans;
+			totals.heartbeats += counts.heartbeats;
+			totals.batches += counts.batches;
+		}
 	}
 
 	async function execute({ backfill }) {

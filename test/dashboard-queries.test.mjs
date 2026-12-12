@@ -92,3 +92,25 @@ test("re-opening the database keeps every index (later boots do not rebuild them
 	const present = eventIndexes();
 	for (const name of INDEX_NAMES) assert.ok(present.includes(name), `missing index ${name} after re-open`);
 });
+
+test("agent, sandbox and image are read from any event kind that carries them, as before the rewrite", () => {
+	const wf = "wf-any-kind";
+	const stored = db.insertEvent(
+		fixture.INSTANCE.ci,
+		"0.9.1",
+		{
+			id: "any-kind-step",
+			kind: "step.added",
+			workflow_id: wf,
+			created_at: "2026-02-01T00:00:00.000Z",
+			data: { step_id: "s1", order_index: 0, agent: "agent-on-step", sandbox: "host", image: "image-on-step" },
+		},
+		"2026-02-01T00:00:00.000Z",
+		null,
+	);
+	assert.equal(stored, "inserted");
+	const detail = db.workflowDetail(wf);
+	assert.equal(detail.workflow.agent, "agent-on-step");
+	assert.equal(detail.workflow.sandbox, "host");
+	assert.equal(detail.workflow.image, "image-on-step");
+});

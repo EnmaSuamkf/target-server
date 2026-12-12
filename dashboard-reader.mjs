@@ -3,13 +3,21 @@
  * hold the main event loop (and with it /health, ingest and writes).
  *
  * - One worker, started at boot, with a capped old generation (`resourceLimits`).
- *   It keeps a read-only connection per database path (dashboard-reader-worker.mjs).
- * - A job that takes longer than the timeout (30 s by default) rejects with a 503
- *   and the worker is recycled: terminated, and a fresh one started on the next read.
- *   A native query that is already running cannot be interrupted, so the old thread
- *   may keep running until that query returns; the main thread is free either way.
- * - A crashed worker is restarted at once. After `maxCrashes` crashes within the
- *   window, every read falls back to the main thread, and that is logged once.
+ *   It keeps a read-only connection per database file (dashboard-reader-worker.mjs).
+ * - One job at a time goes to the worker; the others wait in a queue. Each read has
+ *   one time budget (30 s by default): it covers the wait for a worker, and then the
+ *   run itself, which starts when the worker reports that it has begun the read. So
+ *   waiting behind another read, or the worker's own start-up, is not charged to the
+ *   run. A read that exceeds its budget in the queue fails with a 503, and nothing
+ *   running is affected.
+ * - A read that runs past its budget fails with a 503 and the worker is recycled:
+ *   terminated, and queued reads go on to the next worker. No new worker starts until the
+ *   terminated one has exited: a native query that is already running cannot be
+ *   interrupted, so the old thread may still be busy for a while, and at most one such
+ *   thread exists at a time.
+ * - A crashed worker is restarted at once. After `maxCrashes` crashes within the window,
+ *   reads fall back to the main thread for `fallbackMs`, and that is logged. Then the
+ *   worker is tried again, with a log line.
  */
 import { Worker } from "node:worker_threads";
 import { READ_OPS } from "./dashboard-reads.mjs";
@@ -18,6 +26,7 @@ export const DASHBOARD_READ_TIMEOUT_MS = 30_000;
 export const DASHBOARD_READER_HEAP_MB = 128;
 export const DASHBOARD_READER_MAX_CRASHES = 3;
 export const DASHBOARD_READER_CRASH_WINDOW_MS = 60_000;
+export const DASHBOARD_READER_FALLBACK_MS = 10 * 60_000;
 
 const WORKER_URL = new URL("./dashboard-reader-worker.mjs", import.meta.url);
 
@@ -35,19 +44,50 @@ export function createDashboardReader({
 	heapMb = DASHBOARD_READER_HEAP_MB,
 	maxCrashes = DASHBOARD_READER_MAX_CRASHES,
 	crashWindowMs = DASHBOARD_READER_CRASH_WINDOW_MS,
+	fallbackMs = DASHBOARD_READER_FALLBACK_MS,
 	allowTestHooks = false,
+	now = () => Date.now(),
 } = {}) {
-	let current = null; // the live worker slot: { worker, pending, ready, retired }
+	let current = null; // the live worker: { worker, ready, running, retired }
+	let retiring = null; // a terminated worker that may still be busy
+	const waiting = []; // reads not yet sent to a worker, oldest first
 	let seq = 0;
 	let fallback = false;
+	let fallbackUntil = 0;
 	let closed = false;
 	let announced = false;
 	const crashTimes = [];
 	const counters = { starts: 0, crashes: 0, timeouts: 0, workerReads: 0, mainReads: 0 };
 
+	/** (Re)arms a read's budget; `expire` runs if it is not settled in time. */
+	function arm(job, expire) {
+		clearTimeout(job.timer);
+		job.timer = setTimeout(expire, jobTimeoutMs);
+	}
+
+	/** Ends one read: its promise settles and its budget stops. */
+	function settle(job, error, value) {
+		clearTimeout(job.timer);
+		if (error) {
+			job.reject(error);
+			return;
+		}
+		counters.workerReads += 1;
+		job.resolve({ value, reader: "worker" });
+	}
+
+	function runOnMain(op, args) {
+		counters.mainReads += 1;
+		try {
+			return Promise.resolve({ value: READ_OPS[op](args), reader: "main" });
+		} catch (err) {
+			return Promise.reject(err);
+		}
+	}
+
 	function start() {
 		counters.starts += 1;
-		const slot = { worker: null, pending: new Map(), ready: false, retired: false };
+		const slot = { worker: null, ready: false, running: null, retired: false };
 		slot.worker = new Worker(WORKER_URL, { workerData: { allowTestHooks }, resourceLimits: { maxOldGenerationSizeMb: heapMb } });
 		slot.worker.unref();
 		slot.worker.on("message", (msg) => {
@@ -60,83 +100,126 @@ export function createDashboardReader({
 				}
 				return;
 			}
-			const job = slot.pending.get(msg.id);
-			if (!job) return;
-			slot.pending.delete(msg.id);
-			if (msg.ok) job.resolve(msg.value);
-			else job.reject(Object.assign(new Error(msg.error?.message ?? "read failed"), { code: msg.error?.code ?? null }));
+			const job = slot.running;
+			if (!job || job.id !== msg.id) return;
+			if (msg.type === "started") {
+				arm(job, () => onTimeout(slot, job));
+				return;
+			}
+			slot.running = null;
+			if (msg.ok) settle(job, null, msg.value);
+			else settle(job, Object.assign(new Error(msg.error?.message ?? "read failed"), { code: msg.error?.code ?? null }));
+			dispatch();
 		});
 		slot.worker.on("error", (err) => died(slot, `error: ${err?.message ?? err}`));
-		slot.worker.on("exit", (code) => died(slot, `exit code ${code}`));
+		slot.worker.on("exit", (code) => {
+			if (retiring === slot) {
+				retiring = null;
+				dispatch();
+				return;
+			}
+			died(slot, `exit code ${code}`);
+		});
 		current = slot;
 		return slot;
 	}
 
-	/** A worker ended on its own: reject its jobs, count the crash, restart or fall back. */
+	/** A worker ended on its own: fail its running read, count the crash, restart or fall back. */
 	function died(slot, reason) {
 		if (slot.retired) return;
 		slot.retired = true;
 		if (current === slot) current = null;
 		counters.crashes += 1;
-		for (const job of slot.pending.values()) job.reject(readerError("worker_crashed", `dashboard reader crashed (${reason})`, 503));
-		slot.pending.clear();
-		const now = Date.now();
-		crashTimes.push(now);
-		while (crashTimes.length > 0 && now - crashTimes[0] > crashWindowMs) crashTimes.shift();
+		const job = slot.running;
+		slot.running = null;
+		if (job) settle(job, readerError("worker_crashed", `dashboard reader crashed (${reason})`, 503));
+		const at = now();
+		crashTimes.push(at);
+		while (crashTimes.length > 0 && at - crashTimes[0] > crashWindowMs) crashTimes.shift();
 		if (crashTimes.length >= maxCrashes) {
 			fallback = true;
+			fallbackUntil = at + fallbackMs;
 			log(
 				`dashboard reads: worker thread crashed ${crashTimes.length} times within ${Math.round(crashWindowMs / 1000)} s (${reason}); falling back to the main thread`,
 			);
+			drainToMain();
 			return;
 		}
 		log(`dashboard reads: worker thread crashed (${reason}); restarting it`);
-		if (!closed) start();
+		dispatch();
 	}
 
-	/** Stops a worker we are giving up on (timeout or close). Its pending jobs fail with 503. */
+	/**
+	 * Stops a worker we are giving up on. Its running read fails with a 503. Queued reads
+	 * wait for the next worker and get a fresh budget, since the one they waited for is gone.
+	 */
 	function recycle(slot, reason) {
 		slot.retired = true;
 		if (current === slot) current = null;
-		for (const job of slot.pending.values()) job.reject(readerError("worker_recycled", `dashboard reader recycled (${reason})`, 503));
-		slot.pending.clear();
+		retiring = slot;
+		const job = slot.running;
+		slot.running = null;
+		if (job) settle(job, readerError("worker_recycled", `dashboard reader recycled (${reason})`, 503));
+		for (const queued of waiting) arm(queued, () => expire(queued));
 		slot.worker.terminate().catch(() => {});
 	}
 
-	function runOnMain(op, args) {
-		counters.mainReads += 1;
-		try {
-			return Promise.resolve({ value: READ_OPS[op](args), reader: "main" });
-		} catch (err) {
-			return Promise.reject(err);
+	function onTimeout(slot, job) {
+		if (slot.running !== job) return;
+		slot.running = null;
+		counters.timeouts += 1;
+		settle(job, readerError("dashboard_read_timeout", `dashboard read "${job.op}" took longer than ${jobTimeoutMs} ms`, 503));
+		recycle(slot, "timeout");
+	}
+
+	/** A read's budget ran out: in the queue it is a 503 for that read only; on a worker it is a timeout. */
+	function expire(job) {
+		if (job.slot) {
+			if (job.slot.running === job) onTimeout(job.slot, job);
+			return;
+		}
+		const at = waiting.indexOf(job);
+		if (at >= 0) waiting.splice(at, 1);
+		job.reject(readerError("dashboard_reader_busy", `dashboard read "${job.op}" waited longer than ${jobTimeoutMs} ms for the reader thread`, 503));
+	}
+
+	/** Sends the next queued read to the worker, if the worker is free and no old thread is still busy. */
+	function dispatch() {
+		if (closed || retiring || waiting.length === 0) return;
+		if (fallback) {
+			drainToMain();
+			return;
+		}
+		const slot = current ?? start();
+		if (slot.running) return;
+		const job = waiting.shift();
+		job.slot = slot;
+		slot.running = job;
+		slot.worker.postMessage({ id: job.id, op: job.op, dbPath: job.dbPath, args: job.args });
+	}
+
+	/** Reads waiting for a worker run on the main thread instead (fallback). */
+	function drainToMain() {
+		for (const job of waiting.splice(0)) {
+			clearTimeout(job.timer);
+			runOnMain(job.op, job.args).then(job.resolve, job.reject);
 		}
 	}
 
 	/** Runs one read for the current organization; `dbPath` is that org's database file. */
 	function read(op, dbPath, args) {
 		if (closed) return Promise.reject(readerError("reader_closed", "dashboard reader is closed", 503));
-		if (fallback) return runOnMain(op, args);
-		const slot = current ?? start();
-		const id = ++seq;
+		if (fallback) {
+			if (now() < fallbackUntil) return runOnMain(op, args);
+			fallback = false;
+			crashTimes.length = 0;
+			log("dashboard reads: fallback window over; trying the worker thread again");
+		}
 		return new Promise((resolve, reject) => {
-			const timer = setTimeout(() => {
-				slot.pending.delete(id);
-				counters.timeouts += 1;
-				reject(readerError("dashboard_read_timeout", `dashboard read "${op}" took longer than ${jobTimeoutMs} ms`, 503));
-				recycle(slot, "timeout");
-			}, jobTimeoutMs);
-			slot.pending.set(id, {
-				resolve: (value) => {
-					clearTimeout(timer);
-					counters.workerReads += 1;
-					resolve({ value, reader: "worker" });
-				},
-				reject: (err) => {
-					clearTimeout(timer);
-					reject(err);
-				},
-			});
-			slot.worker.postMessage({ id, op, dbPath, args });
+			const job = { id: ++seq, op, dbPath, args, resolve, reject, timer: null, slot: null };
+			arm(job, () => expire(job));
+			waiting.push(job);
+			dispatch();
 		});
 	}
 
@@ -144,6 +227,9 @@ export function createDashboardReader({
 		return {
 			...counters,
 			fallback,
+			fallbackUntil,
+			queued: waiting.length,
+			retiring: Boolean(retiring),
 			ready: Boolean(current?.ready),
 			heapMb,
 			crashesInWindow: crashTimes.length,
@@ -152,6 +238,10 @@ export function createDashboardReader({
 
 	function close() {
 		closed = true;
+		for (const job of waiting.splice(0)) {
+			clearTimeout(job.timer);
+			job.reject(readerError("reader_closed", "dashboard reader is closed", 503));
+		}
 		if (current) recycle(current, "closed");
 	}
 
