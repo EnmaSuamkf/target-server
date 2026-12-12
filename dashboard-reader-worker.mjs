@@ -61,6 +61,11 @@ function burn(ms) {
 
 const TEST_OPS = {
 	__sleep: (args) => burn(args.ms),
+	// One uninterruptible wait for the whole time, as a native query is: terminate() cannot end it early.
+	__block: (args) => {
+		Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, args.ms);
+		return { blocked: args.ms };
+	},
 	// Ends this worker thread before it replies, as a native crash would.
 	__crash: () => process.exit(3),
 };

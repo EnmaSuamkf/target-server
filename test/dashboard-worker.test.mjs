@@ -295,3 +295,26 @@ test("the fallback to the main thread ends after its window, and the worker is t
 		reader.close();
 	}
 });
+
+test("while a terminated worker is still busy, no replacement starts; the queued read runs once it has exited", async () => {
+	const reader = createDashboardReader({ log: () => {}, allowTestHooks: true, jobTimeoutMs: 600 });
+	try {
+		// The worker is up first, so the blocking read's budget is not spent on start-up.
+		while (!reader.stats().ready) await new Promise((resolve) => setTimeout(resolve, 10));
+		// One uninterruptible wait longer than the budget: the read times out while the worker is still inside it.
+		const blocked = reader.read("__block", dbPath, { ms: 800 });
+		await assert.rejects(blocked, (err) => err.code === "dashboard_read_timeout" && err.statusCode === 503);
+		assert.equal(reader.stats().retiring, true, "the terminated worker is not marked as retiring");
+		// A read that arrives now must wait for the terminated worker to exit; no replacement may start meanwhile.
+		const queued = reader.read("stats", dbPath, {});
+		assert.equal(reader.stats().starts, 1, "a replacement started while the terminated worker was still busy");
+		const next = await queued;
+		assert.equal(next.reader, "worker");
+		assert.deepEqual(normalize(next.value), normalize(direct("stats", {})));
+		assert.equal(reader.stats().retiring, false, "the terminated worker has exited");
+		assert.equal(reader.stats().starts, 2, "the queued read did not run on a replacement started after the exit");
+		assert.equal(reader.stats().timeouts, 1);
+	} finally {
+		reader.close();
+	}
+});
