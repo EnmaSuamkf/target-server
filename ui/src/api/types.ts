@@ -242,6 +242,8 @@ export interface UsageSession {
 	contextTokens: number;
 	contextWindow: number;
 	contextPct: number;
+	contextEstimated?: boolean;
+	reasoningTokens?: number;
 	model: string | null;
 	turns: number;
 	includesSubagents: boolean;

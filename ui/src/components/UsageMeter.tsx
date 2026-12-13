@@ -43,7 +43,7 @@ export function UsageMeter({ usage }: { usage: UsageSession }) {
 							: "no model reported — this session's hub predates the context readout"
 					}
 				>
-					{hasContext ? `Context ${compactNumber(usage.contextTokens)} / ${compactNumber(usage.contextWindow)}` : "Context not reported"}
+					{hasContext ? `Context ${usage.contextEstimated ? "≈" : ""}${compactNumber(usage.contextTokens)} / ${compactNumber(usage.contextWindow)}` : "Context not reported"}
 				</span>
 				{hasContext ? <span className="usage__pct mono">{`${pct.toFixed(1)}%`}</span> : null}
 			</div>

@@ -49,7 +49,7 @@ const RECOVERY_MODEL = Joi.string().trim().max(200).allow("", null);
 // Standalone steps (standalone.mjs): the four settings a step may have of its
 // own. Null = inherited from the workflow. The hub has the last word on each of
 // them: these lists only answer a value that could never be right at once.
-const STANDALONE_RUNNER = Joi.string().valid("claude", "free-code", "cursor", "copilot").allow(null);
+const STANDALONE_RUNNER = Joi.string().valid("claude", "free-code", "cursor", "copilot", "codex").allow(null);
 const STANDALONE_MODEL = Joi.string().trim().min(1).max(200).allow(null);
 const STANDALONE_PERMISSION_MODE = Joi.string()
 	.valid("readOnly", "acceptEdits", "auto", "manual", "dontAsk", "plan", "bypassPermissions")
@@ -927,7 +927,7 @@ export const BLUEPRINTS = {
 		client_id: STRING.required(),
 		name: STRING.required(),
 		conversation_context: OPTIONAL_STRING.optional(),
-		agent: Joi.string().valid("claude", "free-code", "cursor", "copilot").optional(),
+		agent: Joi.string().valid("claude", "free-code", "cursor", "copilot", "codex").optional(),
 		template_id: STRING.optional(),
 		schedule: REMOTE_SCHEDULE.optional(),
 		// Failure recovery: the workflow's recovery model, sent on workflow.create

@@ -6,6 +6,14 @@ hub) and visualises workflows, steps, token usage and errors.
 
 Wire contract it implements: `docs/report-server.es.html` §7 in the target repo.
 
+## Codex workflows
+
+Select a connected client that advertises `codex` as installed. The client
+runs remote workflows in Docker. Its bridge must include `spawn:codex`.
+The dashboard groups usage by thread and displays standalone sessions separately.
+The context meter uses the main thread. The total includes all sessions.
+See the [integration report](QA/codex/report.html).
+
 ## Requirements
 
 - Node.js **≥ 24** (see `.nvmrc`). The server uses **two runtime dependencies**
@@ -474,7 +482,7 @@ All `GET /api/*` routes below require a session unless noted.
 - `GET /api/instances` — the reporting fleet.
 - `GET /api/users` — distinct reporting users (instance display names) with event counts.
 - `GET /api/events?limit=&kind=&instance=&workflow=&user=&agent=&sandbox=&from=&to=` — recent events.
-  `agent` (runner: `claude`, `free-code`, `cursor`, `copilot`) and `sandbox` (`host`|`docker`) match the workflows
+  `agent` (runner: `claude`, `free-code`, `cursor`, `copilot`, `codex`) and `sandbox` (`host`|`docker`) match the workflows
   that reported those values in `workflow.created`/`workflow.updated`; instance-level events
   (heartbeats) belong to no workflow and drop out while either filter is on.
 - `GET /api/workflows?limit=&offset=&user=&instance=&agent=&sandbox=&from=&to=` — one aggregate row per workflow: name

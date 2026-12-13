@@ -58,6 +58,7 @@ const RUNNER_LABELS: Record<string, string> = {
 	claude: "Claude",
 	"free-code": "Free Code",
 	copilot: "GitHub Copilot",
+	codex: "OpenAI Codex",
 	cursor: "Cursor",
 };
 

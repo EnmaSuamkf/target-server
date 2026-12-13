@@ -1,0 +1,20 @@
+{
+  "planned": 3,
+  "executed": 3,
+  "passed": 3,
+  "failed": 0,
+  "cases": [
+    {
+      "id": "C1",
+      "passed": true
+    },
+    {
+      "id": "C2",
+      "passed": true
+    },
+    {
+      "id": "C3",
+      "passed": true
+    }
+  ]
+}
