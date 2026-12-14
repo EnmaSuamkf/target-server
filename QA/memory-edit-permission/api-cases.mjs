@@ -68,7 +68,7 @@ const MEMORY_GROUP = {
 };
 const CATALOG_SIZE = 61;
 
-/** The throwaway server runs on this machine: anything else, and the live hub and broker, is refused. */
+/** The throwaway server runs on this machine: anything else is refused, and so are the ports of the live hub, the live broker and a regular target-server. */
 function resolveBase(value) {
 	let url = null;
 	try {
@@ -77,7 +77,7 @@ function resolveBase(value) {
 		// Reported below.
 	}
 	const loopback = url?.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
-	if (!loopback || ["8890", "8893"].includes(url.port)) {
+	if (!loopback || ["8890", "8893", "8900"].includes(url.port)) {
 		console.error("api-cases.mjs: refusing to run: QA_BASE_URL must be the throwaway server on this machine, such as http://127.0.0.1:8990");
 		process.exit(2);
 	}
