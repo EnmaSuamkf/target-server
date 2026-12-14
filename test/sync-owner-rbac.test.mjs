@@ -152,3 +152,111 @@ test("linked register and heartbeat expose the owner's current role and refresh 
 	assert.equal(after.owner.id, owner.id);
 	assert.equal(device.scopes.includes("sync:write"), true);
 });
+
+const MEMORY_PERMISSION = {
+	id: "client.memory.edit",
+	label: "Edit workflow memory",
+	description: "Edit the workflow memory of a connected Target hub (Catalog → Memory and the MCP tool update_memory)",
+};
+
+function assertOwnerHasMemoryEdit(owner) {
+	assert.ok(owner.permissions.includes(MEMORY_PERMISSION.id), "owner.permissions lacks client.memory.edit");
+	const groups = owner.granted.groups.filter((group) => group.id === "client.memory");
+	assert.equal(groups.length, 1, "owner.granted lacks the client.memory group");
+	assert.equal(groups[0].scope, "client");
+	assert.equal(groups[0].label, "Workflow memory");
+	assert.equal(groups[0].description, "Edit the workflow memory on a connected Target hub");
+	assert.deepEqual(groups[0].permissions, [MEMORY_PERMISSION]);
+}
+
+function assertOwnerLacksMemoryEdit(owner) {
+	assert.equal(owner.permissions.includes(MEMORY_PERMISSION.id), false, "owner.permissions has client.memory.edit");
+	assert.equal(owner.granted.groups.some((group) => group.id === "client.memory"), false, "owner.granted has client.memory");
+	assert.equal(
+		owner.granted.groups.some((group) => group.permissions.some((permission) => permission.id === MEMORY_PERMISSION.id)),
+		false,
+	);
+	// The catalogue still lists it so the hub can show it as not granted.
+	assert.deepEqual(owner.catalog.groups.find((group) => group.id === "client.memory").permissions, [MEMORY_PERMISSION]);
+}
+
+async function signedSync(headers, route, body) {
+	const response = await fetch(`${base}/api/sync/${route}`, { method: "POST", headers, body: JSON.stringify(body) });
+	assert.equal(response.status, route === "register" ? 201 : 200);
+	return (await response.json()).owner;
+}
+
+test("a hub owned by the administrator receives client.memory.edit on register and heartbeat", async () => {
+	await login(base);
+	const adminUser = db.getAuthUserByEmail("admin@admin.com");
+	assert.equal(adminUser.role, db.ADMIN_ROLE_ID);
+	linkDevice({ requestId: "memory-admin", ownerUserId: adminUser.id, secret: "memory-admin-secret" });
+	const headers = { authorization: "Target-Device v1 dev-memory-admin.memory-admin-secret", "content-type": "application/json" };
+
+	const registered = await signedSync(headers, "register", { name: "Memory admin hub" });
+	assert.equal(registered.id, adminUser.id);
+	assert.deepEqual(registered.permissions, [...db.PERMISSIONS].sort());
+	assertOwnerHasMemoryEdit(registered);
+
+	const beat = await signedSync(headers, "heartbeat", { status: "idle" });
+	assert.equal(beat.id, adminUser.id);
+	assert.deepEqual(beat.permissions, [...db.PERMISSIONS].sort());
+	assertOwnerHasMemoryEdit(beat);
+	assert.deepEqual(beat.catalog, db.getPermissionCatalog());
+});
+
+test("a hub whose owner's role lacks client.memory.edit gets it only while the role holds it, without relinking", async () => {
+	const admin = await login(base);
+	const created = await fetch(`${base}/api/auth/roles`, {
+		method: "POST",
+		headers: { "content-type": "application/json", cookie: admin },
+		body: JSON.stringify({ name: "Memory-less hub owner", permissions: ["client.read", "devices.link"] }),
+	});
+	assert.equal(created.status, 201);
+	const role = (await created.json()).role;
+	const invited = await (
+		await fetch(`${base}/api/auth/users`, {
+			method: "POST",
+			headers: { "content-type": "application/json", cookie: admin },
+			body: JSON.stringify({ email: "memory-owner@example.com", role_id: role.id }),
+		})
+	).json();
+	const token = new URL(invited.invite.setupUrl).searchParams.get("token");
+	const setup = await fetch(`${base}/api/auth/setup`, {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({ token, password: "memory-owner-pass-12" }),
+	});
+	assert.equal(setup.status, 200);
+	const owner = (await setup.json()).user;
+
+	linkDevice({ requestId: "memory-owner", ownerUserId: owner.id, secret: "memory-owner-secret" });
+	const headers = { authorization: "Target-Device v1 dev-memory-owner.memory-owner-secret", "content-type": "application/json" };
+	const setRole = async (permissions) => {
+		const changed = await fetch(`${base}/api/auth/roles/${role.id}`, {
+			method: "PATCH",
+			headers: { "content-type": "application/json", cookie: admin },
+			body: JSON.stringify({ name: "Memory-less hub owner", permissions }),
+		});
+		assert.equal(changed.status, 200);
+	};
+
+	const registered = await signedSync(headers, "register", { name: "Memory owner hub" });
+	assertOwnerShape(registered, ["client.read", "devices.link"]);
+	assertOwnerLacksMemoryEdit(registered);
+	const firstBeat = await signedSync(headers, "heartbeat", { status: "idle" });
+	assertOwnerShape(firstBeat, ["client.read", "devices.link"]);
+	assertOwnerLacksMemoryEdit(firstBeat);
+
+	await setRole(["client.read", "devices.link", "client.memory.edit"]);
+	const grantedBeat = await signedSync(headers, "heartbeat", { status: "idle" });
+	assert.equal(grantedBeat.id, owner.id);
+	assertOwnerShape(grantedBeat, ["client.memory.edit", "client.read", "devices.link"]);
+	assertOwnerHasMemoryEdit(grantedBeat);
+
+	await setRole(["client.read", "devices.link"]);
+	const removedBeat = await signedSync(headers, "heartbeat", { status: "busy" });
+	assert.equal(removedBeat.id, owner.id);
+	assertOwnerShape(removedBeat, ["client.read", "devices.link"]);
+	assertOwnerLacksMemoryEdit(removedBeat);
+});

@@ -59,7 +59,7 @@ export function UsersPanel({ currentUser, catalog = null }: { currentUser: AuthU
 	const [googleAvailable, setGoogleAvailable] = useState(false);
 	const [allowPassword, setAllowPassword] = useState(true);
 	const [allowGoogle, setAllowGoogle] = useState(false);
-	const [roleDraft, setRoleDraft] = useState<{ id?: string; name: string; permissions: string[] } | null>(null);
+	const [roleDraft, setRoleDraft] = useState<{ id?: string; name: string; permissions: string[]; readOnly?: boolean } | null>(null);
 
 	const load = useCallback(async () => {
 		try {
@@ -132,7 +132,7 @@ export function UsersPanel({ currentUser, catalog = null }: { currentUser: AuthU
 	}
 
 	async function saveRole() {
-		if (!roleDraft) return;
+		if (!roleDraft || roleDraft.readOnly) return;
 		setBusy(true);
 		try {
 			const res = roleDraft.id
@@ -384,7 +384,7 @@ export function UsersPanel({ currentUser, catalog = null }: { currentUser: AuthU
 					<div className="users-role-row" key={role.id}>
 						<div><strong>{role.name}</strong>{role.isSystem ? " · System" : ""}<span className="panel-note"> · {role.userCount} users</span></div>
 						<div className="users-actions">
-							<button type="button" className="btn btn--sm" disabled={role.isSystem || busy} onClick={() => setRoleDraft({ id: role.id, name: role.name, permissions: role.permissions })}>Edit</button>
+							<button type="button" className="btn btn--sm" disabled={busy} onClick={() => setRoleDraft({ id: role.id, name: role.name, permissions: role.permissions, readOnly: role.isSystem })}>{role.isSystem ? "View" : "Edit"}</button>
 							<button type="button" className="btn btn--sm btn--ghost" disabled={role.isSystem || role.userCount > 0 || busy} onClick={() => void removeRole(role)}>Delete</button>
 						</div>
 					</div>
@@ -393,16 +393,20 @@ export function UsersPanel({ currentUser, catalog = null }: { currentUser: AuthU
 
 			{roleDraft ? (
 				<div className="users-confirm" role="dialog" aria-modal="true" aria-label="Role editor">
-					<h2>{roleDraft.id ? "Edit role" : "Create role"}</h2>
-					<input className="input" value={roleDraft.name} placeholder="Role name" onChange={(e) => setRoleDraft({ ...roleDraft, name: e.target.value })} />
+					<h2>{roleDraft.readOnly ? "View role" : roleDraft.id ? "Edit role" : "Create role"}</h2>
+					<input className="input" value={roleDraft.name} placeholder="Role name" readOnly={roleDraft.readOnly} onChange={(e) => setRoleDraft({ ...roleDraft, name: e.target.value })} />
+					{roleDraft.readOnly ? <p className="panel-note">System roles cannot be changed.</p> : null}
 					<RoleCatalogEditor
 						groups={resolvePermissionCatalog(roleCatalog ?? catalog)}
 						selected={roleDraft.permissions}
+						readOnly={roleDraft.readOnly ?? false}
 						onChange={(permissions) => setRoleDraft({ ...roleDraft, permissions })}
 					/>
 					<div className="users-confirm-actions">
-						<button type="button" className="btn" onClick={() => setRoleDraft(null)}>Cancel</button>
-						<button type="button" className="btn btn--on" disabled={busy || !roleDraft.name.trim()} onClick={() => void saveRole()}>Save role</button>
+						<button type="button" className="btn" onClick={() => setRoleDraft(null)}>{roleDraft.readOnly ? "Close" : "Cancel"}</button>
+						{roleDraft.readOnly ? null : (
+							<button type="button" className="btn btn--on" disabled={busy || !roleDraft.name.trim()} onClick={() => void saveRole()}>Save role</button>
+						)}
 					</div>
 				</div>
 			) : null}
@@ -450,12 +454,15 @@ function toggleIds(selected: string[], ids: string[], checked: boolean) {
 function RoleCatalogEditor({
 	groups,
 	selected,
+	readOnly = false,
 	onChange,
 }: {
 	groups: PermissionCatalogGroup[];
 	selected: string[];
+	readOnly?: boolean;
 	onChange: (permissions: string[]) => void;
 }) {
+	const checkClass = readOnly ? "users-check users-check--disabled" : "users-check";
 	return (
 		<div className="users-permissions">
 			{ROLE_SCOPES.map((scope) => {
@@ -471,10 +478,11 @@ function RoleCatalogEditor({
 							const some = chosen > 0 && !all;
 							return (
 								<div className="users-perm-group" key={group.id}>
-									<label className="users-check users-perm-group__all">
+									<label className={`${checkClass} users-perm-group__all`}>
 										<input
 											type="checkbox"
 											checked={all}
+											disabled={readOnly}
 											ref={(el) => {
 												if (el) el.indeterminate = some;
 											}}
@@ -487,10 +495,11 @@ function RoleCatalogEditor({
 									</label>
 									<div className="users-perm-group__list">
 										{group.permissions.map((permission) => (
-											<label className="users-check" key={permission.id}>
+											<label className={checkClass} key={permission.id}>
 												<input
 													type="checkbox"
 													checked={selected.includes(permission.id)}
+													disabled={readOnly}
 													onChange={(e) => onChange(toggleIds(selected, [permission.id], e.target.checked))}
 												/>
 												<span>

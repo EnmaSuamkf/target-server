@@ -13,6 +13,39 @@ test("role editor groups catalog by Server and Client with select-all", () => {
 	assert.doesNotMatch(source, /catalogPermissionEntries/);
 });
 
+test("the fallback catalog has client.memory.edit right after the client.pipelines entries", () => {
+	const source = read("../ui/src/api/permissions.ts");
+	const entries = [...source.matchAll(/\{ id: "([^"]+)", label: "([^"]+)", description: "([^"]+)" \}/g)].map(
+		([, id, label, description]) => ({ id, label, description }),
+	);
+	const at = entries.findIndex((entry) => entry.id === "client.memory.edit");
+	assert.deepEqual(entries[at], {
+		id: "client.memory.edit",
+		label: "Edit workflow memory",
+		description: "Edit the workflow memory of a connected Target hub (Catalog → Memory and the MCP tool update_memory).",
+	});
+	assert.equal(entries[at - 1].id, "client.pipelines.sync");
+});
+
+test("the role editor renders whatever groups the catalog sends, with no list of its own", () => {
+	const source = read("../ui/src/components/UsersPanel.tsx");
+	assert.match(source, /groups=\{resolvePermissionCatalog\(roleCatalog \?\? catalog\)\}/);
+	assert.match(source, /groups\.filter\(\(group\) => group\.scope === scope\.id\)/);
+	for (const field of ["group.label", "group.description", "permission.label", "permission.description"]) {
+		assert.ok(source.includes(`{${field}}`), field);
+	}
+	assert.doesNotMatch(source, /"(client|server)\.[a-z-]+/);
+});
+
+test("system roles open read-only, so Administrator's permissions can be seen but not changed", () => {
+	const source = read("../ui/src/components/UsersPanel.tsx");
+	assert.match(source, /readOnly: role\.isSystem/);
+	assert.match(source, /\{role\.isSystem \? "View" : "Edit"\}/);
+	assert.match(source, /if \(!roleDraft \|\| roleDraft\.readOnly\) return;/);
+	assert.match(source, /\{roleDraft\.readOnly \? null : \(\s*<button[^\n]*Save role<\/button>/);
+	assert.equal(source.match(/disabled=\{readOnly\}/g)?.length, 2, "group and permission checkboxes");
+});
+
 test("remote workflow actions are independently gated", () => {
 	const app = read("../ui/src/App.tsx");
 	assert.match(app, /activity\.read/);

@@ -248,6 +248,38 @@ test("a read waiting behind another read is not charged for that wait", async ()
 	}
 });
 
+test("a worker slower to start than a read's budget is not charged to the reads waiting for it", async () => {
+	const reader = createDashboardReader({ log: () => {}, allowTestHooks: true, jobTimeoutMs: 500, testStartDelayMs: 1000 });
+	try {
+		// The first read is already with the starting worker; the second waits in the queue.
+		const reads = await Promise.all([reader.read("stats", dbPath, {}), reader.read("stats", dbPath, {})]);
+		for (const { value, reader: by } of reads) {
+			assert.equal(by, "worker");
+			assert.deepEqual(normalize(value), normalize(direct("stats", {})));
+		}
+		assert.equal(reader.stats().starts, 1, "the starting worker was recycled");
+		assert.equal(reader.stats().timeouts, 0);
+	} finally {
+		reader.close();
+	}
+});
+
+test("a worker that does not start within the start-up budget answers 503 and is recycled", async () => {
+	const reader = createDashboardReader({ log: () => {}, allowTestHooks: true, startTimeoutMs: 200, testStartDelayMs: 5000 });
+	try {
+		const started = Date.now();
+		await assert.rejects(
+			reader.read("stats", dbPath, {}),
+			(err) => err.code === "dashboard_read_timeout" && err.statusCode === 503 && /did not start within 200 ms/.test(err.message),
+		);
+		assert.ok(Date.now() - started < 4000, "the read must not wait for the slow start");
+		assert.equal(reader.stats().timeouts, 1);
+		assert.equal(reader.stats().ready, false);
+	} finally {
+		reader.close();
+	}
+});
+
 test("a timeout fails the read that ran long and recycles the worker; a read that waited past its budget fails alone", async () => {
 	const reader = createDashboardReader({ log: () => {}, allowTestHooks: true, jobTimeoutMs: 800 });
 	try {
