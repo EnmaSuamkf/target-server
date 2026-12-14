@@ -270,11 +270,28 @@ test("a worker that does not start within the start-up budget answers 503 and is
 		const started = Date.now();
 		await assert.rejects(
 			reader.read("stats", dbPath, {}),
-			(err) => err.code === "dashboard_read_timeout" && err.statusCode === 503 && /did not start within 200 ms/.test(err.message),
+			(err) => err.code === "dashboard_read_timeout" && err.statusCode === 503 && /none was ready after/.test(err.message),
 		);
 		assert.ok(Date.now() - started < 4000, "the read must not wait for the slow start");
 		assert.equal(reader.stats().timeouts, 1);
 		assert.equal(reader.stats().ready, false);
+	} finally {
+		reader.close();
+	}
+});
+
+test("a queued read waits at most its own budget plus one start-up budget, however often its wait restarts", async () => {
+	// The last read meets three waits: behind a read that times out (950 ms), for a slow start (900 ms) and
+	// behind another read (900 ms). Each one fits its budget, but together they pass the limit of 1000 + 1200 ms.
+	const reader = createDashboardReader({ log: () => {}, allowTestHooks: true, jobTimeoutMs: 1000, startTimeoutMs: 1200, testStartDelayMs: 900 });
+	try {
+		await waitFor(() => reader.stats().ready);
+		const slow = assert.rejects(reader.read("__sleep", dbPath, { ms: 5000 }), (err) => err.code === "dashboard_read_timeout");
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		// How this one ends does not matter: it only has to be ahead in the queue.
+		const ahead = reader.read("__sleep", dbPath, { ms: 900 }).catch(() => {});
+		await assert.rejects(reader.read("stats", dbPath, {}), (err) => err.statusCode === 503);
+		await Promise.all([slow, ahead]);
 	} finally {
 		reader.close();
 	}

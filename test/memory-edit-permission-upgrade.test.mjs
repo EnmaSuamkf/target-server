@@ -9,6 +9,8 @@ import { DatabaseSync } from "node:sqlite";
  * A database created before client.memory.edit existed upgrades by itself on
  * boot: the auth_role_permissions CHECK is rebuilt, the administrator gains the
  * new id, and every custom role, user and role assignment survives unchanged.
+ * Ids added to the catalogue later are new to this database too, so nothing here
+ * depends on how many there are.
  */
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "target-memory-upgrade-"));
@@ -105,10 +107,13 @@ db.createAuthUser({ email: "upgrade-none@example.test", roleId: db.NONE_ROLE_ID 
 db.closeOrgDbByPath(dbPath);
 
 // 2. Put the RBAC tables back in the state main left them in: the CHECK lists the
-//    60 old ids only and the administrator does not hold client.memory.edit.
+//    60 old ids only and the administrator holds no other id.
 const raw = new DatabaseSync(dbPath);
 raw.exec("BEGIN IMMEDIATE");
-const keptRows = raw.prepare("SELECT role_id, permission FROM auth_role_permissions WHERE permission != ?").all(NEW_ID);
+const keptRows = raw
+	.prepare("SELECT role_id, permission FROM auth_role_permissions")
+	.all()
+	.filter((row) => PRE_CHANGE_PERMISSIONS.includes(row.permission));
 raw.exec(`
 	DROP TABLE auth_role_permissions;
 	CREATE TABLE auth_role_permissions (
@@ -170,13 +175,10 @@ test("the fixture is the pre-change state: old CHECK without the id and an admin
 	assert.equal(before.users.length >= 5, true);
 });
 
-test("the catalogue only adds client.memory.edit: no pre-change id was renamed or removed", () => {
+test("the catalogue adds client.memory.edit: no pre-change id was renamed or removed", () => {
 	for (const id of PRE_CHANGE_PERMISSIONS) assert.ok(db.PERMISSIONS.includes(id), `${id} was removed or renamed`);
-	assert.deepEqual(
-		db.PERMISSIONS.filter((id) => !PRE_CHANGE_PERMISSIONS.includes(id)),
-		[NEW_ID],
-	);
-	assert.equal(db.PERMISSIONS.length, 61);
+	assert.equal(PRE_CHANGE_PERMISSIONS.includes(NEW_ID), false);
+	assert.ok(db.PERMISSIONS.includes(NEW_ID));
 });
 
 test("after boot the CHECK accepts client.memory.edit and the administrator holds it", () => {
@@ -186,7 +188,6 @@ test("after boot the CHECK accepts client.memory.edit and the administrator hold
 	const admin = db.getRoleById(db.ADMIN_ROLE_ID);
 	assert.ok(admin.permissions.includes(NEW_ID));
 	assert.deepEqual(admin.permissions, [...db.PERMISSIONS].sort());
-	assert.equal(admin.permissions.length, 61);
 	// The administrator is the only role that received it.
 	assert.deepEqual(
 		db
@@ -197,7 +198,8 @@ test("after boot the CHECK accepts client.memory.edit and the administrator hold
 		[db.ADMIN_ROLE_ID],
 	);
 	const total = db.open().prepare("SELECT COUNT(*) AS n FROM auth_role_permissions").get().n;
-	assert.equal(total, before.rowCount + 1);
+	// Only the administrator gained rows: one per id that is new since the old database.
+	assert.equal(total, before.rowCount + db.PERMISSIONS.length - PRE_CHANGE_PERMISSIONS.length);
 });
 
 test("after boot custom roles and the none role keep exactly the permissions they had", () => {
