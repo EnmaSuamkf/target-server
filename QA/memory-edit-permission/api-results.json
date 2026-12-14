@@ -1,0 +1,1392 @@
+{
+  "suite": "memory-edit-permission C1-C5",
+  "baseUrl": "http://127.0.0.1:8990",
+  "startedAt": "2026-12-14T16:33:26.130Z",
+  "finishedAt": "2026-12-14T16:33:26.591Z",
+  "summary": {
+    "planned": 5,
+    "passed": 5,
+    "failed": 0
+  },
+  "cases": [
+    {
+      "id": "C1",
+      "title": "the catalog lists client.memory.edit in its own group",
+      "result": "pass",
+      "ms": 60,
+      "checks": [
+        {
+          "name": "GET /api/auth/roles answers 200",
+          "ok": true
+        },
+        {
+          "name": "GET /api/auth/roles: carries a catalog",
+          "ok": true
+        },
+        {
+          "name": "GET /api/auth/roles: client.memory.edit is listed exactly once",
+          "ok": true
+        },
+        {
+          "name": "GET /api/auth/roles: group client.memory has the contract's texts and scope and only that permission",
+          "ok": true
+        },
+        {
+          "name": "GET /api/auth/roles: client.memory comes right after client.pipelines",
+          "ok": true
+        },
+        {
+          "name": "GET /api/auth/roles: the catalog has 61 permission ids",
+          "ok": true
+        },
+        {
+          "name": "login response: carries a catalog",
+          "ok": true
+        },
+        {
+          "name": "login response: client.memory.edit is listed exactly once",
+          "ok": true
+        },
+        {
+          "name": "login response: group client.memory has the contract's texts and scope and only that permission",
+          "ok": true
+        },
+        {
+          "name": "login response: client.memory comes right after client.pipelines",
+          "ok": true
+        },
+        {
+          "name": "login response: the catalog has 61 permission ids",
+          "ok": true
+        },
+        {
+          "name": "GET /api/auth/me answers 200",
+          "ok": true
+        },
+        {
+          "name": "session response: carries a catalog",
+          "ok": true
+        },
+        {
+          "name": "session response: client.memory.edit is listed exactly once",
+          "ok": true
+        },
+        {
+          "name": "session response: group client.memory has the contract's texts and scope and only that permission",
+          "ok": true
+        },
+        {
+          "name": "session response: client.memory comes right after client.pipelines",
+          "ok": true
+        },
+        {
+          "name": "session response: the catalog has 61 permission ids",
+          "ok": true
+        }
+      ],
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/api/auth/roles"
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "catalog": {
+                "permission_ids": 61,
+                "group_ids": [
+                  "server.activity",
+                  "server.users",
+                  "server.devices",
+                  "server.templates",
+                  "server.tcp",
+                  "server.rci",
+                  "server.pricing",
+                  "server.telemetry",
+                  "client.remote",
+                  "client.workflows",
+                  "client.templates",
+                  "client.tcp",
+                  "client.rci",
+                  "client.pipelines",
+                  "client.memory"
+                ],
+                "client_memory": {
+                  "id": "client.memory",
+                  "scope": "client",
+                  "label": "Workflow memory",
+                  "description": "Edit the workflow memory on a connected Target hub",
+                  "permissions": [
+                    {
+                      "id": "client.memory.edit",
+                      "label": "Edit workflow memory",
+                      "description": "Edit the workflow memory of a connected Target hub (Catalog → Memory and the MCP tool update_memory)"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/auth/login",
+            "body": {
+              "email": "admin@admin.com",
+              "password": "<redacted>"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "catalog": {
+                "permission_ids": 61,
+                "group_ids": [
+                  "server.activity",
+                  "server.users",
+                  "server.devices",
+                  "server.templates",
+                  "server.tcp",
+                  "server.rci",
+                  "server.pricing",
+                  "server.telemetry",
+                  "client.remote",
+                  "client.workflows",
+                  "client.templates",
+                  "client.tcp",
+                  "client.rci",
+                  "client.pipelines",
+                  "client.memory"
+                ],
+                "client_memory": {
+                  "id": "client.memory",
+                  "scope": "client",
+                  "label": "Workflow memory",
+                  "description": "Edit the workflow memory on a connected Target hub",
+                  "permissions": [
+                    {
+                      "id": "client.memory.edit",
+                      "label": "Edit workflow memory",
+                      "description": "Edit the workflow memory of a connected Target hub (Catalog → Memory and the MCP tool update_memory)"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/api/auth/me"
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "catalog": {
+                "permission_ids": 61,
+                "group_ids": [
+                  "server.activity",
+                  "server.users",
+                  "server.devices",
+                  "server.templates",
+                  "server.tcp",
+                  "server.rci",
+                  "server.pricing",
+                  "server.telemetry",
+                  "client.remote",
+                  "client.workflows",
+                  "client.templates",
+                  "client.tcp",
+                  "client.rci",
+                  "client.pipelines",
+                  "client.memory"
+                ],
+                "client_memory": {
+                  "id": "client.memory",
+                  "scope": "client",
+                  "label": "Workflow memory",
+                  "description": "Edit the workflow memory on a connected Target hub",
+                  "permissions": [
+                    {
+                      "id": "client.memory.edit",
+                      "label": "Edit workflow memory",
+                      "description": "Edit the workflow memory of a connected Target hub (Catalog → Memory and the MCP tool update_memory)"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "C2",
+      "title": "the administrator role holds client.memory.edit and the whole catalog",
+      "result": "pass",
+      "ms": 4,
+      "checks": [
+        {
+          "name": "GET /api/auth/roles answers 200",
+          "ok": true
+        },
+        {
+          "name": "the administrator role exists",
+          "ok": true
+        },
+        {
+          "name": "the administrator role has client.memory.edit",
+          "ok": true
+        },
+        {
+          "name": "its permission count equals the catalog size",
+          "ok": true
+        },
+        {
+          "name": "it has every catalog permission",
+          "ok": true
+        }
+      ],
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/api/auth/roles"
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "role": {
+                "id": "admin",
+                "name": "Administrator",
+                "isSystem": true,
+                "permissions": "61 ids"
+              },
+              "catalog": {
+                "permission_ids": 61
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "C3",
+      "title": "a custom role can gain and lose client.memory.edit, and unknown ids are refused",
+      "result": "pass",
+      "ms": 29,
+      "checks": [
+        {
+          "name": "POST /api/auth/roles answers 201",
+          "ok": true
+        },
+        {
+          "name": "GET /api/auth/roles answers 200",
+          "ok": true
+        },
+        {
+          "name": "created with both permissions",
+          "ok": true
+        },
+        {
+          "name": "PATCH /api/auth/roles/e7c83787-30fa-42e3-9d0a-d685f5130402 answers 200",
+          "ok": true
+        },
+        {
+          "name": "GET /api/auth/roles answers 200",
+          "ok": true
+        },
+        {
+          "name": "client.memory.edit no longer reads back",
+          "ok": true
+        },
+        {
+          "name": "PATCH /api/auth/roles/e7c83787-30fa-42e3-9d0a-d685f5130402 answers 422",
+          "ok": true
+        },
+        {
+          "name": "the unknown id is refused with an error code",
+          "ok": true,
+          "detail": "invalid_permission"
+        },
+        {
+          "name": "GET /api/auth/roles answers 200",
+          "ok": true
+        },
+        {
+          "name": "the role is unchanged after the refusal",
+          "ok": true
+        },
+        {
+          "name": "DELETE /api/auth/roles/e7c83787-30fa-42e3-9d0a-d685f5130402 answers 204",
+          "ok": true
+        },
+        {
+          "name": "GET /api/auth/roles answers 200",
+          "ok": true
+        },
+        {
+          "name": "role QA-memory-editor is gone",
+          "ok": true
+        }
+      ],
+      "exchanges": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/auth/roles",
+            "body": {
+              "name": "QA-memory-editor",
+              "permissions": [
+                "client.read",
+                "client.memory.edit"
+              ]
+            }
+          },
+          "response": {
+            "status": 201,
+            "body": {
+              "role": {
+                "id": "e7c83787-30fa-42e3-9d0a-d685f5130402",
+                "name": "QA-memory-editor",
+                "permissions": [
+                  "client.memory.edit",
+                  "client.read"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/api/auth/roles"
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "role": {
+                "id": "e7c83787-30fa-42e3-9d0a-d685f5130402",
+                "name": "QA-memory-editor",
+                "permissions": [
+                  "client.memory.edit",
+                  "client.read"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/auth/roles/e7c83787-30fa-42e3-9d0a-d685f5130402",
+            "body": {
+              "name": "QA-memory-editor",
+              "permissions": [
+                "client.read"
+              ]
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "role": {
+                "id": "e7c83787-30fa-42e3-9d0a-d685f5130402",
+                "name": "QA-memory-editor",
+                "permissions": [
+                  "client.read"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/api/auth/roles"
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "role": {
+                "id": "e7c83787-30fa-42e3-9d0a-d685f5130402",
+                "name": "QA-memory-editor",
+                "permissions": [
+                  "client.read"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/auth/roles/e7c83787-30fa-42e3-9d0a-d685f5130402",
+            "body": {
+              "name": "QA-memory-editor",
+              "permissions": [
+                "client.read",
+                "client.memory.delete"
+              ]
+            }
+          },
+          "response": {
+            "status": 422,
+            "body": {
+              "error": "invalid_permission"
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/api/auth/roles"
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "role": {
+                "id": "e7c83787-30fa-42e3-9d0a-d685f5130402",
+                "name": "QA-memory-editor",
+                "permissions": [
+                  "client.read"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "DELETE",
+            "path": "/api/auth/roles/e7c83787-30fa-42e3-9d0a-d685f5130402"
+          },
+          "response": {
+            "status": 204,
+            "body": {}
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/api/auth/roles"
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "role": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "C4",
+      "title": "a hub owned by the administrator receives client.memory.edit",
+      "result": "pass",
+      "ms": 39,
+      "checks": [
+        {
+          "name": "POST /api/device-links/requests answers 201",
+          "ok": true
+        },
+        {
+          "name": "QA-hub-admin: the link request is pending",
+          "ok": true
+        },
+        {
+          "name": "QA-hub-admin: the hub receives a polling credential",
+          "ok": true
+        },
+        {
+          "name": "POST /api/device-links/requests/dlr_rj_VuwDkNFJNJa1bS3fo-FqiQOYcghWrP7X6O2EhMYA/poll answers 200",
+          "ok": true
+        },
+        {
+          "name": "QA-hub-admin: the hub polls pending",
+          "ok": true
+        },
+        {
+          "name": "POST /api/device-links/requests/dlr_rj_VuwDkNFJNJa1bS3fo-FqiQOYcghWrP7X6O2EhMYA/approve answers 200",
+          "ok": true
+        },
+        {
+          "name": "QA-hub-admin: the human approves it",
+          "ok": true
+        },
+        {
+          "name": "POST /api/device-links/requests/dlr_rj_VuwDkNFJNJa1bS3fo-FqiQOYcghWrP7X6O2EhMYA/poll answers 200",
+          "ok": true
+        },
+        {
+          "name": "QA-hub-admin: the hub polls approved",
+          "ok": true
+        },
+        {
+          "name": "POST /api/device-links/requests/dlr_rj_VuwDkNFJNJa1bS3fo-FqiQOYcghWrP7X6O2EhMYA/consume answers 201",
+          "ok": true
+        },
+        {
+          "name": "QA-hub-admin: the device is active",
+          "ok": true
+        },
+        {
+          "name": "QA-hub-admin: the hub receives its device secret",
+          "ok": true
+        },
+        {
+          "name": "POST /api/sync/register answers 201",
+          "ok": true
+        },
+        {
+          "name": "QA-hub-admin: registers as the linked device",
+          "ok": true
+        },
+        {
+          "name": "register: owner is the approver",
+          "ok": true
+        },
+        {
+          "name": "register: owner.permissions has client.memory.edit",
+          "ok": true
+        },
+        {
+          "name": "register: owner.granted has the group client.memory with exactly that permission",
+          "ok": true
+        },
+        {
+          "name": "POST /api/sync/heartbeat answers 200",
+          "ok": true
+        },
+        {
+          "name": "heartbeat: owner is the approver",
+          "ok": true
+        },
+        {
+          "name": "heartbeat: owner.permissions has client.memory.edit",
+          "ok": true
+        },
+        {
+          "name": "heartbeat: owner.granted has the group client.memory with exactly that permission",
+          "ok": true
+        },
+        {
+          "name": "POST /api/device-links/devices/dev_GTCVvpUkR7YYFVrd9QVym61NKaJcr7EZi3DTPGAAKJo/revoke answers 200",
+          "ok": true
+        },
+        {
+          "name": "QA-hub-admin: the device is revoked",
+          "ok": true
+        }
+      ],
+      "exchanges": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/device-links/requests",
+            "body": {
+              "contract_version": "device-link/v1",
+              "device_name": "QA-hub-admin",
+              "hub_version": "0.0.0-qa",
+              "public_key": {
+                "algorithm": "ed25519",
+                "value": "IwOkgjC1tAuaYwr_tmAlzoIjqtRIWlYMFTEkkPkNjD8"
+              },
+              "requested_scopes": [
+                "ingest:write",
+                "sync:write"
+              ]
+            }
+          },
+          "response": {
+            "status": 201,
+            "body": {
+              "request_id": "dlr_rj_VuwDkNFJNJa1bS3fo-FqiQOYcghWrP7X6O2EhMYA",
+              "state": "pending",
+              "expires_at": "2026-12-14T16:43:26.424Z"
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/device-links/requests/dlr_rj_VuwDkNFJNJa1bS3fo-FqiQOYcghWrP7X6O2EhMYA/poll",
+            "body": {}
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "state": "pending"
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/device-links/requests/dlr_rj_VuwDkNFJNJa1bS3fo-FqiQOYcghWrP7X6O2EhMYA/approve",
+            "body": {}
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "state": "approved",
+              "device": {
+                "name": "QA-hub-admin"
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/device-links/requests/dlr_rj_VuwDkNFJNJa1bS3fo-FqiQOYcghWrP7X6O2EhMYA/poll",
+            "body": {}
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "state": "approved"
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/device-links/requests/dlr_rj_VuwDkNFJNJa1bS3fo-FqiQOYcghWrP7X6O2EhMYA/consume",
+            "body": {}
+          },
+          "response": {
+            "status": 201,
+            "body": {
+              "device": {
+                "id": "dev_GTCVvpUkR7YYFVrd9QVym61NKaJcr7EZi3DTPGAAKJo",
+                "status": "active",
+                "scopes": [
+                  "ingest:write",
+                  "sync:write"
+                ],
+                "credential_version": 1
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/sync/register",
+            "body": {
+              "name": "QA-hub-admin",
+              "version": "0.0.0-qa"
+            }
+          },
+          "response": {
+            "status": 201,
+            "body": {
+              "client_id": "dev_GTCVvpUkR7YYFVrd9QVym61NKaJcr7EZi3DTPGAAKJo",
+              "owner": {
+                "id": "60ebd1ad-b9c5-4432-92ed-815166d26080",
+                "permissions": "61 ids",
+                "has_client_memory_edit": true,
+                "granted_client_memory": {
+                  "id": "client.memory",
+                  "scope": "client",
+                  "label": "Workflow memory",
+                  "description": "Edit the workflow memory on a connected Target hub",
+                  "permissions": [
+                    {
+                      "id": "client.memory.edit",
+                      "label": "Edit workflow memory",
+                      "description": "Edit the workflow memory of a connected Target hub (Catalog → Memory and the MCP tool update_memory)"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/sync/heartbeat",
+            "body": {
+              "status": "idle"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "ok": true,
+              "owner": {
+                "id": "60ebd1ad-b9c5-4432-92ed-815166d26080",
+                "permissions": "61 ids",
+                "has_client_memory_edit": true,
+                "granted_client_memory": {
+                  "id": "client.memory",
+                  "scope": "client",
+                  "label": "Workflow memory",
+                  "description": "Edit the workflow memory on a connected Target hub",
+                  "permissions": [
+                    {
+                      "id": "client.memory.edit",
+                      "label": "Edit workflow memory",
+                      "description": "Edit the workflow memory of a connected Target hub (Catalog → Memory and the MCP tool update_memory)"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/device-links/devices/dev_GTCVvpUkR7YYFVrd9QVym61NKaJcr7EZi3DTPGAAKJo/revoke",
+            "body": {
+              "reason": "QA cleanup"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "device": {
+                "id": "dev_GTCVvpUkR7YYFVrd9QVym61NKaJcr7EZi3DTPGAAKJo",
+                "name": "QA-hub-admin",
+                "status": "revoked"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "C5",
+      "title": "a hub's client.memory.edit follows its owner's role without relinking",
+      "result": "pass",
+      "ms": 124,
+      "checks": [
+        {
+          "name": "POST /api/auth/roles answers 201",
+          "ok": true
+        },
+        {
+          "name": "GET /api/auth/users answers 200",
+          "ok": true
+        },
+        {
+          "name": "PATCH /api/auth/users/85f650ea-0e87-4ef2-a98a-25485e519e47 answers 200",
+          "ok": true
+        },
+        {
+          "name": "POST /api/auth/login answers 200",
+          "ok": true
+        },
+        {
+          "name": "signed in as qa-memory-owner@example.com",
+          "ok": true
+        },
+        {
+          "name": "the account has the permissions of its role",
+          "ok": true
+        },
+        {
+          "name": "POST /api/device-links/requests answers 201",
+          "ok": true
+        },
+        {
+          "name": "QA-hub-owner: the link request is pending",
+          "ok": true
+        },
+        {
+          "name": "QA-hub-owner: the hub receives a polling credential",
+          "ok": true
+        },
+        {
+          "name": "POST /api/device-links/requests/dlr_oHhGzAC2_xLOqtQCI0xBRcilgmbzbeluyhp0RbQQJ5E/poll answers 200",
+          "ok": true
+        },
+        {
+          "name": "QA-hub-owner: the hub polls pending",
+          "ok": true
+        },
+        {
+          "name": "POST /api/device-links/requests/dlr_oHhGzAC2_xLOqtQCI0xBRcilgmbzbeluyhp0RbQQJ5E/approve answers 200",
+          "ok": true
+        },
+        {
+          "name": "QA-hub-owner: the human approves it",
+          "ok": true
+        },
+        {
+          "name": "POST /api/device-links/requests/dlr_oHhGzAC2_xLOqtQCI0xBRcilgmbzbeluyhp0RbQQJ5E/poll answers 200",
+          "ok": true
+        },
+        {
+          "name": "QA-hub-owner: the hub polls approved",
+          "ok": true
+        },
+        {
+          "name": "POST /api/device-links/requests/dlr_oHhGzAC2_xLOqtQCI0xBRcilgmbzbeluyhp0RbQQJ5E/consume answers 201",
+          "ok": true
+        },
+        {
+          "name": "QA-hub-owner: the device is active",
+          "ok": true
+        },
+        {
+          "name": "QA-hub-owner: the hub receives its device secret",
+          "ok": true
+        },
+        {
+          "name": "POST /api/sync/register answers 201",
+          "ok": true
+        },
+        {
+          "name": "QA-hub-owner: registers as the linked device",
+          "ok": true
+        },
+        {
+          "name": "register: owner is the approver",
+          "ok": true
+        },
+        {
+          "name": "register: owner.permissions lacks client.memory.edit",
+          "ok": true
+        },
+        {
+          "name": "register: owner.granted has no client.memory group",
+          "ok": true
+        },
+        {
+          "name": "POST /api/sync/heartbeat answers 200",
+          "ok": true
+        },
+        {
+          "name": "first heartbeat: owner is the approver",
+          "ok": true
+        },
+        {
+          "name": "first heartbeat: owner.permissions lacks client.memory.edit",
+          "ok": true
+        },
+        {
+          "name": "first heartbeat: owner.granted has no client.memory group",
+          "ok": true
+        },
+        {
+          "name": "PATCH /api/auth/roles/32fdfc86-447d-47a3-b8ef-a49cd3227a8b answers 200",
+          "ok": true
+        },
+        {
+          "name": "POST /api/sync/heartbeat answers 200",
+          "ok": true
+        },
+        {
+          "name": "heartbeat after the role gains it: owner is the approver",
+          "ok": true
+        },
+        {
+          "name": "heartbeat after the role gains it: owner.permissions has client.memory.edit",
+          "ok": true
+        },
+        {
+          "name": "heartbeat after the role gains it: owner.granted has the group client.memory with exactly that permission",
+          "ok": true
+        },
+        {
+          "name": "PATCH /api/auth/roles/32fdfc86-447d-47a3-b8ef-a49cd3227a8b answers 200",
+          "ok": true
+        },
+        {
+          "name": "POST /api/sync/heartbeat answers 200",
+          "ok": true
+        },
+        {
+          "name": "heartbeat after the role loses it: owner is the approver",
+          "ok": true
+        },
+        {
+          "name": "heartbeat after the role loses it: owner.permissions lacks client.memory.edit",
+          "ok": true
+        },
+        {
+          "name": "heartbeat after the role loses it: owner.granted has no client.memory group",
+          "ok": true
+        },
+        {
+          "name": "POST /api/device-links/devices/dev_BOvO6L6wHjABiHuCLRLAU-HkSo2BWjLlKidddsq4NwE/revoke answers 200",
+          "ok": true
+        },
+        {
+          "name": "QA-hub-owner: the device is revoked",
+          "ok": true
+        },
+        {
+          "name": "PATCH /api/auth/users/85f650ea-0e87-4ef2-a98a-25485e519e47 answers 200",
+          "ok": true
+        },
+        {
+          "name": "GET /api/auth/users answers 200",
+          "ok": true
+        },
+        {
+          "name": "qa-memory-owner@example.com could not be deleted and is left without permissions",
+          "ok": true
+        },
+        {
+          "name": "DELETE /api/auth/roles/32fdfc86-447d-47a3-b8ef-a49cd3227a8b answers 204",
+          "ok": true
+        },
+        {
+          "name": "GET /api/auth/roles answers 200",
+          "ok": true
+        },
+        {
+          "name": "role QA-no-memory is gone",
+          "ok": true
+        }
+      ],
+      "exchanges": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/auth/roles",
+            "body": {
+              "name": "QA-no-memory",
+              "permissions": [
+                "client.read",
+                "devices.link"
+              ]
+            }
+          },
+          "response": {
+            "status": 201,
+            "body": {
+              "role": {
+                "id": "32fdfc86-447d-47a3-b8ef-a49cd3227a8b",
+                "name": "QA-no-memory",
+                "permissions": [
+                  "client.read",
+                  "devices.link"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/api/auth/users"
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "user": {
+                "id": "85f650ea-0e87-4ef2-a98a-25485e519e47",
+                "role": "none",
+                "status": "active"
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/auth/users/85f650ea-0e87-4ef2-a98a-25485e519e47",
+            "body": {
+              "role_id": "32fdfc86-447d-47a3-b8ef-a49cd3227a8b"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "user": {
+                "id": "85f650ea-0e87-4ef2-a98a-25485e519e47",
+                "role": "32fdfc86-447d-47a3-b8ef-a49cd3227a8b"
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/auth/login",
+            "body": {
+              "email": "qa-memory-owner@example.com",
+              "password": "<redacted>"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "user": {
+                "id": "85f650ea-0e87-4ef2-a98a-25485e519e47",
+                "email": "qa-memory-owner@example.com",
+                "role": "32fdfc86-447d-47a3-b8ef-a49cd3227a8b",
+                "permissions": [
+                  "client.read",
+                  "devices.link"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/device-links/requests",
+            "body": {
+              "contract_version": "device-link/v1",
+              "device_name": "QA-hub-owner",
+              "hub_version": "0.0.0-qa",
+              "public_key": {
+                "algorithm": "ed25519",
+                "value": "zipHBoSomcqMZSEZ8UeSrTd8CLL9Ki8xRweqe7zqSAM"
+              },
+              "requested_scopes": [
+                "ingest:write",
+                "sync:write"
+              ]
+            }
+          },
+          "response": {
+            "status": 201,
+            "body": {
+              "request_id": "dlr_oHhGzAC2_xLOqtQCI0xBRcilgmbzbeluyhp0RbQQJ5E",
+              "state": "pending",
+              "expires_at": "2026-12-14T16:43:26.529Z"
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/device-links/requests/dlr_oHhGzAC2_xLOqtQCI0xBRcilgmbzbeluyhp0RbQQJ5E/poll",
+            "body": {}
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "state": "pending"
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/device-links/requests/dlr_oHhGzAC2_xLOqtQCI0xBRcilgmbzbeluyhp0RbQQJ5E/approve",
+            "body": {}
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "state": "approved",
+              "device": {
+                "name": "QA-hub-owner"
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/device-links/requests/dlr_oHhGzAC2_xLOqtQCI0xBRcilgmbzbeluyhp0RbQQJ5E/poll",
+            "body": {}
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "state": "approved"
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/device-links/requests/dlr_oHhGzAC2_xLOqtQCI0xBRcilgmbzbeluyhp0RbQQJ5E/consume",
+            "body": {}
+          },
+          "response": {
+            "status": 201,
+            "body": {
+              "device": {
+                "id": "dev_BOvO6L6wHjABiHuCLRLAU-HkSo2BWjLlKidddsq4NwE",
+                "status": "active",
+                "scopes": [
+                  "ingest:write",
+                  "sync:write"
+                ],
+                "credential_version": 1
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/sync/register",
+            "body": {
+              "name": "QA-hub-owner",
+              "version": "0.0.0-qa"
+            }
+          },
+          "response": {
+            "status": 201,
+            "body": {
+              "client_id": "dev_BOvO6L6wHjABiHuCLRLAU-HkSo2BWjLlKidddsq4NwE",
+              "owner": {
+                "id": "85f650ea-0e87-4ef2-a98a-25485e519e47",
+                "permissions": [
+                  "client.read",
+                  "devices.link"
+                ],
+                "has_client_memory_edit": false,
+                "granted_client_memory": null
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/sync/heartbeat",
+            "body": {
+              "status": "idle"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "ok": true,
+              "owner": {
+                "id": "85f650ea-0e87-4ef2-a98a-25485e519e47",
+                "permissions": [
+                  "client.read",
+                  "devices.link"
+                ],
+                "has_client_memory_edit": false,
+                "granted_client_memory": null
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/auth/roles/32fdfc86-447d-47a3-b8ef-a49cd3227a8b",
+            "body": {
+              "name": "QA-no-memory",
+              "permissions": [
+                "client.read",
+                "devices.link",
+                "client.memory.edit"
+              ]
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "role": {
+                "id": "32fdfc86-447d-47a3-b8ef-a49cd3227a8b",
+                "name": "QA-no-memory",
+                "permissions": [
+                  "client.memory.edit",
+                  "client.read",
+                  "devices.link"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/sync/heartbeat",
+            "body": {
+              "status": "idle"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "ok": true,
+              "owner": {
+                "id": "85f650ea-0e87-4ef2-a98a-25485e519e47",
+                "permissions": [
+                  "client.memory.edit",
+                  "client.read",
+                  "devices.link"
+                ],
+                "has_client_memory_edit": true,
+                "granted_client_memory": {
+                  "id": "client.memory",
+                  "scope": "client",
+                  "label": "Workflow memory",
+                  "description": "Edit the workflow memory on a connected Target hub",
+                  "permissions": [
+                    {
+                      "id": "client.memory.edit",
+                      "label": "Edit workflow memory",
+                      "description": "Edit the workflow memory of a connected Target hub (Catalog → Memory and the MCP tool update_memory)"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/auth/roles/32fdfc86-447d-47a3-b8ef-a49cd3227a8b",
+            "body": {
+              "name": "QA-no-memory",
+              "permissions": [
+                "client.read",
+                "devices.link"
+              ]
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "role": {
+                "id": "32fdfc86-447d-47a3-b8ef-a49cd3227a8b",
+                "name": "QA-no-memory",
+                "permissions": [
+                  "client.read",
+                  "devices.link"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/sync/heartbeat",
+            "body": {
+              "status": "idle"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "ok": true,
+              "owner": {
+                "id": "85f650ea-0e87-4ef2-a98a-25485e519e47",
+                "permissions": [
+                  "client.read",
+                  "devices.link"
+                ],
+                "has_client_memory_edit": false,
+                "granted_client_memory": null
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/api/device-links/devices/dev_BOvO6L6wHjABiHuCLRLAU-HkSo2BWjLlKidddsq4NwE/revoke",
+            "body": {
+              "reason": "QA cleanup"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "device": {
+                "id": "dev_BOvO6L6wHjABiHuCLRLAU-HkSo2BWjLlKidddsq4NwE",
+                "name": "QA-hub-owner",
+                "status": "revoked"
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "PATCH",
+            "path": "/api/auth/users/85f650ea-0e87-4ef2-a98a-25485e519e47",
+            "body": {
+              "role_id": "none"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "user": {
+                "id": "85f650ea-0e87-4ef2-a98a-25485e519e47",
+                "role": "none"
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/api/auth/users"
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "user": {
+                "id": "85f650ea-0e87-4ef2-a98a-25485e519e47",
+                "role": "none",
+                "status": "active"
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "DELETE",
+            "path": "/api/auth/roles/32fdfc86-447d-47a3-b8ef-a49cd3227a8b"
+          },
+          "response": {
+            "status": 204,
+            "body": {}
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/api/auth/roles"
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "role": null
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "cleanup": {
+    "before": {
+      "done": [
+        "moved user qa-memory-owner@example.com to the role none"
+      ],
+      "errors": []
+    },
+    "after": {
+      "done": [],
+      "errors": []
+    }
+  },
+  "leftovers": [
+    {
+      "kind": "user",
+      "id": "85f650ea-0e87-4ef2-a98a-25485e519e47",
+      "email": "qa-memory-owner@example.com",
+      "role": "none",
+      "reason": "DELETE /api/auth/users/:id answers 500"
+    }
+  ],
+  "notes": [
+    "qa-memory-owner@example.com could not be deleted: the server answers 500 for an account that has owned a hub. It stays in the database with the role none.",
+    "qa-memory-owner@example.com already had its password from an earlier run on this database, so C5 signed in with it instead of using the setup URL."
+  ]
+}

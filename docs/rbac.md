@@ -115,6 +115,13 @@ visible "Showing only your activity" indicator.
 | `client.pipelines.import` | Pipelines | Import a client's pipelines |
 | `client.pipelines.export` | Pipelines | Export a client's pipelines |
 | `client.pipelines.sync` | Pipelines | Pull server catalog pipelines onto a linked hub |
+| `client.memory.edit` | Workflow memory | Edit the workflow memory of a connected Target hub (Catalog → Memory and the MCP tool `update_memory`) |
+
+A linked Target hub needs `client.memory.edit` to write its workflow memory
+(Catalog → Memory in the hub, and the MCP tool `update_memory`). The hub reads it
+from `owner.permissions` / `owner.granted` on register and heartbeat; without it,
+those writes answer 403. The built-in `admin` role gets it automatically when the
+server opens its database. Every other role must be given it in Roles.
 
 ### Catalog sync allowlists
 
@@ -195,7 +202,9 @@ role and users). Superuser creates those orgs; see
 Migration creates the protected role id `admin` (display name
 `Administrator`) and assigns every catalogue permission. The protected role
 `none` (display name `None`) has zero permissions; orphaned assignments land
-there instead of on `admin`. Neither system role can be edited or deleted.
+there instead of on `admin`. Neither system role can be edited or deleted. In
+Roles they have a **View** button that opens the role editor read-only, so you
+can see what they grant.
 
 The server also prevents, **inside that organization**:
 

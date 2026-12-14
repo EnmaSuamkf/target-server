@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { getPermissionCatalog, PERMISSION_CATALOG, PERMISSIONS } from "../db.mjs";
+import { getPermissionCatalog, PERMISSION_CATALOG, PERMISSION_GROUPS, PERMISSIONS } from "../db.mjs";
 
 const REMOVED_RESOURCE_MANAGE = ["remote.templates.manage", "remote.tcp-tools.manage", "remote.rci.manage"];
 
@@ -104,6 +104,7 @@ test("getPermissionCatalog groups the closed vocabulary by server and client sco
 		"client.tcp",
 		"client.rci",
 		"client.pipelines",
+		"client.memory",
 	]);
 	for (const group of catalog.groups) {
 		assert.ok(group.scope === "server" || group.scope === "client");
@@ -202,4 +203,47 @@ test("catalog includes client sync permissions in the matching resource groups",
 		assert.equal(listed.label, expected.label);
 		assert.equal(listed.description, expected.description);
 	}
+});
+
+test("client.memory.edit is catalogued once in its own client.memory group right after client.pipelines", () => {
+	assert.equal(PERMISSIONS.length, 61);
+	assert.equal(PERMISSION_CATALOG.length, 61);
+	assert.equal(new Set(PERMISSIONS).size, PERMISSIONS.length);
+	const entries = PERMISSION_CATALOG.filter((item) => item.id === "client.memory.edit");
+	assert.equal(entries.length, 1);
+	assert.deepEqual(entries[0], {
+		id: "client.memory.edit",
+		label: "Edit workflow memory",
+		description: "Edit the workflow memory of a connected Target hub (Catalog → Memory and the MCP tool update_memory)",
+		scope: "client",
+		group: "client.memory",
+	});
+	assert.equal(PERMISSIONS.filter((id) => id === "client.memory.edit").length, 1);
+
+	const groupDefs = PERMISSION_GROUPS.filter((group) => group.id === "client.memory");
+	assert.equal(groupDefs.length, 1);
+	assert.deepEqual(groupDefs[0], {
+		id: "client.memory",
+		scope: "client",
+		label: "Workflow memory",
+		description: "Edit the workflow memory on a connected Target hub",
+	});
+	const groupIds = PERMISSION_GROUPS.map((group) => group.id);
+	assert.equal(groupIds.indexOf("client.memory"), groupIds.indexOf("client.pipelines") + 1);
+
+	const catalog = getPermissionCatalog();
+	const viewIds = catalog.groups.map((group) => group.id);
+	assert.equal(viewIds.indexOf("client.memory"), viewIds.indexOf("client.pipelines") + 1);
+	const group = catalog.groups.find((item) => item.id === "client.memory");
+	assert.equal(group.scope, "client");
+	assert.equal(group.label, "Workflow memory");
+	assert.equal(group.description, "Edit the workflow memory on a connected Target hub");
+	assert.deepEqual(group.permissions, [
+		{
+			id: "client.memory.edit",
+			label: "Edit workflow memory",
+			description: "Edit the workflow memory of a connected Target hub (Catalog → Memory and the MCP tool update_memory)",
+		},
+	]);
+	assert.equal(PERMISSION_CATALOG.filter((item) => item.group === "client.memory").length, 1);
 });

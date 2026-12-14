@@ -7,9 +7,15 @@
  * - One job at a time goes to the worker; the others wait in a queue. Each read has
  *   one time budget (30 s by default): it covers the wait for a worker, and then the
  *   run itself, which starts when the worker reports that it has begun the read. So
- *   waiting behind another read, or the worker's own start-up, is not charged to the
- *   run. A read that exceeds its budget in the queue fails with a 503, and nothing
- *   running is affected.
+ *   waiting behind another read is not charged to the run. A read that exceeds its
+ *   budget in the queue fails with a 503, and nothing running is affected.
+ * - While no worker is ready (it is starting, or the old one has not exited yet) the
+ *   reads have a separate start-up budget (30 s by default) instead; their own budget
+ *   begins when the worker is ready. So a slow start on a busy machine is not taken for
+ *   a slow read. A worker that does not start within that budget is recycled too.
+ * - A read can meet several of these waits (a recycle, a start, then the queue), but in
+ *   total it waits at most its own budget plus one start-up budget (60 s by default)
+ *   before it begins. After that it fails with a 503.
  * - A read that runs past its budget fails with a 503 and the worker is recycled:
  *   terminated, and queued reads go on to the next worker. No new worker starts until the
  *   terminated one has exited: a native query that is already running cannot be
@@ -23,6 +29,7 @@ import { Worker } from "node:worker_threads";
 import { READ_OPS } from "./dashboard-reads.mjs";
 
 export const DASHBOARD_READ_TIMEOUT_MS = 30_000;
+export const DASHBOARD_READER_START_TIMEOUT_MS = 30_000;
 export const DASHBOARD_READER_HEAP_MB = 128;
 export const DASHBOARD_READER_MAX_CRASHES = 3;
 export const DASHBOARD_READER_CRASH_WINDOW_MS = 60_000;
@@ -41,11 +48,13 @@ function readerError(code, message, statusCode) {
 export function createDashboardReader({
 	log = () => {},
 	jobTimeoutMs = DASHBOARD_READ_TIMEOUT_MS,
+	startTimeoutMs = DASHBOARD_READER_START_TIMEOUT_MS,
 	heapMb = DASHBOARD_READER_HEAP_MB,
 	maxCrashes = DASHBOARD_READER_MAX_CRASHES,
 	crashWindowMs = DASHBOARD_READER_CRASH_WINDOW_MS,
 	fallbackMs = DASHBOARD_READER_FALLBACK_MS,
 	allowTestHooks = false,
+	testStartDelayMs = 0, // with allowTestHooks only: the worker takes this long to start
 	now = () => Date.now(),
 } = {}) {
 	let current = null; // the live worker: { worker, ready, running, retired }
@@ -59,10 +68,23 @@ export function createDashboardReader({
 	const crashTimes = [];
 	const counters = { starts: 0, crashes: 0, timeouts: 0, workerReads: 0, mainReads: 0 };
 
-	/** (Re)arms a read's budget; `expire` runs if it is not settled in time. */
-	function arm(job, expire) {
+	/** (Re)arms a read's budget; `onExpired` runs if it is not settled in time. */
+	function arm(job, budgetMs, onExpired) {
 		clearTimeout(job.timer);
-		job.timer = setTimeout(expire, jobTimeoutMs);
+		job.timer = setTimeout(onExpired, budgetMs);
+	}
+
+	/**
+	 * (Re)arms the wait of a read that has not begun: its own budget if a worker is ready,
+	 * else the start-up one. Re-arming never extends the wait past the read's total limit.
+	 */
+	function armWait(job) {
+		const left = Math.max(0, Math.ceil(jobTimeoutMs + startTimeoutMs - waitedMs(job)));
+		arm(job, Math.min(current?.ready ? jobTimeoutMs : startTimeoutMs, left), () => expire(job));
+	}
+
+	function waitedMs(job) {
+		return performance.now() - job.queuedAt;
 	}
 
 	/** Ends one read: its promise settles and its budget stops. */
@@ -88,12 +110,13 @@ export function createDashboardReader({
 	function start() {
 		counters.starts += 1;
 		const slot = { worker: null, ready: false, running: null, retired: false };
-		slot.worker = new Worker(WORKER_URL, { workerData: { allowTestHooks }, resourceLimits: { maxOldGenerationSizeMb: heapMb } });
+		slot.worker = new Worker(WORKER_URL, { workerData: { allowTestHooks, testStartDelayMs }, resourceLimits: { maxOldGenerationSizeMb: heapMb } });
 		slot.worker.unref();
 		slot.worker.on("message", (msg) => {
 			if (slot.retired) return;
 			if (msg.type === "ready") {
 				slot.ready = true;
+				for (const queued of waiting) armWait(queued);
 				if (!announced) {
 					announced = true;
 					log("dashboard reads: worker thread ready");
@@ -103,7 +126,7 @@ export function createDashboardReader({
 			const job = slot.running;
 			if (!job || job.id !== msg.id) return;
 			if (msg.type === "started") {
-				arm(job, () => onTimeout(slot, job));
+				arm(job, jobTimeoutMs, () => onTimeout(slot, job));
 				return;
 			}
 			slot.running = null;
@@ -121,6 +144,7 @@ export function createDashboardReader({
 			died(slot, `exit code ${code}`);
 		});
 		current = slot;
+		for (const queued of waiting) armWait(queued);
 		return slot;
 	}
 
@@ -151,7 +175,8 @@ export function createDashboardReader({
 
 	/**
 	 * Stops a worker we are giving up on. Its running read fails with a 503. Queued reads
-	 * wait for the next worker and get a fresh budget, since the one they waited for is gone.
+	 * wait for the next worker with a new budget (within their total limit), since the one
+	 * they waited for is gone.
 	 */
 	function recycle(slot, reason) {
 		slot.retired = true;
@@ -160,7 +185,7 @@ export function createDashboardReader({
 		const job = slot.running;
 		slot.running = null;
 		if (job) settle(job, readerError("worker_recycled", `dashboard reader recycled (${reason})`, 503));
-		for (const queued of waiting) arm(queued, () => expire(queued));
+		for (const queued of waiting) armWait(queued);
 		slot.worker.terminate().catch(() => {});
 	}
 
@@ -168,7 +193,8 @@ export function createDashboardReader({
 		if (slot.running !== job) return;
 		slot.running = null;
 		counters.timeouts += 1;
-		settle(job, readerError("dashboard_read_timeout", `dashboard read "${job.op}" took longer than ${jobTimeoutMs} ms`, 503));
+		const what = slot.ready ? `took longer than ${jobTimeoutMs} ms` : `got no reader thread: none was ready after ${Math.round(waitedMs(job))} ms`;
+		settle(job, readerError("dashboard_read_timeout", `dashboard read "${job.op}" ${what}`, 503));
 		recycle(slot, "timeout");
 	}
 
@@ -180,7 +206,7 @@ export function createDashboardReader({
 		}
 		const at = waiting.indexOf(job);
 		if (at >= 0) waiting.splice(at, 1);
-		job.reject(readerError("dashboard_reader_busy", `dashboard read "${job.op}" waited longer than ${jobTimeoutMs} ms for the reader thread`, 503));
+		job.reject(readerError("dashboard_reader_busy", `dashboard read "${job.op}" waited ${Math.round(waitedMs(job))} ms for the reader thread`, 503));
 	}
 
 	/** Sends the next queued read to the worker, if the worker is free and no old thread is still busy. */
@@ -216,8 +242,8 @@ export function createDashboardReader({
 			log("dashboard reads: fallback window over; trying the worker thread again");
 		}
 		return new Promise((resolve, reject) => {
-			const job = { id: ++seq, op, dbPath, args, resolve, reject, timer: null, slot: null };
-			arm(job, () => expire(job));
+			const job = { id: ++seq, op, dbPath, args, resolve, reject, timer: null, queuedAt: performance.now(), slot: null };
+			armWait(job);
 			waiting.push(job);
 			dispatch();
 		});

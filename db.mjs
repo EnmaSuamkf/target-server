@@ -107,6 +107,7 @@ export const PERMISSION_GROUPS = Object.freeze([
 	{ id: "client.tcp", scope: "client", label: "TCP tools", description: "Manage TCP tools on a connected Target hub" },
 	{ id: "client.rci", scope: "client", label: "RCI", description: "Manage RCI resource sets on a connected Target hub" },
 	{ id: "client.pipelines", scope: "client", label: "Pipelines", description: "Manage pipelines on a connected Target hub" },
+	{ id: "client.memory", scope: "client", label: "Workflow memory", description: "Edit the workflow memory on a connected Target hub" },
 ]);
 
 /**
@@ -175,6 +176,7 @@ export const PERMISSION_CATALOG = Object.freeze([
 	{ id: "client.pipelines.import", label: "Import pipelines", description: "Import client pipelines", scope: "client", group: "client.pipelines" },
 	{ id: "client.pipelines.export", label: "Export pipelines", description: "Export client pipelines", scope: "client", group: "client.pipelines" },
 	{ id: "client.pipelines.sync", label: "Sync pipelines", description: "Pull server catalog pipelines onto a linked hub", scope: "client", group: "client.pipelines" },
+	{ id: "client.memory.edit", label: "Edit workflow memory", description: "Edit the workflow memory of a connected Target hub (Catalog → Memory and the MCP tool update_memory)", scope: "client", group: "client.memory" },
 ]);
 export const PERMISSIONS = Object.freeze(PERMISSION_CATALOG.map(({ id }) => id));
 export const ADMIN_ROLE_ID = "admin";

@@ -91,4 +91,5 @@ parentPort.on("message", ({ id, op, dbPath, args }) => {
 	}
 });
 
+if (workerData.allowTestHooks && workerData.testStartDelayMs) burn(workerData.testStartDelayMs);
 parentPort.postMessage({ type: "ready" });
