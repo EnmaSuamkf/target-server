@@ -1,0 +1,683 @@
+{
+	"suite": "targets-dashboard C1-C6",
+	"baseUrl": "http://127.0.0.1:8990",
+	"database": "/tmp/target-server-targets-8990.db",
+	"run": "mxrnd8ga6dc6",
+	"startedAt": "2026-12-17T14:21:02.602Z",
+	"finishedAt": "2026-12-17T14:21:02.844Z",
+	"summary": {
+		"planned": 6,
+		"passed": 6,
+		"failed": 0
+	},
+	"cases": [
+		{
+			"id": "C1",
+			"title": "the roles catalog has client.targets.manage and the Administrator role holds it",
+			"result": "pass",
+			"ms": 3,
+			"checks": [
+				{
+					"name": "GET /api/auth/roles answers 200",
+					"ok": true
+				},
+				{
+					"name": "the catalog has one group client.targets, with exactly this permission",
+					"ok": true
+				},
+				{
+					"name": "the system role is Administrator",
+					"ok": true
+				},
+				{
+					"name": "Administrator holds client.targets.manage",
+					"ok": true
+				}
+			],
+			"evidence": {
+				"group": {
+					"id": "client.targets",
+					"scope": "client",
+					"label": "Targets",
+					"description": "Manage Targets on a connected Target hub",
+					"permissions": [
+						{
+							"id": "client.targets.manage",
+							"label": "Manage Targets",
+							"description": "Create and edit Targets, their milestones and workflow links on a connected Target hub, and pause or resume their planner"
+						}
+					]
+				},
+				"administrator": {
+					"name": "Administrator",
+					"permissions": 62
+				}
+			}
+		},
+		{
+			"id": "C2",
+			"title": "reported Targets are listed, and the status filter works with paused derived",
+			"result": "pass",
+			"ms": 34,
+			"checks": [
+				{
+					"name": "/ingest accepts workflow.created, workflow.plan, usage.snapshot, target.snapshot, target.log",
+					"ok": true
+				},
+				{
+					"name": "GET /api/targets answers 200",
+					"ok": true
+				},
+				{
+					"name": "GET /api/targets returns targets[]",
+					"ok": true
+				},
+				{
+					"name": "the three Targets are listed",
+					"ok": true
+				},
+				{
+					"name": "QA-T1 has the contract's fields",
+					"ok": true
+				},
+				{
+					"name": "QA-T2 has the contract's fields",
+					"ok": true
+				},
+				{
+					"name": "QA-T3 has the contract's fields",
+					"ok": true
+				},
+				{
+					"name": "QA-T1 progress, workflows and cost",
+					"ok": true
+				},
+				{
+					"name": "QA-T1 milestones, in position order",
+					"ok": true
+				},
+				{
+					"name": "QA-T1 reporter",
+					"ok": true
+				},
+				{
+					"name": "QA-T2 progress, workflows and cost",
+					"ok": true
+				},
+				{
+					"name": "QA-T3 is active with its planner paused",
+					"ok": true
+				},
+				{
+					"name": "GET /api/targets?status=active answers 200",
+					"ok": true
+				},
+				{
+					"name": "GET /api/targets?status=active returns targets[]",
+					"ok": true
+				},
+				{
+					"name": "?status=active keeps only the right one of the three",
+					"ok": true
+				},
+				{
+					"name": "every row of ?status=active has that display status",
+					"ok": true
+				},
+				{
+					"name": "GET /api/targets?status=paused answers 200",
+					"ok": true
+				},
+				{
+					"name": "GET /api/targets?status=paused returns targets[]",
+					"ok": true
+				},
+				{
+					"name": "?status=paused keeps only the right one of the three",
+					"ok": true
+				},
+				{
+					"name": "every row of ?status=paused has that display status",
+					"ok": true
+				},
+				{
+					"name": "GET /api/targets?status=achieved answers 200",
+					"ok": true
+				},
+				{
+					"name": "GET /api/targets?status=achieved returns targets[]",
+					"ok": true
+				},
+				{
+					"name": "?status=achieved keeps only the right one of the three",
+					"ok": true
+				},
+				{
+					"name": "every row of ?status=achieved has that display status",
+					"ok": true
+				},
+				{
+					"name": "GET /api/targets?status=draft answers 200",
+					"ok": true
+				},
+				{
+					"name": "GET /api/targets?status=draft returns targets[]",
+					"ok": true
+				},
+				{
+					"name": "?status=draft keeps only the right one of the three",
+					"ok": true
+				},
+				{
+					"name": "every row of ?status=draft has that display status",
+					"ok": true
+				},
+				{
+					"name": "GET /api/targets?status=abandoned answers 200",
+					"ok": true
+				},
+				{
+					"name": "GET /api/targets?status=abandoned returns targets[]",
+					"ok": true
+				},
+				{
+					"name": "?status=abandoned keeps only the right one of the three",
+					"ok": true
+				},
+				{
+					"name": "every row of ?status=abandoned has that display status",
+					"ok": true
+				}
+			],
+			"evidence": {
+				"list": [
+					{
+						"targetId": "QA-T1-mxrnd8ga6dc6",
+						"name": "QA-T1",
+						"instanceId": "QA-targets-hub",
+						"user": "QA-user",
+						"status": "active",
+						"displayStatus": "active",
+						"plannerPaused": false,
+						"milestoneCount": 3,
+						"milestonesDone": 1,
+						"milestones": [
+							{
+								"position": 1,
+								"title": "QA-M1 done",
+								"status": "done"
+							},
+							{
+								"position": 2,
+								"title": "QA-M2 running",
+								"status": "running"
+							},
+							{
+								"position": 3,
+								"title": "QA-M3 planned",
+								"status": "planned"
+							}
+						],
+						"current": {
+							"position": 2,
+							"title": "QA-M2 running"
+						},
+						"workflowCount": 1,
+						"tokensIn": 150000,
+						"tokensOut": 10000,
+						"estCost": 1.75,
+						"lastActivity": "2026-12-17T14:21:02.734Z"
+					},
+					{
+						"targetId": "QA-T2-mxrnd8ga6dc6",
+						"name": "QA-T2",
+						"instanceId": "QA-targets-hub",
+						"user": "QA-user",
+						"status": "achieved",
+						"displayStatus": "achieved",
+						"plannerPaused": false,
+						"milestoneCount": 2,
+						"milestonesDone": 2,
+						"milestones": [
+							{
+								"position": 1,
+								"title": "QA-M1",
+								"status": "done"
+							},
+							{
+								"position": 2,
+								"title": "QA-M2",
+								"status": "done"
+							}
+						],
+						"current": null,
+						"workflowCount": 0,
+						"tokensIn": 0,
+						"tokensOut": 0,
+						"estCost": null,
+						"lastActivity": "2026-12-17T14:21:02.734Z"
+					},
+					{
+						"targetId": "QA-T3-mxrnd8ga6dc6",
+						"name": "QA-T3",
+						"instanceId": "QA-targets-hub",
+						"user": "QA-user",
+						"status": "active",
+						"displayStatus": "paused",
+						"plannerPaused": true,
+						"milestoneCount": 1,
+						"milestonesDone": 0,
+						"milestones": [
+							{
+								"position": 1,
+								"title": "QA-M1",
+								"status": "planned"
+							}
+						],
+						"current": {
+							"position": 1,
+							"title": "QA-M1"
+						},
+						"workflowCount": 0,
+						"tokensIn": 0,
+						"tokensOut": 0,
+						"estCost": null,
+						"lastActivity": "2026-12-17T14:21:02.734Z"
+					}
+				],
+				"filters": {
+					"active": [
+						"QA-T1"
+					],
+					"paused": [
+						"QA-T3"
+					],
+					"achieved": [
+						"QA-T2"
+					],
+					"draft": [],
+					"abandoned": []
+				}
+			}
+		},
+		{
+			"id": "C3",
+			"title": "the detail has the goal, milestones, release, log and the same totals as the workflows",
+			"result": "pass",
+			"ms": 10,
+			"checks": [
+				{
+					"name": "GET /api/targets/QA-T1-mxrnd8ga6dc6 answers 200",
+					"ok": true
+				},
+				{
+					"name": "the detail has the contract's fields",
+					"ok": true
+				},
+				{
+					"name": "goal, done criteria and planner",
+					"ok": true
+				},
+				{
+					"name": "the milestones in position order, with their workflows and release",
+					"ok": true
+				},
+				{
+					"name": "the log entries, newest first",
+					"ok": true
+				},
+				{
+					"name": "GET /api/workflows?limit=200&instance=QA-targets-hub answers 200",
+					"ok": true
+				},
+				{
+					"name": "/api/workflows lists the workflow and the planner",
+					"ok": true
+				},
+				{
+					"name": "the totals equal the sum of those rows",
+					"ok": true
+				},
+				{
+					"name": "and they are what was reported",
+					"ok": true
+				},
+				{
+					"name": "GET /api/targets/QA-unknown-mxrnd8ga6dc6 answers 404",
+					"ok": true
+				},
+				{
+					"name": "an unknown Target is unknown_target",
+					"ok": true
+				}
+			],
+			"evidence": {
+				"target": {
+					"targetId": "QA-T1-mxrnd8ga6dc6",
+					"name": "QA-T1",
+					"instanceId": "QA-targets-hub",
+					"user": "QA-user",
+					"status": "active",
+					"displayStatus": "active",
+					"plannerPaused": false,
+					"milestoneCount": 3,
+					"milestonesDone": 1,
+					"milestones": [
+						{
+							"milestoneId": "QA-M1-mxrnd8ga6dc6",
+							"position": 1,
+							"title": "QA-M1 done",
+							"status": "done",
+							"createdBy": "planner",
+							"release": {
+								"version": "v0.1.0",
+								"tag": "qa-targets-v0.1.0",
+								"createdAt": "2026-12-17T13:51:02.602Z"
+							},
+							"workflows": [
+								{
+									"workflowId": "QA-W1-mxrnd8ga6dc6",
+									"name": "QA-T1 M1 workflow",
+									"status": "completed",
+									"steps": {
+										"done": 3,
+										"total": 3
+									},
+									"tokensIn": 120000,
+									"tokensOut": 8000,
+									"estCost": 1.25
+								}
+							]
+						},
+						{
+							"milestoneId": "QA-M2-mxrnd8ga6dc6",
+							"position": 2,
+							"title": "QA-M2 running",
+							"status": "running",
+							"createdBy": "operator",
+							"release": null,
+							"workflows": []
+						},
+						{
+							"milestoneId": "QA-M3-mxrnd8ga6dc6",
+							"position": 3,
+							"title": "QA-M3 planned",
+							"status": "planned",
+							"createdBy": "planner",
+							"release": null,
+							"workflows": []
+						}
+					],
+					"current": {
+						"position": 2,
+						"title": "QA-M2 running"
+					},
+					"workflowCount": 1,
+					"tokensIn": 150000,
+					"tokensOut": 10000,
+					"estCost": 1.75,
+					"lastActivity": "2026-12-17T14:21:02.734Z",
+					"goal": "QA goal: the server shows what the hub reports.",
+					"doneCriteria": "QA done criteria: C1 to C6 pass.",
+					"plannerWorkflowId": "QA-planner-mxrnd8ga6dc6",
+					"releaseTagPattern": "qa-targets-v0.N.0",
+					"planner": {
+						"workflowId": "QA-planner-mxrnd8ga6dc6",
+						"name": "QA-T1 planner",
+						"agent": "claude",
+						"status": "waiting",
+						"estCost": 0.5
+					},
+					"log": [
+						{
+							"kind": "decision",
+							"milestoneId": "QA-M2-mxrnd8ga6dc6",
+							"message": "QA log: the newest entry",
+							"createdAt": "2026-12-17T14:11:02.602Z"
+						},
+						{
+							"kind": "release",
+							"milestoneId": "QA-M1-mxrnd8ga6dc6",
+							"message": "QA log: v0.1.0",
+							"createdAt": "2026-12-17T13:51:02.602Z"
+						},
+						{
+							"kind": "operator",
+							"milestoneId": null,
+							"message": "QA log: the oldest entry",
+							"createdAt": "2026-12-17T13:31:02.602Z"
+						}
+					]
+				},
+				"workflows": [
+					{
+						"workflowId": "QA-planner-mxrnd8ga6dc6",
+						"name": "QA-T1 planner",
+						"tokens": {
+							"input": 30000,
+							"output": 2000
+						},
+						"costUsd": 0.5
+					},
+					{
+						"workflowId": "QA-W1-mxrnd8ga6dc6",
+						"name": "QA-T1 M1 workflow",
+						"tokens": {
+							"input": 120000,
+							"output": 8000
+						},
+						"costUsd": 1.25
+					}
+				]
+			}
+		},
+		{
+			"id": "C4",
+			"title": "only the newest snapshot is stored, and a removed Target keeps only its log",
+			"result": "pass",
+			"ms": 26,
+			"checks": [
+				{
+					"name": "/ingest accepts target.snapshot",
+					"ok": true
+				},
+				{
+					"name": "/ingest accepts target.snapshot",
+					"ok": true
+				},
+				{
+					"name": "the database holds one target.snapshot of QA-T1, the last one sent",
+					"ok": true
+				},
+				{
+					"name": "GET /api/targets/QA-T1-mxrnd8ga6dc6 answers 200",
+					"ok": true
+				},
+				{
+					"name": "the newest content is served",
+					"ok": true
+				},
+				{
+					"name": "before the removal QA-T2 has its snapshot and its log",
+					"ok": true
+				},
+				{
+					"name": "/ingest accepts target.removed",
+					"ok": true
+				},
+				{
+					"name": "GET /api/targets answers 200",
+					"ok": true
+				},
+				{
+					"name": "GET /api/targets returns targets[]",
+					"ok": true
+				},
+				{
+					"name": "QA-T2 is gone from the list",
+					"ok": true
+				},
+				{
+					"name": "GET /api/targets/QA-T2-mxrnd8ga6dc6 answers 404",
+					"ok": true
+				},
+				{
+					"name": "its detail is 404",
+					"ok": true
+				},
+				{
+					"name": "the database keeps its log and no snapshot",
+					"ok": true
+				}
+			],
+			"evidence": {
+				"snapshotsOfT1": [
+					"QA-event-16-mxrnd8ga6dc6"
+				],
+				"eventsOfT2": {
+					"snapshots": [],
+					"log": [
+						"QA-event-4-mxrnd8ga6dc6"
+					]
+				}
+			}
+		},
+		{
+			"id": "C5",
+			"title": "the routes need a session, and an unknown event kind breaks nothing",
+			"result": "pass",
+			"ms": 15,
+			"checks": [
+				{
+					"name": "GET /api/targets without a session answers 401",
+					"ok": true
+				},
+				{
+					"name": "/api/targets without a session says unauthorized",
+					"ok": true
+				},
+				{
+					"name": "GET /api/targets/QA-T1-mxrnd8ga6dc6 without a session answers 401",
+					"ok": true
+				},
+				{
+					"name": "/api/targets/QA-T1-mxrnd8ga6dc6 without a session says unauthorized",
+					"ok": true
+				},
+				{
+					"name": "/ingest accepts target.future",
+					"ok": true
+				},
+				{
+					"name": "GET /api/events?kind=target.future&limit=20 answers 200",
+					"ok": true
+				},
+				{
+					"name": "/api/events serves the unknown kind as it came",
+					"ok": true
+				},
+				{
+					"name": "GET /api/events?limit=50 answers 200",
+					"ok": true
+				},
+				{
+					"name": "/api/events still lists the other events",
+					"ok": true
+				},
+				{
+					"name": "GET /api/targets/QA-T1-mxrnd8ga6dc6 answers 200",
+					"ok": true
+				},
+				{
+					"name": "the Target is not affected",
+					"ok": true
+				}
+			],
+			"evidence": {
+				"future": {
+					"id": "QA-event-18-mxrnd8ga6dc6",
+					"instanceId": "QA-targets-hub",
+					"kind": "target.future",
+					"workflowId": null,
+					"sessionId": null,
+					"version": "0.0.0-qa",
+					"createdAt": "2026-12-17T14:21:02.804Z",
+					"receivedAt": "2026-12-17T14:21:02.805Z",
+					"data": {
+						"target_id": "QA-T1-mxrnd8ga6dc6",
+						"something_new": {
+							"nested": [
+								"QA"
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"id": "C6",
+			"title": "a workflow carries the Target and milestone its hub reported",
+			"result": "pass",
+			"ms": 28,
+			"checks": [
+				{
+					"name": "/ingest accepts workflow.updated",
+					"ok": true
+				},
+				{
+					"name": "GET /api/workflows/QA-W1-mxrnd8ga6dc6 answers 200",
+					"ok": true
+				},
+				{
+					"name": "GET /api/workflows/:id carries them, with their names",
+					"ok": true
+				},
+				{
+					"name": "GET /api/workflows?limit=200&instance=QA-targets-hub answers 200",
+					"ok": true
+				},
+				{
+					"name": "so does its row in the list, which the Activity chip reads",
+					"ok": true
+				},
+				{
+					"name": "/ingest accepts workflow.updated",
+					"ok": true
+				},
+				{
+					"name": "GET /api/workflows/QA-W1-mxrnd8ga6dc6 answers 200",
+					"ok": true
+				},
+				{
+					"name": "an unlinked workflow has none",
+					"ok": true
+				},
+				{
+					"name": "/ingest accepts workflow.updated",
+					"ok": true
+				},
+				{
+					"name": "GET /api/workflows/QA-W1-mxrnd8ga6dc6 answers 200",
+					"ok": true
+				},
+				{
+					"name": "linked again, as it stays for the browser cases",
+					"ok": true
+				}
+			],
+			"evidence": {
+				"workflow": {
+					"targetId": "QA-T1-mxrnd8ga6dc6",
+					"milestoneId": "QA-M1-mxrnd8ga6dc6",
+					"target": {
+						"name": "QA-T1",
+						"position": 1,
+						"title": "QA-M1 done"
+					}
+				}
+			}
+		}
+	],
+	"removedFromEarlierRuns": [],
+	"remains": "QA-T1 and QA-T3 of this run (for the browser cases), and every QA- event and workflow, only in the /tmp database"
+}
