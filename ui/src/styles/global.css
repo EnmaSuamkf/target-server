@@ -488,12 +488,81 @@ tr:last-child td { border-bottom: none; }
 
 /* --- workflows panel --- */
 
+/* Between a phone and a wide window the columns can need more than the panel has: they scroll in it, not the page. */
+.wf-table-scroll { overflow-x: auto; }
 .wf-table .wf-name { font-weight: 600; }
 .wf-table .wf-id, .wf-detail .wf-id { color: var(--text-subtle); font-size: var(--text-xs); }
 tbody tr.wf-row { cursor: pointer; }
 tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--accent-50); }
 .steps-cell { display: grid; grid-template-columns: 40px minmax(90px, 1fr); align-items: center; gap: var(--space-3); min-width: 150px; }
 .steps-cell .steps-n { font-size: var(--text-xs); color: var(--text-muted); text-align: right; }
+
+/* --- targets tab (read only) --- */
+
+/* The Target's name opens the row; it looks like the name of a workflow. */
+.target-open { padding: 0; border: none; background: transparent; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.target-open:hover { color: var(--accent-700); }
+
+.target-progress { display: grid; grid-template-columns: auto minmax(5rem, 1fr); align-items: center; gap: var(--space-3); }
+.target-progress__n { font-size: var(--text-xs); color: var(--text-muted); }
+.target-segments { display: flex; gap: 2px; }
+.target-segment { flex: 1 1 0; min-width: 4px; height: 6px; border-radius: var(--radius-full); }
+.target-dot { position: absolute; top: 0.3rem; left: 0; width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 3px var(--surface); }
+/* The milestone statuses, shared by the segments and the timeline's dots. Planned and skipped keep the grey. */
+.target-segment, .target-dot { background: var(--gray-300); }
+.target-status--done { background: var(--success-500); }
+.target-status--running { background: var(--info-500); }
+.target-status--waiting { background: var(--attention-500); }
+.target-status--failed { background: var(--danger-500); }
+.target-status--ready { background: var(--accent-200); }
+
+/* Activity's chip: which Target a workflow belongs to. A long name is cut, the milestone never. */
+.target-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-1);
+	max-width: 12rem;
+	padding: 0.125rem var(--space-2);
+	border: 1px solid var(--accent-200);
+	border-radius: var(--radius-full);
+	background: var(--accent-50);
+	color: var(--accent-700);
+	font: inherit;
+	font-size: var(--text-xs);
+	font-weight: 500;
+	line-height: 1.5;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.target-chip:hover { background: var(--accent-100); }
+.target-chip__name { overflow: hidden; text-overflow: ellipsis; }
+.target-chip__milestone { flex: none; }
+.target-crumb { font-size: var(--text-sm); color: var(--gray-700); overflow-wrap: anywhere; }
+.target-crumb__label { color: var(--text-muted); font-size: var(--text-xs); }
+.target-crumb__open { padding: 0; border: none; background: transparent; color: var(--accent-700); font: inherit; font-weight: 500; cursor: pointer; }
+.target-crumb__open:hover { text-decoration: underline; }
+
+.target-readonly { padding: 0.125rem var(--space-2); border: 1px dashed var(--border-strong); border-radius: var(--radius-full); color: var(--text-muted); font-size: var(--text-xs); }
+.target-muted { color: var(--text-muted); font-size: var(--text-xs); }
+.target-goal { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin-bottom: var(--space-5); }
+.target-goal > section { padding: var(--space-3) var(--space-4); border-radius: var(--radius); background: var(--surface-sunken); }
+.target-goal p { margin: 0; font-size: var(--text-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+.target-detail .target-goal h3, .target-detail .target-cols section:first-child > h3 { margin-top: 0; }
+.target-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-6); }
+
+.target-timeline, .target-workflows, .target-releases { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.target-milestone { position: relative; padding: 0 0 var(--space-4) var(--space-6); min-width: 0; }
+/* The rail from one dot to the next. */
+.target-milestone:not(:last-child)::before { content: ""; position: absolute; top: 1rem; bottom: calc(-1 * var(--space-3)); left: 5px; width: 2px; background: var(--border-strong); }
+.target-milestone__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin-bottom: var(--space-2); }
+.target-milestone__head h4 { margin: 0; font-size: var(--text-base); font-weight: 600; overflow-wrap: anywhere; }
+.target-workflow { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); }
+.target-workflow__main { display: grid; flex: 1 1 auto; min-width: 0; }
+.target-workflow__name { font-size: var(--text-sm); font-weight: 500; overflow-wrap: anywhere; }
+.target-workflow > .badge, .target-workflow > .btn { flex: none; }
+.target-releases li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.target-log__message { margin: var(--space-1) 0 0; font-size: var(--text-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 900px) { .target-cols { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 
 /* --- pager (under a paged list) ---
  *
@@ -1991,7 +2060,7 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 /* `hidden` must win over `.filters { display: grid }`. */
 .filters[hidden] { display: none; }
 /* Scrolling the list or the detail into view stops below the sticky top bar. */
-.wf-list, .wf-detail { scroll-margin-top: calc(var(--header-height) + var(--space-3)); }
+.targets-list, .wf-list, .wf-detail { scroll-margin-top: calc(var(--header-height) + var(--space-3)); }
 
 .filters-toggle {
 	display: flex;
@@ -2023,7 +2092,7 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 .filters-panel--phone .filters { margin-top: var(--space-3); }
 .filters-panel--phone .filter-summary { margin-top: var(--space-2); }
 
-/* One workflow per card: the table's nine columns as labelled facts. */
+/* One workflow (or Target) per card: the table's columns as labelled facts. */
 .wf-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
 .wf-card-item {
 	display: grid;
@@ -2113,6 +2182,15 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 	.event .body { min-width: 0; overflow-wrap: anywhere; }
 	.ev-plan-note { white-space: normal; }
 	.ev-raw .data { max-width: 100%; }
+
+	/* Targets: goal boxes stack, a workflow's status and link go under its name, and the chip is a touch target. */
+	.target-goal { grid-template-columns: minmax(0, 1fr); }
+	.target-workflow { flex-wrap: wrap; justify-content: space-between; }
+	.target-workflow__main { flex-basis: 100%; }
+	.target-milestone { padding-left: var(--space-5); }
+	.target-chip { max-width: 100%; min-height: 2.5rem; padding: 0 var(--space-3); }
+	.target-crumb { flex-basis: 100%; }
+	.target-crumb__open { min-height: 2.5rem; }
 }
 
 /* --- Agent Resources, Users, Remote control and Settings on phones (≤ --bp-phone 640px) ---

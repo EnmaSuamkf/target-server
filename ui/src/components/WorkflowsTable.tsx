@@ -8,8 +8,9 @@ import { DEFAULT_SCHEDULE_FILTER, matchesScheduleFilter, type ScheduleFilter } f
 import { AgentBadge, SandboxBadge, StatusBadge } from "./Badges.tsx";
 import { ScheduleBadges } from "./ScheduleBadges.tsx";
 import { ScheduleFilterBar } from "./ScheduleFilterBar.tsx";
+import { TargetChip } from "./TargetLink.tsx";
 
-const COLUMNS = ["Workflow", "User", "Agent", "Sandbox", "Status", "Steps", "Tokens (in / out)", "Est. cost", "Last activity"];
+const COLUMNS = ["Workflow", "Target", "User", "Agent", "Sandbox", "Status", "Steps", "Tokens (in / out)", "Est. cost", "Last activity"];
 
 /** Tooltip for the cost cell: why the number is missing, a lower bound, or an estimate. */
 function costTitle(w: WorkflowRow): string {
@@ -51,15 +52,17 @@ interface WorkflowsTableProps {
 	workflows: WorkflowRow[] | null;
 	selectedId: string;
 	onSelect: (id: string) => void;
+	/** Opens the Target a workflow belongs to. */
+	onOpenTarget: (targetId: string) => void;
 	/** Remote workflows, joined to reported rows by local id; null when the viewer cannot see them. */
 	remoteWorkflows?: SyncRemoteWorkflowRow[] | null;
 	series?: SyncScheduleSeriesRow[] | null;
 }
 
 /** The workflow-centric fleet view: one row per reported workflow. */
-export function WorkflowsTable({ workflows, selectedId, onSelect, remoteWorkflows = null, series = null }: WorkflowsTableProps) {
+export function WorkflowsTable({ workflows, selectedId, onSelect, onOpenTarget, remoteWorkflows = null, series = null }: WorkflowsTableProps) {
 	const [filter, setFilter] = useState<ScheduleFilter>(DEFAULT_SCHEDULE_FILTER);
-	// At or below the phone breakpoint each workflow is a labelled card: nine
+	// At or below the phone breakpoint each workflow is a labelled card: ten
 	// columns cannot share 390px without breaking names over six lines.
 	const phone = useMediaQuery(PHONE_QUERY);
 	if (!workflows || workflows.length === 0) return <div className="empty">No workflows reported in this range.</div>;
@@ -101,6 +104,12 @@ export function WorkflowsTable({ workflows, selectedId, onSelect, remoteWorkflow
 							{remote ? <ScheduleBadges workflow={remote} series={remote.series_id ? seriesById.get(remote.series_id) : null} /> : null}
 						</div>
 						<dl className="wf-card-item__facts">
+							{w.target ? (
+								<div className="wf-card-item__fact wf-card-item__fact--wide">
+									<dt>Target</dt>
+									<dd><TargetChip workflow={w} onOpenTarget={onOpenTarget} /></dd>
+								</div>
+							) : null}
 							<div className="wf-card-item__fact">
 								<dt>Status</dt>
 								<dd><StatusBadge status={w.status} /></dd>
@@ -139,6 +148,7 @@ export function WorkflowsTable({ workflows, selectedId, onSelect, remoteWorkflow
 			})}
 		</ul>
 		) : (
+		<div className="wf-table-scroll">
 		<table className="wf-table">
 			<thead>
 				<tr>
@@ -165,6 +175,7 @@ export function WorkflowsTable({ workflows, selectedId, onSelect, remoteWorkflow
 								</div>
 								<div className="mono wf-id">{shortId(w.workflowId)}</div>
 							</td>
+							<td>{w.target ? <TargetChip workflow={w} onOpenTarget={onOpenTarget} /> : "-"}</td>
 							<td>{w.user || <span className="badge badge--neutral">anonymous</span>}</td>
 							<td>
 								<AgentBadge agent={w.agent} />
@@ -188,6 +199,7 @@ export function WorkflowsTable({ workflows, selectedId, onSelect, remoteWorkflow
 				})}
 			</tbody>
 		</table>
+		</div>
 		)}
 		</>
 	);

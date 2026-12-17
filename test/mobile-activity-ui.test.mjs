@@ -47,7 +47,7 @@ test("KPI tiles use a two-column grid at the phone breakpoint", () => {
 });
 
 test("workflows render as labelled cards on phones; the desktop table keeps its columns", () => {
-	assert.match(table, /const COLUMNS = \["Workflow", "User", "Agent", "Sandbox", "Status", "Steps", "Tokens \(in \/ out\)", "Est\. cost", "Last activity"\]/);
+	assert.match(table, /const COLUMNS = \["Workflow", "Target", "User", "Agent", "Sandbox", "Status", "Steps", "Tokens \(in \/ out\)", "Est\. cost", "Last activity"\]/);
 	assert.match(table, /phone \? \(\s*<ul className="wf-cards"/);
 	assert.match(table, /<table className="wf-table">/);
 	const cards = table.slice(table.indexOf('<ul className="wf-cards"'), table.indexOf('<table className="wf-table">'));

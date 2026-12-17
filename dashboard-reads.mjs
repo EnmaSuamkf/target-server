@@ -14,4 +14,6 @@ export const READ_OPS = Object.freeze({
 	listWorkflows: (args) => db.listWorkflows(args),
 	listWorkflowNames: (args) => db.listWorkflowNames(args),
 	workflowDetail: (args) => db.workflowDetail(args.workflowId, { ownerUserId: args.ownerUserId }),
+	listTargets: (args) => db.listTargets(args),
+	targetDetail: (args) => db.targetDetail(args.targetId, { ownerUserId: args.ownerUserId }),
 });

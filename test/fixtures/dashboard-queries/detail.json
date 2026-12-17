@@ -24,7 +24,10 @@
         "costPartial": false,
         "status": "completed",
         "hasPlan": true,
-        "recoveryModel": "claude-opus-5-5"
+        "recoveryModel": "claude-opus-5-5",
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       "steps": [
         {
@@ -645,7 +648,10 @@
         "costPartial": false,
         "status": "running",
         "hasPlan": true,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       "steps": [
         {
@@ -951,7 +957,10 @@
         "costPartial": false,
         "status": "running",
         "hasPlan": true,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       "steps": [
         {
@@ -1318,7 +1327,10 @@
         "costPartial": false,
         "status": "failed",
         "hasPlan": true,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       "steps": [
         {
@@ -1612,7 +1624,10 @@
         "costPartial": false,
         "status": "draft",
         "hasPlan": false,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       "steps": [
         {
@@ -1798,7 +1813,10 @@
         "costPartial": false,
         "status": "draft",
         "hasPlan": false,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       "steps": [
         {
@@ -1984,7 +2002,10 @@
         "costPartial": false,
         "status": "draft",
         "hasPlan": false,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       "steps": [],
       "usage": {
@@ -2079,7 +2100,10 @@
         "costPartial": false,
         "status": "draft",
         "hasPlan": true,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       "steps": [
         {
@@ -2263,7 +2287,10 @@
       "costPartial": false,
       "status": "running",
       "hasPlan": true,
-      "recoveryModel": null
+      "recoveryModel": null,
+      "targetId": null,
+      "milestoneId": null,
+      "target": null
     },
     "steps": [
       {

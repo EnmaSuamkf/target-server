@@ -1,5 +1,5 @@
 import { badgeClass, kindLabel, kindTip } from "../api/kinds.ts";
-import type { StepStatus, WorkflowStatus } from "../api/types.ts";
+import type { StepStatus, TargetDisplayStatus, WorkflowStatus } from "../api/types.ts";
 import { recoveryMarkerLabel, recoveryMarkerTitle, type StepRecoveryFields } from "../lib/recovery.ts";
 
 /** Kind badge: friendly label + explanation tooltip, raw kind kept in title. */
@@ -182,6 +182,18 @@ export function StatusBadge({ status, label }: { status: WorkflowStatus | StepSt
 			{label ?? status ?? "unknown"}
 		</span>
 	);
+}
+
+const TARGET_STATUS_TONES: Record<string, string> = {
+	active: "badge badge--info",
+	// Active, but its planner is paused: nothing new starts until it resumes.
+	paused: "badge badge--warn",
+	achieved: "badge badge--success",
+};
+
+/** A Target's display status; draft, abandoned and anything newer stay neutral. */
+export function TargetStatusBadge({ status }: { status: TargetDisplayStatus }) {
+	return <span className={TARGET_STATUS_TONES[status] ?? "badge badge--neutral"}>{status}</span>;
 }
 
 /**

@@ -108,6 +108,7 @@ export const PERMISSION_GROUPS = Object.freeze([
 	{ id: "client.rci", scope: "client", label: "RCI", description: "Manage RCI resource sets on a connected Target hub" },
 	{ id: "client.pipelines", scope: "client", label: "Pipelines", description: "Manage pipelines on a connected Target hub" },
 	{ id: "client.memory", scope: "client", label: "Workflow memory", description: "Edit the workflow memory on a connected Target hub" },
+	{ id: "client.targets", scope: "client", label: "Targets", description: "Manage Targets on a connected Target hub" },
 ]);
 
 /**
@@ -177,6 +178,7 @@ export const PERMISSION_CATALOG = Object.freeze([
 	{ id: "client.pipelines.export", label: "Export pipelines", description: "Export client pipelines", scope: "client", group: "client.pipelines" },
 	{ id: "client.pipelines.sync", label: "Sync pipelines", description: "Pull server catalog pipelines onto a linked hub", scope: "client", group: "client.pipelines" },
 	{ id: "client.memory.edit", label: "Edit workflow memory", description: "Edit the workflow memory of a connected Target hub (Catalog → Memory and the MCP tool update_memory)", scope: "client", group: "client.memory" },
+	{ id: "client.targets.manage", label: "Manage Targets", description: "Create and edit Targets, their milestones and workflow links on a connected Target hub, and pause or resume their planner", scope: "client", group: "client.targets" },
 ]);
 export const PERMISSIONS = Object.freeze(PERMISSION_CATALOG.map(({ id }) => id));
 export const ADMIN_ROLE_ID = "admin";
@@ -622,6 +624,11 @@ function openOrgFile(dbPath) {
  * (`json_extract(data, '$.agent')`), or SQLite will not pick them.
  * (workflow_id, received_at) is not repeated here: idx_events_workflow_received,
  * created by migrateDeviceLinkSchema, already covers it.
+ *
+ * idx_events_target holds only the Target events, so building it (and every other
+ * insert) never parses the JSON of the rest of the table. Its condition is an OR of
+ * equalities because SQLite can prove that from a plain `kind = 'target.…'` in a
+ * query; with `kind IN (…)` it would not pick the index.
  */
 const DASHBOARD_INDEXES = Object.freeze([
 	[
@@ -633,6 +640,11 @@ const DASHBOARD_INDEXES = Object.freeze([
 		"CREATE INDEX IF NOT EXISTS idx_events_sandbox ON events(json_extract(data, '$.sandbox')) WHERE json_extract(data, '$.sandbox') IS NOT NULL",
 	],
 	["idx_events_workflow_kind_received", "CREATE INDEX IF NOT EXISTS idx_events_workflow_kind_received ON events(workflow_id, kind, received_at)"],
+	[
+		"idx_events_target",
+		`CREATE INDEX IF NOT EXISTS idx_events_target ON events(kind, json_extract(data, '$.target_id'))
+		 WHERE kind = 'target.snapshot' OR kind = 'target.log' OR kind = 'target.removed'`,
+	],
 ]);
 
 function ensureDashboardIndexes(database) {
@@ -2297,6 +2309,7 @@ export function revokeLinkedDevice({ deviceId, actorUserId, reason = null, revok
 			.run(now, actorUserId, reason, now, deviceId);
 		database.prepare("UPDATE device_credentials SET revoked_at = ? WHERE device_id = ? AND revoked_at IS NULL").run(now, deviceId);
 		database.prepare("UPDATE clients SET status = 'archived' WHERE device_id = ? AND status != 'archived'").run(deviceId);
+		dropDeviceTargetSnapshots(database, deviceId);
 		writeDeviceAudit({ deviceId, actorUserId, action: "device.revoked", detail: reason ? { reason } : null, createdAt: now });
 		const revoked = rowToLinkedDevice(getLinkedDeviceRow(deviceId));
 		database.exec("COMMIT");
@@ -2327,6 +2340,7 @@ export function disconnectLinkedDevice({ deviceId, secretHash, disconnectedAt = 
 		database.prepare("UPDATE linked_devices SET status = 'revoked', revoked_at = ?, revocation_reason = 'device_disconnected', updated_at = ? WHERE id = ?").run(now, now, deviceId);
 		database.prepare("UPDATE device_credentials SET revoked_at = ? WHERE device_id = ? AND revoked_at IS NULL").run(now, deviceId);
 		database.prepare("UPDATE clients SET status = 'archived' WHERE device_id = ? AND status != 'archived'").run(deviceId);
+		dropDeviceTargetSnapshots(database, deviceId);
 		writeDeviceAudit({ deviceId, action: "device.disconnected", createdAt: now });
 		const device = rowToLinkedDevice(getLinkedDeviceRow(deviceId));
 		database.exec("COMMIT");
@@ -2448,12 +2462,79 @@ function pruneOlderPlans(d, workflowId, ownerUserId, stored) {
 		.run(workflowId, ownerUserId, stored.at, stored.at, stored.rid).changes;
 }
 
+/** The Target a `target.*` payload is about, or null when it names none. */
+function targetIdOf(data) {
+	return typeof data?.target_id === "string" && data.target_id ? data.target_id : null;
+}
+
+const TARGET_EVENT_KINDS = new Set(["target.snapshot", "target.log", "target.removed"]);
+
+/** The Target an ingested event is about: a `target.*` kind that names one, else null. */
+export function targetEventId(event) {
+	return event && TARGET_EVENT_KINDS.has(event.kind) ? targetIdOf(event.data) : null;
+}
+
+/**
+ * Who a Target id belongs to, for the ingest check (docs/targets.md, "Ownership"):
+ * the owner of its first event that has one; with none, the instance that sent its
+ * first event. `exists: false` when nothing about it is stored. One literal kind per
+ * branch, so each one uses idx_events_target.
+ */
+export function targetOwner(targetId) {
+	if (typeof targetId !== "string" || !targetId) return { exists: false, ownerUserId: null, instanceId: null };
+	const branch = (kind) =>
+		`SELECT owner_user_id AS ownerUserId, instance_id AS instanceId, received_at AS at, rowid AS rid FROM events
+		 WHERE kind = '${kind}' AND json_extract(data, '$.target_id') = ?`;
+	const row = open()
+		.prepare(
+			`SELECT ownerUserId, instanceId FROM (${[...TARGET_EVENT_KINDS].map(branch).join(" UNION ALL ")})
+			 ORDER BY ownerUserId IS NULL, at, rid LIMIT 1`,
+		)
+		.get(targetId, targetId, targetId);
+	if (!row) return { exists: false, ownerUserId: null, instanceId: null };
+	return { exists: true, ownerUserId: row.ownerUserId ?? null, instanceId: row.ownerUserId == null ? row.instanceId : null };
+}
+
+/**
+ * Deletes a Target's stored snapshots: the ones older than the stored snapshot
+ * `before` (receivedAt, rowid), or all of them without it. A linked sender replaces
+ * its own owner's snapshots and the ones with no owner (the hub's own from before it
+ * was linked: the ingest check lets a linked owner take over only an unowned Target).
+ * A sender with no owner replaces only the unowned snapshots of its own instance.
+ * Never another owner's. Its `target.log` events are not touched. (No Target event is
+ * ever exported, so there is no pending otel_outbox row to respect.)
+ */
+function deleteTargetSnapshots(d, targetId, ownerUserId, instanceId, before = null) {
+	const older = before ? " AND (received_at < ? OR (received_at = ? AND rowid < ?))" : "";
+	const mine = ownerUserId == null ? "owner_user_id IS NULL AND instance_id = ?" : "(owner_user_id = ? OR owner_user_id IS NULL)";
+	d.prepare(
+		`DELETE FROM events
+		 WHERE kind = 'target.snapshot' AND json_extract(data, '$.target_id') = ?
+		   AND ${mine}${older}`,
+	).run(targetId, ownerUserId ?? instanceId, ...(before ? [before.at, before.at, before.rid] : []));
+}
+
+/**
+ * When a device's link ends (revoked, or disconnected by its hub) its Targets stop
+ * being reported: the server will never get their next change or their removal, so
+ * their snapshots go. Their `target.log` events stay, like after a `target.removed`.
+ * A linked device always reports with its own id as the instance id.
+ */
+function dropDeviceTargetSnapshots(d, deviceId) {
+	d.prepare("DELETE FROM events WHERE kind = 'target.snapshot' AND instance_id = ?").run(deviceId);
+}
+
 /**
  * Stores one event idempotently. Returns "inserted" | "duplicate" | "rejected".
- * A missing id is the only hard reject. Storing a workflow.plan whose payload has a
- * steps array also deletes that workflow's older plan snapshots (same owner) in the
- * same savepoint, so the insert and the prune are one unit. A plan without steps
- * deletes nothing.
+ * A missing id is the only hard reject. Some kinds also delete what they replace, in
+ * the same savepoint, so the insert and the delete are one unit:
+ *
+ * - a workflow.plan whose payload has a steps array deletes that workflow's older plan
+ *   snapshots (same owner). A plan without steps deletes nothing;
+ * - a target.snapshot deletes that Target's older snapshots;
+ * - a target.removed deletes all of them. It does so even as a duplicate: a hub that
+ *   re-sends a whole batch stores again the snapshots that came before the removal,
+ *   because the first delivery deleted them.
  */
 export function insertEvent(instanceId, version, event, nowIso, device = null) {
 	if (!event || typeof event.id !== "string" || typeof event.kind !== "string") return "rejected";
@@ -2482,6 +2563,13 @@ export function insertEvent(instanceId, version, event, nowIso, device = null) {
 		if (outcome === "inserted" && event.kind === "workflow.plan" && typeof event.workflow_id === "string" && event.workflow_id && planHasSteps(event.data)) {
 			const stored = d.prepare("SELECT rowid AS rid, received_at AS at FROM events WHERE id = ?").get(event.id);
 			pruneOlderPlans(d, event.workflow_id, device?.ownerUserId ?? null, stored);
+		}
+		const targetId = event.kind === "target.snapshot" || event.kind === "target.removed" ? targetIdOf(event.data) : null;
+		if (targetId && event.kind === "target.removed") {
+			deleteTargetSnapshots(d, targetId, device?.ownerUserId ?? null, instanceId);
+		} else if (targetId && outcome === "inserted") {
+			const stored = d.prepare("SELECT rowid AS rid, received_at AS at FROM events WHERE id = ?").get(event.id);
+			deleteTargetSnapshots(d, targetId, device?.ownerUserId ?? null, instanceId, stored);
 		}
 		d.exec("RELEASE store_event");
 		return outcome;
@@ -2527,7 +2615,7 @@ function notStandalone(alias = "") {
  * `ownerUserId` scopes rows to that dashboard account; omit it (null) for the
  * unrestricted query the "view all" permission uses.
  */
-function eventFilterWhere({ kind = null, instanceId = null, workflowId = null, user = null, agent = null, sandbox = null, from = null, to = null, ownerUserId = null } = {}) {
+function eventFilterWhere({ kind = null, instanceId = null, workflowId = null, workflowIds = null, user = null, agent = null, sandbox = null, from = null, to = null, ownerUserId = null } = {}) {
 	const clauses = [];
 	const params = [];
 	if (kind) {
@@ -2541,6 +2629,10 @@ function eventFilterWhere({ kind = null, instanceId = null, workflowId = null, u
 	if (workflowId) {
 		clauses.push("workflow_id = ?");
 		params.push(workflowId);
+	}
+	if (workflowIds) {
+		clauses.push(`workflow_id IN (${workflowIds.map(() => "?").join(",")})`);
+		params.push(...workflowIds);
 	}
 	// Agent/sandbox live inside workflow-scoped event payloads (workflow.created/
 	// workflow.updated), not in columns — so filtering by them means "events of
@@ -3203,7 +3295,7 @@ export function importPricingRules(rules, mode = "merge") {
  *  - `templateId` is `remote_workflows.template_id` joined on `local_id`.
  */
 export function estimateHistory(ownerUserId = null) {
-	const rows = workflowAggregates({ ownerUserId });
+	const rows = workflowAggregates({ ownerUserId, withTargets: false });
 	const done = rows.filter((r) => r.status === "completed" && r.costUsd != null);
 	if (done.length === 0) return [];
 	const ids = done.map((r) => r.workflowId);
@@ -3320,7 +3412,34 @@ function workflowMetadataReader(d, ownerUserId) {
 	define("statusTo", "s", "json_extract(s.data, '$.to')", `s.kind = 'workflow.status_changed' AND json_extract(s.data, '$.to') IS NOT NULL`);
 	define("instanceId", "l", "l.instance_id");
 	define("recoveryModel", "m", "json_extract(m.data, '$.recovery_model')", `m.kind IN ${CREATED_KINDS} AND json_type(m.data, '$.recovery_model') IS NOT NULL`);
+	// The Target link, in one lookup: the hub sends target_id and milestone_id together.
+	// json_type, like recovery_model: the newest event that carries the key wins even
+	// when it says null, which is how a hub reports an unlinked workflow.
+	{
+		const scope = ownerScope(ownerUserId, "t");
+		const stmt = d.prepare(
+			`SELECT json_extract(t.data, '$.target_id') AS targetId, json_extract(t.data, '$.milestone_id') AS milestoneId FROM events t
+			 WHERE t.workflow_id = ? AND t.kind IN ${CREATED_KINDS} AND json_type(t.data, '$.target_id') IS NOT NULL${scope.and}
+			 ORDER BY t.received_at DESC, t.rowid DESC LIMIT 1`,
+		);
+		readers.targetLink = (workflowId) => {
+			const row = stmt.get(workflowId, ...scope.params);
+			return { targetId: row?.targetId ?? null, milestoneId: row?.milestoneId ?? null };
+		};
+	}
 	return readers;
+}
+
+/** Reporting-user name of each instance id, one lookup for a whole page of rows. */
+function instanceUsers(instanceIds) {
+	const ids = [...new Set(instanceIds.filter(Boolean))];
+	if (ids.length === 0) return new Map();
+	return new Map(
+		open()
+			.prepare(`SELECT instance_id, ${INSTANCE_USER_SQL} AS name FROM instances WHERE instance_id IN (${ids.map(() => "?").join(",")})`)
+			.all(...ids)
+			.map((r) => [r.instance_id, r.name]),
+	);
 }
 
 /**
@@ -3346,13 +3465,22 @@ function workflowAggregates({
 	from = null,
 	to = null,
 	workflowId = null,
+	workflowIds = null,
 	ownerUserId = null,
 	limit = null,
 	offset = 0,
+	// The Target link and its name (targetId, milestoneId, target). Off where nobody reads
+	// them (the estimator's history, a Target's own workflows): no link lookup per row and
+	// no Target snapshot read.
+	withTargets = true,
 } = {}) {
 	const d = open();
-	const ev = eventFilterWhere({ instanceId, user, agent, sandbox, from, to, workflowId, ownerUserId });
+	const ev = eventFilterWhere({ instanceId, user, agent, sandbox, from, to, workflowId, workflowIds, ownerUserId });
 	const and = (extra) => (ev.where ? `${ev.where} AND ${extra}` : `WHERE ${extra}`);
+	// Phase 2 restricts to a chunk of the page's ids, which are already within
+	// `workflowIds`: binding that whole list again for every chunk would be wasted work.
+	const evChunk = workflowIds ? eventFilterWhere({ instanceId, user, agent, sandbox, from, to, workflowId, ownerUserId }) : ev;
+	const andChunk = (extra) => (evChunk.where ? `${evChunk.where} AND ${extra}` : `WHERE ${extra}`);
 	const own = ownerScope(ownerUserId);
 	const page = limit == null ? "" : `LIMIT ${Number(limit)} OFFSET ${Number(offset) || 0}`;
 	// Phase 1 — the page of workflow ids, newest activity first. Only the ordering
@@ -3385,10 +3513,10 @@ function workflowAggregates({
 				        SUM(e.kind = 'step.failed')  AS stepsFailed,
 				        MAX(CASE WHEN e.kind LIKE 'step.%' THEN CAST(json_extract(e.data, '$.order_index') AS INTEGER) END) AS maxOrder
 				 FROM events e
-				 ${and(`e.workflow_id IN (${marks})`)}
+				 ${andChunk(`e.workflow_id IN (${marks})`)}
 				 GROUP BY e.workflow_id`,
 			)
-			.all(...ev.params, ...chunk);
+			.all(...evChunk.params, ...chunk);
 		for (const r of grouped) columns.set(r.workflowId, r);
 	}
 	// Phase 3 — the metadata of the page's rows, one index lookup per field.
@@ -3403,6 +3531,7 @@ function workflowAggregates({
 		statusTo: read.statusTo(r.workflowId),
 		instanceId: read.instanceId(r.workflowId),
 		recoveryModel: read.recoveryModel(r.workflowId),
+		...(withTargets ? read.targetLink(r.workflowId) : { targetId: null, milestoneId: null }),
 	}));
 
 	// Status: the NEWEST signal wins. An explicit terminal transition
@@ -3462,17 +3591,8 @@ function workflowAggregates({
 		}
 	}
 
-	// Instance display names, one lookup for the whole page of rows.
-	const instIds = [...new Set(rows.map((r) => r.instanceId).filter(Boolean))];
-	const displayNames = new Map();
-	if (instIds.length > 0) {
-		for (const r of d
-			.prepare(`SELECT instance_id, ${INSTANCE_USER_SQL} AS display_name FROM instances WHERE instance_id IN (${instIds.map(() => "?").join(",")})`)
-			.all(...instIds)) {
-			displayNames.set(r.instance_id, r.display_name);
-		}
-	}
-
+	const users = instanceUsers(rows.map((r) => r.instanceId));
+	const targets = withTargets ? latestTargetSnapshots(ownerUserId, rows.map((r) => r.targetId)) : new Map();
 	const plans = latestPlans(rows.map((r) => r.workflowId), ownerUserId);
 	const usage = usageByWorkflow(rows.map((r) => r.workflowId), ownerUserId);
 	const costs = costByWorkflow(rows.map((r) => r.workflowId), ownerUserId);
@@ -3497,7 +3617,7 @@ function workflowAggregates({
 		return {
 			workflowId: r.workflowId,
 			name: plan?.name ?? r.name ?? r.workflowId.slice(0, 8),
-			user: (r.instanceId && displayNames.get(r.instanceId)) || null,
+			user: users.get(r.instanceId) || null,
 			instanceId: r.instanceId,
 			agent: r.agent ?? null,
 			sandbox: r.sandbox ?? null,
@@ -3533,6 +3653,12 @@ function workflowAggregates({
 			// from before it). The snapshot is the present tense; else the latest
 			// workflow.created / workflow.updated that carried the key.
 			recoveryModel: readRecoveryModel(plan && "recovery_model" in plan ? plan.recovery_model : r.recoveryModel),
+			// The Target milestone the workflow is in, as its hub last said (null = none, or
+			// a hub from before Targets), and how to name it. `target` is null when this
+			// server holds no snapshot of it (removed, or not reported yet).
+			targetId: r.targetId,
+			milestoneId: r.milestoneId,
+			target: targetReference(targets.get(r.targetId), r.milestoneId),
 		};
 	});
 }
@@ -3967,6 +4093,242 @@ export function workflowDetail(workflowId, { ownerUserId } = {}) {
 	};
 }
 
+
+// --- Targets (docs/targets.md) -----------------------------------------------
+//
+// A hub reports a Target as a `target.snapshot`, the whole Target as it is now, so
+// there is no table for it: the newest snapshot IS the Target. What its workflows did
+// and cost comes from their own events, through workflowAggregates, so a Target's
+// numbers are the sum of the rows Activity shows. Everything here is read-only.
+
+/** Newest log entries a Target's detail carries. */
+const TARGET_LOG_LIMIT = 200;
+
+/** A reported string, else "" — and a reported id, else null. */
+const text = (value) => (typeof value === "string" ? value : "");
+const textOrNull = (value) => text(value) || null;
+
+/** One stored `target.snapshot` row in the API's shape, tolerating missing fields; null when it names no Target. */
+function readTargetSnapshot(row) {
+	const data = parseJson(row.data);
+	const targetId = targetIdOf(data);
+	if (!targetId) return null;
+	const status = text(data.status) || "draft";
+	const plannerPaused = data.planner_paused === true;
+	const milestones = (Array.isArray(data.milestones) ? data.milestones : [])
+		.filter((m) => m && typeof m === "object")
+		.map((m, index) => ({
+			milestoneId: textOrNull(m.milestone_id),
+			position: typeof m.position === "number" ? m.position : index + 1,
+			title: text(m.title),
+			status: text(m.status) || "planned",
+			createdBy: textOrNull(m.created_by),
+			release:
+				m.release && typeof m.release === "object"
+					? { version: textOrNull(m.release.version), tag: textOrNull(m.release.tag), createdAt: textOrNull(m.release.created_at) }
+					: null,
+			workflowIds: Array.isArray(m.workflow_ids) ? [...new Set(m.workflow_ids.filter(textOrNull))] : [],
+		}))
+		.sort((a, b) => a.position - b.position);
+	return {
+		targetId,
+		name: text(data.name) || targetId.slice(0, 8),
+		instanceId: row.instanceId,
+		// Internal (never in a response): whose snapshot this is, so the log is read from the same sender.
+		ownerUserId: row.ownerUserId ?? null,
+		reportedAt: row.at,
+		status,
+		displayStatus: status === "active" && plannerPaused ? "paused" : status,
+		plannerPaused,
+		goal: text(data.goal),
+		doneCriteria: text(data.done_criteria),
+		plannerWorkflowId: textOrNull(data.planner_workflow_id),
+		releaseTagPattern: text(data.release_tag_pattern),
+		milestones,
+	};
+}
+
+/**
+ * The newest snapshot of each Target in the scope, or only of `targetIds`. The ingest
+ * check keeps a Target to one owner (docs/targets.md, "Ownership"), so this normally
+ * has one candidate per Target. Without an owner scope a linked hub's snapshot still
+ * beats one with no owner, however new.
+ */
+function latestTargetSnapshots(ownerUserId = null, targetIds = null) {
+	const own = ownerScope(ownerUserId);
+	const newestFirst = (extra) =>
+		open().prepare(
+			`SELECT data, instance_id AS instanceId, owner_user_id AS ownerUserId, received_at AS at FROM events
+			 WHERE kind = 'target.snapshot'${extra}${own.and}
+			 ORDER BY owner_user_id IS NULL, received_at DESC, rowid DESC`,
+		);
+	let rows;
+	if (targetIds === null) rows = newestFirst("").all(...own.params);
+	else {
+		const ids = [...new Set(targetIds.filter(Boolean))];
+		if (ids.length === 0) return new Map();
+		const one = newestFirst(" AND json_extract(data, '$.target_id') = ?");
+		rows = ids.map((id) => one.get(id, ...own.params)).filter(Boolean);
+	}
+	const out = new Map();
+	for (const row of rows) {
+		const snapshot = readTargetSnapshot(row);
+		if (snapshot && !out.has(snapshot.targetId)) out.set(snapshot.targetId, snapshot);
+	}
+	return out;
+}
+
+/** How a workflow row names its Target and milestone: `{ name, position, title }`, or null. */
+function targetReference(snapshot, milestoneId) {
+	if (!snapshot) return null;
+	const milestone = snapshot.milestones.find((m) => m.milestoneId === milestoneId);
+	return { name: snapshot.name, position: milestone?.position ?? null, title: milestone?.title ?? null };
+}
+
+/** The aggregate row of every workflow these Targets name (milestone workflows and planners), by id. */
+function targetWorkflows(snapshots, ownerUserId) {
+	const workflowIds = [...new Set(snapshots.flatMap(targetWorkflowIds))];
+	if (workflowIds.length === 0) return new Map();
+	return new Map(workflowAggregates({ workflowIds, ownerUserId, withTargets: false }).map((w) => [w.workflowId, w]));
+}
+
+/**
+ * Only what the list adds up for these workflows: tokens, cost and last activity, from
+ * the same functions workflowAggregates uses, so the sums still equal Activity's rows.
+ * The list covers every Target ever reported, so it skips the status, steps, plans and
+ * per-workflow metadata lookups that only the detail shows.
+ */
+function targetWorkflowSpend(snapshots, ownerUserId) {
+	const workflowIds = [...new Set(snapshots.flatMap(targetWorkflowIds))];
+	if (workflowIds.length === 0) return new Map();
+	const own = ownerScope(ownerUserId);
+	const out = new Map();
+	for (let i = 0; i < workflowIds.length; i += 500) {
+		const chunk = workflowIds.slice(i, i + 500);
+		const rows = open()
+			.prepare(
+				`SELECT workflow_id AS workflowId, MAX(received_at) AS lastActivityAt FROM events
+				 WHERE workflow_id IN (${chunk.map(() => "?").join(",")})${own.and}
+				 GROUP BY workflow_id`,
+			)
+			.all(...chunk, ...own.params);
+		for (const r of rows) out.set(r.workflowId, r);
+	}
+	const seen = [...out.keys()];
+	const usage = usageByWorkflow(seen, ownerUserId);
+	const costs = costByWorkflow(seen, ownerUserId);
+	for (const [id, row] of out) {
+		out.set(id, { ...row, tokens: usage.get(id) ?? { input: 0, output: 0 }, costUsd: costs.get(id)?.costUsd ?? null });
+	}
+	return out;
+}
+
+/** Every workflow a Target spends on, once each: its milestones' and its planner. */
+function targetWorkflowIds(snapshot) {
+	const ids = new Set(snapshot.milestones.flatMap((m) => m.workflowIds));
+	if (snapshot.plannerWorkflowId) ids.add(snapshot.plannerWorkflowId);
+	return [...ids];
+}
+
+/**
+ * The fields the list and the detail share. `workflowCount` counts the milestones'
+ * workflows, not the planner; the tokens and the cost include it. `estCost` is null
+ * when none of them could be priced (never 0). `current` is the first milestone that
+ * is neither done nor skipped, as on the hub.
+ */
+function targetSummary(snapshot, workflows, users) {
+	const { milestones } = snapshot;
+	const spent = targetWorkflowIds(snapshot).flatMap((id) => workflows.get(id) ?? []);
+	const current = milestones.find((m) => m.status !== "done" && m.status !== "skipped");
+	return {
+		targetId: snapshot.targetId,
+		name: snapshot.name,
+		instanceId: snapshot.instanceId,
+		user: users.get(snapshot.instanceId) || null,
+		status: snapshot.status,
+		displayStatus: snapshot.displayStatus,
+		plannerPaused: snapshot.plannerPaused,
+		milestoneCount: milestones.length,
+		milestonesDone: milestones.filter((m) => m.status === "done").length,
+		milestones: milestones.map(({ position, title, status }) => ({ position, title, status })),
+		current: current ? { position: current.position, title: current.title } : null,
+		workflowCount: new Set(milestones.flatMap((m) => m.workflowIds)).size,
+		tokensIn: spent.reduce((n, w) => n + w.tokens.input, 0),
+		tokensOut: spent.reduce((n, w) => n + w.tokens.output, 0),
+		estCost: sumCosts(spent).costUsd,
+		// The last thing that happened: a new snapshot, or an event of one of its workflows.
+		lastActivity: [snapshot.reportedAt, ...spent.map((w) => w.lastActivityAt)].reduce((a, b) => (b > a ? b : a)),
+	};
+}
+
+/** The Targets in the scope, newest activity first. `status` is a display status, so `paused` is one. */
+export function listTargets({ status = null, ownerUserId = null } = {}) {
+	const snapshots = [...latestTargetSnapshots(ownerUserId).values()].filter((t) => !status || t.displayStatus === status);
+	const workflows = targetWorkflowSpend(snapshots, ownerUserId);
+	const users = instanceUsers(snapshots.map((t) => t.instanceId));
+	const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+	return snapshots
+		.map((t) => targetSummary(t, workflows, users))
+		.sort((a, b) => order(b.lastActivity, a.lastActivity) || order(a.targetId, b.targetId));
+}
+
+/** One Target: the list's fields, its milestones with their workflows, its planner and its log. Null when unknown. */
+export function targetDetail(targetId, { ownerUserId = null } = {}) {
+	const snapshot = latestTargetSnapshots(ownerUserId, [targetId]).get(targetId);
+	if (!snapshot) return null;
+	const workflows = targetWorkflows([snapshot], ownerUserId);
+	// A linked workflow that has reported nothing (or is out of the scope) keeps its place, with a null status.
+	const spend = (w) => ({ tokensIn: w?.tokens.input ?? 0, tokensOut: w?.tokens.output ?? 0, estCost: w?.costUsd ?? null });
+	const workflow = (workflowId) => {
+		const w = workflows.get(workflowId);
+		return {
+			workflowId,
+			name: w?.name ?? workflowId.slice(0, 8),
+			status: w?.status ?? null,
+			steps: { done: w?.stepsDone ?? 0, total: w?.stepsTotal ?? 0 },
+			...spend(w),
+		};
+	};
+	const plannerRow = workflows.get(snapshot.plannerWorkflowId);
+	// The log of the sender the snapshot came from. In a scope that is the scope's owner;
+	// without one, the snapshot's owner plus the unowned entries from before its hub was
+	// linked, or, for an unowned Target, the instance that reports it.
+	const sender =
+		ownerUserId != null
+			? ownerScope(ownerUserId)
+			: snapshot.ownerUserId != null
+				? { and: " AND (owner_user_id = ? OR owner_user_id IS NULL)", params: [snapshot.ownerUserId] }
+				: { and: " AND owner_user_id IS NULL AND instance_id = ?", params: [snapshot.instanceId] };
+	const log = open()
+		.prepare(
+			`SELECT data, COALESCE(json_extract(data, '$.created_at'), created_at, received_at) AS at FROM events
+			 WHERE kind = 'target.log' AND json_extract(data, '$.target_id') = ?${sender.and}
+			 ORDER BY at DESC, rowid DESC LIMIT ${TARGET_LOG_LIMIT}`,
+		)
+		.all(targetId, ...sender.params)
+		.map((r) => {
+			const data = parseJson(r.data);
+			return { kind: textOrNull(data.kind), milestoneId: textOrNull(data.milestone_id), message: text(data.message), createdAt: r.at };
+		});
+	return {
+		...targetSummary(snapshot, workflows, instanceUsers([snapshot.instanceId])),
+		goal: snapshot.goal,
+		doneCriteria: snapshot.doneCriteria,
+		plannerWorkflowId: snapshot.plannerWorkflowId,
+		releaseTagPattern: snapshot.releaseTagPattern,
+		planner: snapshot.plannerWorkflowId
+			? {
+					workflowId: snapshot.plannerWorkflowId,
+					name: plannerRow?.name ?? snapshot.plannerWorkflowId.slice(0, 8),
+					agent: plannerRow?.agent ?? null,
+					status: plannerRow?.status ?? null,
+					estCost: plannerRow?.costUsd ?? null,
+				}
+			: null,
+		milestones: snapshot.milestones.map(({ workflowIds, ...milestone }) => ({ ...milestone, workflows: workflowIds.map(workflow) })),
+		log,
+	};
+}
 
 /** The phases a step can be in on the wire: its work, its judge, or a command step's branch agent. */
 const STEP_PHASES = new Set(["exec", "judge", "on_success", "on_failure"]);

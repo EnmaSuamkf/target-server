@@ -510,6 +510,9 @@ All `GET /api/*` routes below require a session unless noted.
 - `GET /api/workflows/:id` — the workflow summary above plus `steps[]` (per-step status,
   duration, retries, sorted by `orderIndex`) and its 50 most recent events.
   404 when the id never reported.
+- `GET /api/targets?status=` — the Targets the hubs reported, read only: milestones, progress, workflows,
+  tokens and cost. `GET /api/targets/:id` adds the goal, each milestone's workflows, the planner, the
+  releases and the planner log. See [`docs/targets.md`](docs/targets.md).
 - `GET /health` — liveness.
 
 The dashboard exposes the same filters (date range incl. a custom from/to, user, instance,

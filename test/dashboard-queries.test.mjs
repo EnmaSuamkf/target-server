@@ -53,7 +53,7 @@ for (const group of GROUPS) {
 	}
 }
 
-const INDEX_NAMES = ["idx_events_agent", "idx_events_sandbox", "idx_events_workflow_kind_received", "idx_events_workflow_received"];
+const INDEX_NAMES = ["idx_events_agent", "idx_events_sandbox", "idx_events_workflow_kind_received", "idx_events_workflow_received", "idx_events_target"];
 
 const eventIndexes = () =>
 	db

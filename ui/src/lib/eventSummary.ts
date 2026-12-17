@@ -130,6 +130,9 @@ const MONO_KEYS = new Set([
 	"agent_name",
 	"recovery_id",
 	"recovery_model",
+	"target_id",
+	"milestone_id",
+	"planner_workflow_id",
 	"image",
 	"os",
 	"version",
@@ -474,6 +477,30 @@ export function summarizeEvent(kind: string, data: Record<string, unknown> | nul
 			const mode = asStr(data.mode);
 			headline = `${data.standalone === true ? "Standalone step · " : ""}${turns ?? 0} ${turns === 1 ? "turn" : "turns"}${mode ? ` · ${mode} mode` : ""} · no message content is ever sent`;
 			take("turns", "mode", "standalone");
+			break;
+		}
+		case "target.snapshot": {
+			// A skipped milestone is out of the plan, so it is not counted (as in the Targets tab).
+			const milestones = Array.isArray(data.milestones) ? data.milestones.filter((m) => isRecord(m) && m.status !== "skipped") : [];
+			const done = milestones.filter((m) => m.status === "done").length;
+			const status = data.status === "active" && data.planner_paused === true ? "paused" : asStr(data.status);
+			headline = [name ? `"${name}"` : "Target", status, `${done} of ${milestones.length} milestones done`].filter(Boolean).join(" · ");
+			tone = status === "achieved" ? "success" : status === "paused" ? "warn" : "info";
+			text = asStr(data.goal);
+			take("name", "status", "planner_paused", "goal", "done_criteria");
+			break;
+		}
+		case "target.log": {
+			const entry = asStr(data.kind);
+			headline = `Target log${entry ? ` · ${entry}` : ""}`;
+			tone = entry === "fail" ? "danger" : entry === "release" ? "success" : "info";
+			text = asStr(data.message);
+			take("kind", "message");
+			break;
+		}
+		case "target.removed": {
+			headline = "Target removed on its hub";
+			tone = "warn";
 			break;
 		}
 		default:

@@ -96,6 +96,8 @@ import {
 	upsertInstance,
 	workflowDetail,
 	workflowOwner,
+	targetEventId,
+	targetOwner,
 	upsertClient,
 	getClientByTokenHash,
 	claimPendingCommands,
@@ -605,6 +607,26 @@ function ingestWorkflowOwnerAllows(existing, incomingOwner) {
 	return false;
 }
 
+/**
+ * Target events carry no workflow_id, so they get their own owner check
+ * (docs/targets.md, "Ownership"). A Target owned by an account takes events only from
+ * that account. An unowned one takes them from the instance that first reported it,
+ * or from a linked hub, which takes it over (its own hub, now linked, as for
+ * workflows); after that it is owned.
+ */
+function ingestTargetOwnerAllows(existing, incomingOwner, instanceId) {
+	if (!existing.exists) return true;
+	if (existing.ownerUserId != null) return existing.ownerUserId === incomingOwner;
+	return incomingOwner != null || existing.instanceId === instanceId;
+}
+
+/** Who a Target belongs to once an event the check allowed is stored. */
+function targetOwnerAfter(existing, incomingOwner, instanceId) {
+	if (existing.ownerUserId != null) return existing;
+	if (incomingOwner != null) return { exists: true, ownerUserId: incomingOwner, instanceId: null };
+	return existing.exists ? existing : { exists: true, ownerUserId: null, instanceId };
+}
+
 async function handleIngest(req, res) {
 	const device = authenticatedDevice(req);
 	if ((DEVICE_LINKING_MODE === "required" || isMultiOrg()) && !device) return sendJson(res, 401, { error: "device_link_required" });
@@ -656,6 +678,7 @@ async function handleIngest(req, res) {
 
 	const incomingOwner = device?.ownerUserId ?? null;
 	const batchOwners = new Map();
+	const batchTargetOwners = new Map();
 	const accepted = [];
 	const rejected = [];
 	let added = 0;
@@ -676,7 +699,16 @@ async function handleIngest(req, res) {
 				continue;
 			}
 		}
+		// Checked for duplicates too: a re-sent target.removed deletes snapshots again.
+		const targetId = targetEventId(event);
+		const targetOwnerBefore = targetId ? (batchTargetOwners.get(targetId) ?? targetOwner(targetId)) : null;
+		if (targetId && !ingestTargetOwnerAllows(targetOwnerBefore, incomingOwner, batch.instance_id)) {
+			rejected.push({ id: event.id, reason: "target_owner_mismatch", detail: "target_id belongs to a different owner" });
+			log(`ingest rejected ${event.id}: target_owner_mismatch (${targetId.slice(0, 8)})`);
+			continue;
+		}
 		const result = insertEvent(batch.instance_id, batch.version, event, now, device);
+		if (targetId) batchTargetOwners.set(targetId, result === "inserted" ? targetOwnerAfter(targetOwnerBefore, incomingOwner, batch.instance_id) : targetOwnerBefore);
 		if (result === "rejected") {
 			rejected.push({ id: event?.id ?? null, reason: "schema", detail: "event needs a string id and kind" });
 		} else {
@@ -4413,6 +4445,23 @@ const server = createServer(async (req, res) => {
 				const { value, reader } = await dashboardReader.read("workflowDetail", currentOrgDbPath(), { workflowId: workflowMatch[1], ownerUserId: scope.ownerUserId });
 				if (!value) return { status: 404, payload: { error: "unknown_workflow" }, reader };
 				return { status: 200, payload: value, reader };
+			});
+		}
+
+		// Targets: read-only here, they are edited in the hub. Same scope as the workflows.
+		if (req.method === "GET" && pathname === "/api/targets") {
+			const scope = await requireActivityScope(req, res);
+			if (!scope) return;
+			return serveActivity(req, res, url, scope, activityRead("listTargets", { status: url.searchParams.get("status"), ownerUserId: scope.ownerUserId }, (targets) => ({ targets })));
+		}
+		const targetMatch = pathname.match(/^\/api\/targets\/([A-Za-z0-9_-]+)$/);
+		if (req.method === "GET" && targetMatch) {
+			const scope = await requireActivityScope(req, res);
+			if (!scope) return;
+			return serveActivity(req, res, url, scope, async () => {
+				const { value, reader } = await dashboardReader.read("targetDetail", currentOrgDbPath(), { targetId: targetMatch[1], ownerUserId: scope.ownerUserId });
+				if (!value) return { status: 404, payload: { error: "unknown_target" }, reader };
+				return { status: 200, payload: { target: value }, reader };
 			});
 		}
 

@@ -57,6 +57,7 @@ export const PERMISSION_CATALOG = [
 	{ id: "client.pipelines.export", label: "Export pipelines", description: "Export client pipelines." },
 	{ id: "client.pipelines.sync", label: "Sync pipelines", description: "Pull server catalog pipelines onto a linked hub." },
 	{ id: "client.memory.edit", label: "Edit workflow memory", description: "Edit the workflow memory of a connected Target hub (Catalog → Memory and the MCP tool update_memory)." },
+	{ id: "client.targets.manage", label: "Manage Targets", description: "Create and edit Targets, their milestones and workflow links on a connected Target hub, and pause or resume their planner." },
 	{ id: "client.rci.create", label: "Create RCI resources", description: "Create client RCI resources." },
 	{ id: "client.rci.edit", label: "Edit RCI resources", description: "Edit client RCI resources." },
 	{ id: "client.rci.delete", label: "Delete RCI resources", description: "Delete client RCI resources." },

@@ -59,10 +59,13 @@ const cases = [
 	["listWorkflows", { limit: 2, offset: 2 }],
 	["listWorkflowNames", { ownerUserId: fixture.OWNER_ADA }],
 	["workflowDetail", { workflowId: fixture.WORKFLOW.api, ownerUserId: null }],
+	["listTargets", { status: "active" }],
+	["targetDetail", { targetId: "target-worker", ownerUserId: null }],
 ];
 
 const direct = (op, args) => {
 	if (op === "workflowDetail") return db.workflowDetail(args.workflowId, { ownerUserId: args.ownerUserId });
+	if (op === "targetDetail") return db.targetDetail(args.targetId, { ownerUserId: args.ownerUserId });
 	return db[op === "listInstances" ? "listInstances" : op](args);
 };
 
@@ -71,6 +74,10 @@ let adminCookie = "";
 before(async () => {
 	db.open(dbPath);
 	fixture.buildFixture(db);
+	const milestones = [{ milestone_id: "m1", position: 1, title: "One", status: "running", workflow_ids: [fixture.WORKFLOW.api] }];
+	const snapshot = { target_id: "target-worker", name: "Worker", status: "active", milestones };
+	db.insertEvent(fixture.INSTANCE.ci, "0.9.1", { id: "target-worker-1", kind: "target.snapshot", data: snapshot }, "2026-02-01T00:00:00.000Z", null);
+	assert.equal(db.targetDetail("target-worker").milestones[0].workflows[0].workflowId, fixture.WORKFLOW.api);
 	const login = await fetch(`${base}/api/auth/login`, {
 		method: "POST",
 		headers: { "content-type": "application/json" },
