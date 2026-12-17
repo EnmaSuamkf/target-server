@@ -74,13 +74,34 @@ workflows' own events.
 - **Removal.** A `target.removed` deletes all the snapshots of that Target, so it
   disappears from the list and its detail answers 404. Its `target.log` events stay.
   This also holds when a hub re-sends a whole batch after losing the response.
-- **Owners.** An event only replaces snapshots of its own owner, and the ones with no
-  owner that the same hub sent before it was linked. One account can never replace or
-  remove another account's Target.
-- **Boot clean-up.** `retention.mjs` applies the same two rules at boot to what an older
-  version of this server stored. `target.log` events are never swept.
+- **Owners.** See [Ownership](#ownership): a linked sender replaces its account's
+  snapshots and the unowned ones; a sender with no owner replaces only the unowned
+  snapshots of its own instance.
+- **End of a link.** When a device is revoked, or its hub disconnects, the snapshots it
+  reported are deleted: the server will never receive their next change or their
+  removal. Their `target.log` events stay. If the hub is linked again to the same
+  account, a Target shows again with its next change.
+- **Boot clean-up.** `retention.mjs` applies the same replace and remove rules at boot to
+  what an older version of this server stored. `target.log` events are never swept.
 - **Index.** `idx_events_target`, on `(kind, json_extract(data, '$.target_id'))`. It
   covers only the three `target.*` kinds, so other events cost it nothing.
+
+## Ownership
+
+Target events carry no `workflow_id`, so `/ingest` gives a Target id an owner of its own,
+as it does for workflow ids. The first `target.*` event with an owner (a linked device's
+account) makes the Target that account's. Until then, it belongs to the instance that
+sent its first event.
+
+- An account's Target takes events only from that account. Another account's hub, or a
+  hub that reports with the ingest token, gets `rejected` with reason
+  `target_owner_mismatch`. That covers snapshots, log entries and removals.
+- An unowned Target takes events from its own instance. A linked hub can take it over:
+  that is the hub's own history from before it was linked, as for workflows. After that
+  it is owned.
+- The check also runs for a re-sent event, because a re-sent `target.removed` deletes
+  snapshots again.
+- A rejected event is dropped by the hub, like any other rejected event.
 
 ## API
 
@@ -123,7 +144,11 @@ the other activity endpoints.
 - `tokensIn`, `tokensOut` and `estCost` add up the milestones' workflows **and** the
   planner. They are the same figures as those rows in `GET /api/workflows`, so a
   Target's total always matches Activity. `estCost` is null when none of them could be
-  priced, never 0 (see [pricing.md](pricing.md)).
+  priced, never 0 (see [pricing.md](pricing.md)). Like each row's own figure, it leaves
+  out usage that no pricing rule matches; Activity marks those rows with `>=` or `-`.
+- The list adds up only the tokens, cost and last activity of those workflows, through the
+  same functions as Activity's rows. It skips the per-workflow status and steps, which
+  only the detail shows.
 - `lastActivity` is when the last snapshot, or the last event of one of those
   workflows, arrived.
 
@@ -193,7 +218,9 @@ Targets have no read permission of their own. They follow the activity scope of
 
 With `activity.read.own`, a Target's totals count only the caller's own workflows, so
 naming another account's workflow in a Target reveals nothing about it. Without a scope,
-a linked hub's snapshot always wins over one sent with the ingest token.
+a linked hub's snapshot wins over one sent with no owner. The log comes from the same
+sender as that snapshot: its account's entries plus the unowned ones from before the
+hub was linked, or, for an unowned Target, its own instance's entries.
 
 ## Permission
 
@@ -214,12 +241,16 @@ edit here. See [rbac.md](rbac.md#client).
   Activity**; the planner, the releases and the planner log. Nothing in it can be edited.
 - **Activity**: the workflows table has a Target column, whose chip ("Store planner · M2")
   opens the Target. The head of a workflow's detail shows its Target and milestone.
+- **Refresh**: the tab polls its list and its open detail every 16 s, four times less
+  often than Activity. Targets change by milestone, and every list read adds up all of
+  their workflows.
 - The event feed and the kind filter name the three events (`ui/src/api/kinds.ts`).
 
 ## Tests and QA
 
 - `test/targets-reads.test.mjs` (storage and reads), `test/targets-routes.test.mjs`
-  (routes, scope, cache), `test/targets-ui.test.mjs` (the tab) and
+  (routes, scope, cache), `test/targets-ingest-owner.test.mjs` (the ingest owner check
+  and the end of a link), `test/targets-ui.test.mjs` (the tab) and
   `test/targets-manage-permission-upgrade.test.mjs` (the permission in an existing
   database).
 - `QA/targets-dashboard/api-cases.mjs` runs the API cases C1–C6 against a throwaway

@@ -49,6 +49,12 @@ import { hasPermission } from "./api/permissions.ts";
 import { compactNumber, formatUsd, localToIso } from "./lib/format.ts";
 
 const POLL_MS = 4000;
+/**
+ * Targets change on the scale of milestones, not steps, and each list read sums every
+ * Target's workflows: the tab polls four times less often than Activity, which keeps
+ * the small production server's reader free.
+ */
+const TARGETS_POLL_MS = POLL_MS * 4;
 const DEFAULT_PAGE_SIZE = 25;
 
 type DashboardTab = "activity" | "targets" | "users" | "remote" | "library" | "settings";
@@ -182,10 +188,10 @@ export function App({ user, catalog = null, onSignOut }: { user: AuthUser; catal
 	// The whole list in one request: the KPI row adds all of it up, and the table filters it.
 	const targetsActive = tab === "targets" && canActivity;
 	const [selectedTargetId, setSelectedTargetId] = useState("");
-	const { data: targets, error: targetsErr } = useApi<TargetsResponse>(targetsActive ? "/api/targets" : null, POLL_MS);
+	const { data: targets, error: targetsErr } = useApi<TargetsResponse>(targetsActive ? "/api/targets" : null, TARGETS_POLL_MS);
 	const { data: targetDetail, error: targetDetailErr } = useApi<TargetDetailResponse>(
 		targetsActive && selectedTargetId ? `/api/targets/${encodeURIComponent(selectedTargetId)}` : null,
-		POLL_MS,
+		TARGETS_POLL_MS,
 	);
 
 	const [syncRefreshKey, setSyncRefreshKey] = useState(0);
@@ -295,7 +301,7 @@ export function App({ user, catalog = null, onSignOut }: { user: AuthUser; catal
 			<Topbar
 				user={user}
 				subtitle="· Report Dashboard"
-				status={`live · refresh ${POLL_MS / 1000}s`}
+				status={`live · refresh ${(tab === "targets" ? TARGETS_POLL_MS : POLL_MS) / 1000}s`}
 				showOrg
 				onSignOut={onSignOut}
 			/>

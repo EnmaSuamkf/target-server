@@ -47,6 +47,11 @@ test("the KPI row adds up every Target, and an unpriced fleet costs null, not ze
 	assert.equal(targetTotals([target("active")]).estCost, null);
 });
 
+test("the cost tooltip says unpriced usage is left out, instead of claiming to match Activity", () => {
+	assert.match(table, /Usage with no pricing rule is not included: Activity marks those workflows with >= or -\./);
+	assert.doesNotMatch(table, /as Activity shows them/);
+});
+
 test("releases are listed newest first, only from milestones that have one", () => {
 	const milestone = (position, createdAt) => ({ position, release: createdAt === undefined ? null : { version: `v${position}`, tag: null, createdAt } });
 	const list = targetReleases([milestone(1, "2026-12-01T00:00:00Z"), milestone(2, undefined), milestone(3, null), milestone(4, "2026-12-09T00:00:00Z")]);
@@ -83,10 +88,12 @@ test("the Targets tab sits between Activity and Users, for whoever sees Activity
 	assert.ok(ids.indexOf("targets") < ids.indexOf("users"));
 });
 
-test("the tab polls the API only while it is open", () => {
+test("the tab polls the API only while it is open, and less often than Activity", () => {
 	assert.match(app, /const targetsActive = tab === "targets" && canActivity;/);
-	assert.match(app, /useApi<TargetsResponse>\(targetsActive \? "\/api\/targets" : null, POLL_MS\)/);
-	assert.match(app, /targetsActive && selectedTargetId \? `\/api\/targets\/\$\{encodeURIComponent\(selectedTargetId\)\}` : null/);
+	assert.match(app, /const TARGETS_POLL_MS = POLL_MS \* 4;/);
+	assert.match(app, /useApi<TargetsResponse>\(targetsActive \? "\/api\/targets" : null, TARGETS_POLL_MS\)/);
+	assert.match(app, /targetsActive && selectedTargetId \? `\/api\/targets\/\$\{encodeURIComponent\(selectedTargetId\)\}` : null,\s*TARGETS_POLL_MS,/);
+	assert.match(app, /status=\{`live · refresh \$\{\(tab === "targets" \? TARGETS_POLL_MS : POLL_MS\) \/ 1000\}s`\}/);
 });
 
 test("the table has the KPIs, the filters, the columns, and cards with the same facts on phones", () => {
@@ -113,6 +120,15 @@ test("the detail shows the read-only label, goal, KPIs, milestones, releases and
 	assert.match(detail, /Open in Activity/);
 	assert.match(app, /onOpenWorkflow=\{openInActivity\}/);
 	assert.match(app, /Back to Targets/);
+});
+
+test("the detail keeps its Close button when the Target is gone, fails or is loading", () => {
+	const early = detail.slice(detail.indexOf("if (missing || error || !target) {"), detail.indexOf("const { done, total } = milestoneProgress"));
+	assert.match(early, /<DetailHead onClose=\{onClose\} \/>/);
+	for (const text of ["This Target is no longer reported", "Target detail: ", "Loading Target..."]) assert.ok(early.includes(text), text);
+	assert.match(detail, /<DetailHead onClose=\{onClose\}>\s*<span className="wf-title">\{target\.name\}<\/span>/);
+	const head = detail.slice(detail.indexOf("function DetailHead"), detail.indexOf("function WorkflowLine"));
+	assert.match(head, /onClick=\{onClose\}>\s*Close\s*<\/button>/);
 });
 
 test("there is no edit control: the tab only reads", () => {

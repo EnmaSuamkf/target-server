@@ -27,19 +27,19 @@ const d = () => db.open();
 
 let sequence = 0;
 /** Stores one event through the ingest path; the id is generated unless given. */
-function store(kind, data, { secondsAgo = 0, device = null, workflowId = null, sessionId = null, id = `ev-${++sequence}` } = {}) {
+function store(kind, data, { secondsAgo = 0, device = null, workflowId = null, sessionId = null, id = `ev-${++sequence}`, instance = device?.id ?? INSTANCE } = {}) {
 	const event = { id, kind, workflow_id: workflowId, session_id: sessionId, created_at: at(secondsAgo), data };
-	return db.insertEvent(INSTANCE, "0.2.0", event, at(secondsAgo), device);
+	return db.insertEvent(instance, "0.2.0", event, at(secondsAgo), device);
 }
 
 /** A row as an older build stored it: nothing is pruned on this path. */
-function rawInsert(id, kind, data, secondsAgo, owner = null) {
+function rawInsert(id, kind, data, secondsAgo, owner = null, instance = INSTANCE) {
 	d()
 		.prepare(
 			`INSERT INTO events (id, instance_id, kind, workflow_id, session_id, version, created_at, received_at, data, device_id, owner_user_id)
 			 VALUES (?, ?, ?, NULL, NULL, '0.2.0', ?, ?, ?, NULL, ?)`,
 		)
-		.run(id, INSTANCE, kind, at(secondsAgo), at(secondsAgo), JSON.stringify(data), owner);
+		.run(id, instance, kind, at(secondsAgo), at(secondsAgo), JSON.stringify(data), owner);
 }
 
 const milestone = (position, status, extra = {}) => ({
@@ -154,6 +154,27 @@ test("an event only replaces snapshots of its own owner, or of none", () => {
 	store("target.snapshot", snapshot("t-c", { name: "Before linking" }), { id: "c-old", secondsAgo: 30 });
 	store("target.snapshot", snapshot("t-c", { name: "After linking" }), { id: "c-new", device: ADA, secondsAgo: 20 });
 	assert.deepEqual(storedIds("target.snapshot", "t-c"), ["c-new"]);
+});
+
+test("a sender with no owner replaces only the unowned snapshots of its own instance", () => {
+	store("target.snapshot", snapshot("t-a", { name: "One's" }), { id: "one", instance: "inst-one", secondsAgo: 30 });
+	store("target.snapshot", snapshot("t-a", { name: "Two's" }), { id: "two", instance: "inst-two", secondsAgo: 20 });
+	assert.deepEqual(storedIds("target.snapshot", "t-a"), ["one", "two"]);
+	store("target.removed", { target_id: "t-a" }, { instance: "inst-two", secondsAgo: 10 });
+	assert.deepEqual(storedIds("target.snapshot", "t-a"), ["one"], "inst-two's removal leaves inst-one's snapshot");
+	store("target.snapshot", snapshot("t-a", { name: "One's v2" }), { id: "one-2", instance: "inst-one" });
+	assert.deepEqual(storedIds("target.snapshot", "t-a"), ["one-2"]);
+});
+
+test("retention applies the same instance rule to unowned snapshots", async () => {
+	rawInsert("one-old", "target.snapshot", snapshot("t-i"), 50, null, "inst-one");
+	rawInsert("two-new", "target.snapshot", snapshot("t-i"), 40, null, "inst-two");
+	rawInsert("two-removed", "target.removed", { target_id: "t-j" }, 30, null, "inst-two");
+	rawInsert("one-j", "target.snapshot", snapshot("t-j"), 60, null, "inst-one");
+	const result = await createRetention({ now: () => NOW, days: 30 }).runOnce({ backfill: true });
+	assert.deepEqual(storedIds("target.snapshot", "t-i"), ["one-old", "two-new"]);
+	assert.deepEqual(storedIds("target.snapshot", "t-j"), ["one-j"]);
+	assert.equal(result.targets, 0);
 });
 
 test("retention keeps the newest snapshot of what an older build stored, and none of a removed Target", async () => {
@@ -365,6 +386,20 @@ test("the owner scope hides other owners' Targets, logs and workflows", () => {
 	assert.deepEqual(db.targetDetail("t-bob", bob).milestones[0].workflows[0].status, null);
 	assert.equal(db.targetDetail("t-main", bob), null);
 	assert.deepEqual(db.listTargets().map((t) => t.targetId).sort(), ["t-bob", "t-main"], "without a scope both are listed");
+});
+
+test("without a scope, the log comes from the sender of the snapshot that is served", () => {
+	// Linked: the owner's entries, plus the unowned ones the hub sent before it was linked.
+	store("target.log", { target_id: "t-l", kind: "wake", message: "Before linking" }, { secondsAgo: 40 });
+	store("target.snapshot", snapshot("t-l"), { device: ADA, secondsAgo: 30 });
+	store("target.log", { target_id: "t-l", kind: "decision", message: "Ada's" }, { device: ADA, secondsAgo: 20 });
+	store("target.log", { target_id: "t-l", kind: "release", message: "Bob's" }, { device: BOB, secondsAgo: 10 });
+	assert.deepEqual(db.targetDetail("t-l").log.map((l) => l.message), ["Ada's", "Before linking"]);
+	// Unowned: only the entries of the instance that reports it.
+	store("target.snapshot", snapshot("t-u"), { instance: "inst-one", secondsAgo: 30 });
+	store("target.log", { target_id: "t-u", kind: "wake", message: "One's" }, { instance: "inst-one", secondsAgo: 20 });
+	store("target.log", { target_id: "t-u", kind: "wake", message: "Two's" }, { instance: "inst-two", secondsAgo: 10 });
+	assert.deepEqual(db.targetDetail("t-u").log.map((l) => l.message), ["One's"]);
 });
 
 test("without a scope, a linked hub's snapshot beats a newer one that has no owner", () => {

@@ -99,13 +99,18 @@ async function backfillPlans(orgId, counts, onBatch) {
 	}
 }
 
-/** The snapshots that a newer snapshot or a later removal of the same Target replaces (same owners rule as insertEvent). */
+/**
+ * The snapshots that a newer snapshot or a later removal of the same Target replaces,
+ * by insertEvent's rule: a linked sender replaces its owner's and the unowned ones; a
+ * sender with no owner only the unowned ones of its own instance.
+ */
 async function backfillTargets(orgId, counts, onBatch) {
 	// One EXISTS per kind, each with a literal kind, so both use idx_events_target.
 	const replacedBy = (kind) => `EXISTS (
 		SELECT 1 FROM events n
 		WHERE n.kind = '${kind}' AND json_extract(n.data, '$.target_id') = json_extract(e.data, '$.target_id')
-		  AND (e.owner_user_id IS n.owner_user_id OR e.owner_user_id IS NULL)
+		  AND ((n.owner_user_id IS NOT NULL AND (e.owner_user_id IS NULL OR e.owner_user_id = n.owner_user_id))
+		    OR (n.owner_user_id IS NULL AND e.owner_user_id IS NULL AND e.instance_id = n.instance_id))
 		  AND (n.received_at > e.received_at OR (n.received_at = e.received_at AND n.rowid > e.rowid)))`;
 	await deleteInBatches(
 		orgId,

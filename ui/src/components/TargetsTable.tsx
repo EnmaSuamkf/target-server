@@ -37,7 +37,7 @@ function currentText(target: TargetRow): string {
 function costTitle(target: TargetRow): string {
 	return target.estCost == null
 		? "No pricing rule matches the usage of its workflows. Add one in Settings."
-		: "The sum of its workflows and its planner, as Activity shows them.";
+		: "The priced usage of its workflows and its planner. Usage with no pricing rule is not included: Activity marks those workflows with >= or -.";
 }
 
 const anonymous = <span className="badge badge--neutral">anonymous</span>;

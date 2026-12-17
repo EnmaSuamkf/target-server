@@ -28,16 +28,28 @@ interface TargetDetailProps {
  * only controls close the panel or open a workflow in Activity.
  */
 export function TargetDetail({ target, error, missing, onClose, onOpenWorkflow }: TargetDetailProps) {
-	if (missing) return <div className="empty">This Target is no longer reported: it was removed on its hub.</div>;
-	if (error) return <div className="err">{`Target detail: ${error}`}</div>;
-	if (!target) return <div className="empty">Loading Target...</div>;
+	// Every state keeps the Close button: once the Target is gone from the list, no row is left to close it from.
+	if (missing || error || !target) {
+		return (
+			<>
+				<DetailHead onClose={onClose} />
+				{missing ? (
+					<div className="empty">This Target is no longer reported: it was removed on its hub.</div>
+				) : error ? (
+					<div className="err">{`Target detail: ${error}`}</div>
+				) : (
+					<div className="empty">Loading Target...</div>
+				)}
+			</>
+		);
+	}
 	const { done, total } = milestoneProgress(target.milestones);
 	const releases = targetReleases(target.milestones);
 	const milestones = new Map(target.milestones.map((m) => [m.milestoneId, m]));
 	const { planner } = target;
 	return (
 		<>
-			<div className="wf-detail-head">
+			<DetailHead onClose={onClose}>
 				<span className="wf-title">{target.name}</span>
 				<span className="mono wf-id">{shortId(target.targetId)}</span>
 				<TargetStatusBadge status={target.displayStatus} />
@@ -50,10 +62,7 @@ export function TargetDetail({ target, error, missing, onClose, onOpenWorkflow }
 				)}
 				{target.user ? <span className="wf-user">{target.user}</span> : null}
 				<span className="target-readonly">Read only · edit in the hub</span>
-				<button type="button" className="btn btn--ghost wf-close" onClick={onClose}>
-					Close
-				</button>
-			</div>
+			</DetailHead>
 
 			<div className="target-goal">
 				<section>
@@ -151,6 +160,18 @@ export function TargetDetail({ target, error, missing, onClose, onOpenWorkflow }
 				</div>
 			</div>
 		</>
+	);
+}
+
+/** The detail's head row: what it shows, and always the Close button at its end. */
+function DetailHead({ onClose, children }: { onClose: () => void; children?: ReactNode }) {
+	return (
+		<div className="wf-detail-head">
+			{children}
+			<button type="button" className="btn btn--ghost wf-close" onClick={onClose}>
+				Close
+			</button>
+		</div>
 	);
 }
 
