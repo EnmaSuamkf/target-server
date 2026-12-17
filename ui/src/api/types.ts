@@ -105,6 +105,96 @@ export interface WorkflowRow {
 	 * the CLI default, which is also what a hub from before the feature reads as.
 	 */
 	recoveryModel?: string | null;
+	/** The Target and milestone the workflow is in, as its hub reported; null = none. Optional: an older server sends none. */
+	targetId?: string | null;
+	milestoneId?: string | null;
+	/** How to name them; null when this server has no snapshot of the Target. */
+	target?: { name: string; position: number | null; title: string | null } | null;
+}
+
+/** `paused` is derived: an active Target whose planner is paused. Anything else degrades to a neutral badge. */
+export type TargetDisplayStatus = "draft" | "active" | "paused" | "achieved" | "abandoned" | string;
+export type TargetMilestoneStatus = "planned" | "ready" | "running" | "waiting" | "failed" | "done" | "skipped" | string;
+
+export interface TargetMilestoneState {
+	position: number;
+	title: string;
+	status: TargetMilestoneStatus;
+}
+
+/** One Target of `GET /api/targets` (docs/targets.md). Tokens and cost: its workflows plus its planner. */
+export interface TargetRow {
+	targetId: string;
+	name: string;
+	instanceId: string;
+	user: string | null;
+	status: string;
+	displayStatus: TargetDisplayStatus;
+	plannerPaused: boolean;
+	milestoneCount: number;
+	milestonesDone: number;
+	milestones: TargetMilestoneState[];
+	/** The first milestone that is neither done nor skipped. */
+	current: { position: number; title: string } | null;
+	/** The milestones' workflows, without the planner. */
+	workflowCount: number;
+	tokensIn: number;
+	tokensOut: number;
+	/** Null when none of its workflows could be priced (never 0). */
+	estCost: number | null;
+	lastActivity: string;
+}
+
+export interface TargetsResponse {
+	targets: TargetRow[];
+}
+
+export interface TargetRelease {
+	version: string | null;
+	tag: string | null;
+	createdAt: string | null;
+}
+
+export interface TargetWorkflow {
+	workflowId: string;
+	name: string;
+	/** Null: linked on the hub, but it has reported nothing to this server. */
+	status: WorkflowStatus | null;
+	steps: { done: number; total: number };
+	tokensIn: number;
+	tokensOut: number;
+	estCost: number | null;
+}
+
+export interface TargetMilestone extends TargetMilestoneState {
+	milestoneId: string | null;
+	createdBy: string | null;
+	release: TargetRelease | null;
+	workflows: TargetWorkflow[];
+}
+
+/** One planner log entry: wake, decision, release, fail or operator. */
+export interface TargetLogEntry {
+	kind: string | null;
+	milestoneId: string | null;
+	message: string;
+	createdAt: string | null;
+}
+
+export interface TargetDetailRow extends Omit<TargetRow, "milestones"> {
+	goal: string;
+	doneCriteria: string;
+	plannerWorkflowId: string | null;
+	releaseTagPattern: string;
+	planner: { workflowId: string; name: string; agent: string | null; status: WorkflowStatus | null; estCost: number | null } | null;
+	milestones: TargetMilestone[];
+	/** Newest first. */
+	log: TargetLogEntry[];
+}
+
+/** `GET /api/targets/:targetId`. */
+export interface TargetDetailResponse {
+	target: TargetDetailRow;
 }
 
 /**

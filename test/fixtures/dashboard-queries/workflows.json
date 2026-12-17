@@ -24,7 +24,10 @@
         "costPartial": false,
         "status": "draft",
         "hasPlan": true,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       {
         "workflowId": "wf-06-review",
@@ -49,7 +52,10 @@
         "costPartial": false,
         "status": "draft",
         "hasPlan": false,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       }
     ],
     "total": 8,
@@ -81,7 +87,10 @@
         "costPartial": false,
         "status": "draft",
         "hasPlan": false,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       {
         "workflowId": "wf-07-deploy",
@@ -106,7 +115,10 @@
         "costPartial": false,
         "status": "draft",
         "hasPlan": false,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       }
     ],
     "total": 8,
@@ -138,7 +150,10 @@
         "costPartial": false,
         "status": "completed",
         "hasPlan": true,
-        "recoveryModel": "claude-opus-5-5"
+        "recoveryModel": "claude-opus-5-5",
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       {
         "workflowId": "wf-03-docs",
@@ -163,7 +178,10 @@
         "costPartial": false,
         "status": "running",
         "hasPlan": true,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       }
     ],
     "total": 8,
@@ -195,7 +213,10 @@
         "costPartial": false,
         "status": "running",
         "hasPlan": true,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       {
         "workflowId": "wf-04-lint",
@@ -220,7 +241,10 @@
         "costPartial": false,
         "status": "failed",
         "hasPlan": true,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       }
     ],
     "total": 8,
@@ -252,7 +276,10 @@
         "costPartial": false,
         "status": "draft",
         "hasPlan": true,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       {
         "workflowId": "wf-06-review",
@@ -277,7 +304,10 @@
         "costPartial": false,
         "status": "draft",
         "hasPlan": false,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       {
         "workflowId": "wf-05-noname",
@@ -302,7 +332,10 @@
         "costPartial": false,
         "status": "draft",
         "hasPlan": false,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       {
         "workflowId": "wf-07-deploy",
@@ -327,7 +360,10 @@
         "costPartial": false,
         "status": "draft",
         "hasPlan": false,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       {
         "workflowId": "wf-01-api",
@@ -352,7 +388,10 @@
         "costPartial": false,
         "status": "completed",
         "hasPlan": true,
-        "recoveryModel": "claude-opus-5-5"
+        "recoveryModel": "claude-opus-5-5",
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       {
         "workflowId": "wf-03-docs",
@@ -377,7 +416,10 @@
         "costPartial": false,
         "status": "running",
         "hasPlan": true,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       {
         "workflowId": "wf-02-nightly",
@@ -402,7 +444,10 @@
         "costPartial": false,
         "status": "running",
         "hasPlan": true,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       {
         "workflowId": "wf-04-lint",
@@ -427,7 +472,10 @@
         "costPartial": false,
         "status": "failed",
         "hasPlan": true,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       }
     ],
     "total": 8,
@@ -459,7 +507,10 @@
         "costPartial": false,
         "status": "draft",
         "hasPlan": false,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       {
         "workflowId": "wf-05-noname",
@@ -484,7 +535,10 @@
         "costPartial": false,
         "status": "draft",
         "hasPlan": false,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       }
     ],
     "total": 4,
@@ -516,7 +570,10 @@
         "costPartial": false,
         "status": "draft",
         "hasPlan": false,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       {
         "workflowId": "wf-07-deploy",
@@ -541,7 +598,10 @@
         "costPartial": false,
         "status": "draft",
         "hasPlan": false,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       }
     ],
     "total": 4,
@@ -573,7 +633,10 @@
         "costPartial": false,
         "status": "completed",
         "hasPlan": true,
-        "recoveryModel": "claude-opus-5-5"
+        "recoveryModel": "claude-opus-5-5",
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       {
         "workflowId": "wf-03-docs",
@@ -598,7 +661,10 @@
         "costPartial": false,
         "status": "running",
         "hasPlan": true,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       }
     ],
     "total": 5,
@@ -630,7 +696,10 @@
         "costPartial": false,
         "status": "draft",
         "hasPlan": false,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       {
         "workflowId": "wf-05-noname",
@@ -655,7 +724,10 @@
         "costPartial": false,
         "status": "draft",
         "hasPlan": false,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       {
         "workflowId": "wf-07-deploy",
@@ -680,7 +752,10 @@
         "costPartial": false,
         "status": "draft",
         "hasPlan": false,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       }
     ],
     "total": 7,
@@ -712,7 +787,10 @@
         "costPartial": false,
         "status": "draft",
         "hasPlan": true,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       {
         "workflowId": "wf-06-review",
@@ -737,7 +815,10 @@
         "costPartial": false,
         "status": "draft",
         "hasPlan": false,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       }
     ],
     "total": 4,
@@ -769,7 +850,10 @@
         "costPartial": false,
         "status": "draft",
         "hasPlan": false,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       {
         "workflowId": "wf-07-deploy",
@@ -794,7 +878,10 @@
         "costPartial": false,
         "status": "draft",
         "hasPlan": false,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       {
         "workflowId": "wf-01-api",
@@ -819,7 +906,10 @@
         "costPartial": false,
         "status": "completed",
         "hasPlan": true,
-        "recoveryModel": "claude-opus-5-5"
+        "recoveryModel": "claude-opus-5-5",
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       },
       {
         "workflowId": "wf-02-nightly",
@@ -844,7 +934,10 @@
         "costPartial": false,
         "status": "running",
         "hasPlan": true,
-        "recoveryModel": null
+        "recoveryModel": null,
+        "targetId": null,
+        "milestoneId": null,
+        "target": null
       }
     ],
     "total": 4,

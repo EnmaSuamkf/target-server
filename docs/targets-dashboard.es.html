@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Targets en target-server</title>
+<meta name="claude:search" content="Propuesta para mostrar en target-server, en modo solo lectura, los Targets que reportan los hubs de The Target Project: objetivos con milestones, sus workflows, releases, log del planner y coste. Incluye un mock interactivo del dashboard (tabla de Targets, detalle con línea de milestones, enlace a Activity) y el protocolo de eventos por /ingest, almacenamiento, permisos y archivos a tocar.">
+<style>
+:root{color-scheme:light;--g50:#f8fafc;--g100:#f1f5f9;--g200:#e2e8f0;--g300:#cbd5e1;--g400:#94a3b8;--g500:#64748b;--g600:#475569;--g700:#334155;--g800:#1e293b;--g900:#0f172a;--a50:#eef2ff;--a100:#e0e7ff;--a200:#c7d2fe;--a500:#6366f1;--a600:#4f46e5;--a700:#4338ca;--ok50:#ecfdf5;--ok200:#a7f3d0;--ok500:#10b981;--ok700:#047857;--wa50:#fffbeb;--wa200:#fde68a;--wa700:#b45309;--er50:#fef2f2;--er200:#fecaca;--er600:#dc2626;--er700:#b91c1c;--in50:#eff6ff;--in200:#bfdbfe;--in500:#3b82f6;--in700:#1d4ed8;--vi50:#f5f3ff;--vi200:#ddd6fe;--vi700:#6d28d9;--sans:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,Helvetica,Arial,sans-serif;--mono:ui-monospace,"SF Mono","Cascadia Code","JetBrains Mono",Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--g50);color:var(--g900);font:16px/1.55 var(--sans);overflow-x:clip}
+a{color:var(--a600)}
+h1{font-size:clamp(32px,4.4vw,46px);line-height:1.05;margin:.2em 0 .35em;letter-spacing:-.02em}
+h2{font-size:clamp(24px,2.6vw,30px);line-height:1.15;margin:0 0 .5em}
+h3{font-size:18px;margin:1.3em 0 .4em}
+p,li{max-width:72ch}
+code{font-family:var(--mono);font-size:.88em;background:var(--g100);padding:.1em .35em;border-radius:5px;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--g900);color:#e2e8f0;padding:14px 16px;border-radius:10px;font:13px/1.5 var(--mono)}
+pre code{background:none;padding:0;color:inherit}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:#fff;border-bottom:1px solid var(--g200)}
+.brand{display:flex;gap:10px;align-items:center;font-weight:700;color:var(--g700);font-size:15px}
+.lead{font-size:18px;color:var(--g700);max-width:70ch}
+.pills{margin-top:18px;display:flex;flex-wrap:wrap;gap:10px}
+.pill{display:inline-flex;background:var(--a50);color:var(--a700);border:1px solid var(--a200);border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600}
+.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px max(4vw,16px);background:#fff;border-bottom:1px solid var(--g200);position:sticky;top:0;z-index:5}
+.scroll a{flex:none;text-decoration:none;color:var(--g600);font-size:14px;padding:6px 12px;border-radius:8px}
+.scroll a:hover{background:var(--a50);color:var(--a700)}
+.alt{background:#fff;border-block:1px solid var(--g200)}
+.note{font-size:13px;color:var(--g500)}
+.tw{overflow-x:auto;border:1px solid var(--g200);border-radius:10px;background:#fff}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--g200);vertical-align:top}
+th{font-size:12px;color:var(--g500);font-weight:600;text-transform:uppercase;letter-spacing:.02em;background:#fff}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px}
+/* mock */
+.frame{border:1px solid var(--g300);border-radius:14px;overflow:hidden;background:var(--g50);box-shadow:0 12px 32px rgba(15,23,42,.12),0 4px 8px rgba(15,23,42,.06);font-size:14px}
+.chrome{display:flex;gap:6px;align-items:center;padding:8px 12px;background:var(--g100);border-bottom:1px solid var(--g200);font:12px var(--mono);color:var(--g500)}
+.chrome i{width:10px;height:10px;border-radius:50%;background:var(--g300)}
+.tb{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 18px;background:rgba(255,255,255,.9);border-bottom:1px solid var(--g200)}
+.tb .lg{display:flex;align-items:center;gap:8px;font-weight:700}
+.tb .lg small{font-weight:400;color:var(--g500);font-size:12px}
+.live{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--g300);border-radius:999px;padding:3px 12px;font-size:12px;color:var(--g600);margin-inline:auto}
+.live::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok500)}
+.sh{padding:16px;display:grid;gap:14px}
+.dtabs{display:inline-flex;gap:2px;background:var(--g100);border:1px solid var(--g200);border-radius:10px;padding:3px;flex-wrap:wrap}
+.dtab{border:0;background:none;font:inherit;font-size:13px;color:var(--g600);padding:6px 12px;border-radius:7px;cursor:pointer;min-height:32px}
+.dtab.on{background:#fff;color:var(--a700);box-shadow:0 1px 2px rgba(15,23,42,.08);font-weight:600}
+.dtab:focus-visible,.btn:focus-visible,tr[tabindex]:focus-visible{outline:2px solid var(--a500);outline-offset:2px}
+.panel{background:#fff;border:1px solid var(--g200);border-radius:10px;padding:18px}
+.panel h4{margin:0 0 10px;font-size:15px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px}
+.kpi{background:#fff;border:1px solid var(--g200);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font-size:24px;line-height:1.1}
+.kpi span{font-size:12px;color:var(--g500)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.btn{font:inherit;font-size:13px;border:1px solid var(--g300);background:#fff;color:var(--g700);border-radius:7px;padding:5px 12px;cursor:pointer;min-height:32px}
+.btn.on{background:var(--a600);border-color:var(--a600);color:#fff}
+.btn.gh{border-color:transparent;background:none;color:var(--a600);padding-inline:4px}
+.bd{display:inline-block;font:12px var(--mono);border-radius:999px;padding:2px 9px;border:1px solid;white-space:nowrap}
+.b-neutral,.b-planned,.b-draft{background:var(--g100);border-color:var(--g200);color:var(--g600)}
+.b-running,.b-active{background:var(--in50);border-color:var(--in200);color:var(--in700)}
+.b-paused{background:var(--wa50);border-color:var(--wa200);color:var(--wa700)}
+.b-done,.b-completed,.b-achieved{background:var(--ok50);border-color:var(--ok200);color:var(--ok700)}
+.b-failed{background:var(--er50);border-color:var(--er200);color:var(--er700)}
+.b-planner{background:var(--vi50);border-color:var(--vi200);color:var(--vi700)}
+.b-agent{background:var(--a50);border-color:var(--a200);color:var(--a700)}
+.wt tr[tabindex]{cursor:pointer}
+.wt tr[tabindex]:hover td{background:var(--g50)}
+.wt tr.sel td{background:var(--a50)}
+.wt td small{display:block;color:var(--g500);font:12px var(--mono)}
+.seg{display:flex;gap:3px;height:9px;width:140px}
+.seg i{flex:1;border-radius:2px;background:var(--g200)}
+.seg i.done{background:var(--ok500)}.seg i.running{background:var(--in500)}.seg i.failed{background:var(--er600)}
+.chip{display:inline-flex;font-size:12px;color:var(--a700);background:var(--a50);border:1px solid var(--a200);border-radius:999px;padding:1px 8px;cursor:pointer;white-space:nowrap}
+.new{outline:2px dashed var(--a500);outline-offset:3px;border-radius:8px;position:relative}
+.new::after{content:"nuevo";position:absolute;top:-11px;right:8px;background:var(--a600);color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:0 7px;line-height:18px}
+.hd{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.hd h3{margin:0;font-size:20px}
+.ro{margin-left:auto;font-size:12px;color:var(--g500);border:1px dashed var(--g300);border-radius:999px;padding:3px 10px}
+.goal{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin:14px 0}
+.goal div{background:var(--g50);border:1px solid var(--g200);border-radius:10px;padding:10px 12px;font-size:14px}
+.goal b{display:block;font-size:12px;color:var(--g500)}
+.tl{position:relative;display:grid;gap:12px;padding-left:26px}
+.tl::before{content:"";position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:var(--g200)}
+.mst{position:relative}
+.mst .dot{position:absolute;left:-23px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--g300)}
+.mst .dot.done{border-color:var(--ok500);background:var(--ok500)}.mst .dot.running{border-color:var(--in500)}.mst .dot.failed{border-color:var(--er600)}
+.mst h5{margin:0;font-size:15px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mst .wl{margin-top:6px;border:1px solid var(--g200);border-radius:8px;overflow:hidden}
+.mst .wl div{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:12px;align-items:center;padding:7px 10px;border-top:1px solid var(--g100);font-size:13px}
+.mst .wl div:first-child{border-top:0}
+.mst .wl span.n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.mst .wl small{color:var(--g500);font:12px var(--mono)}
+.log div{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;padding:7px 0;border-top:1px solid var(--g100);font-size:13px}
+.log div:first-child{border-top:0}
+.log time{color:var(--g400);font:12px var(--mono)}
+.k{font-weight:700;margin-right:4px}.k-wake{color:var(--vi700)}.k-decision{color:var(--a700)}.k-release{color:var(--ok700)}.k-fail{color:var(--er700)}
+.empty{padding:30px;text-align:center;color:var(--g500)}
+@media(max-width:760px){.mst .wl div{grid-template-columns:minmax(0,1fr) auto}.mst .wl div small{display:none}.live{display:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--g500);font-size:12px}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top band">
+  <div class="wrap">
+    <div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="#4f46e5" stroke-width="2"/><circle cx="12" cy="12" r="6" fill="none" stroke="#4f46e5" stroke-width="2"/><circle cx="12" cy="12" r="2.4" fill="#4f46e5"/></svg>target-server · propuesta</div>
+    <h1>Targets en el dashboard: el progreso de cada objetivo, de solo lectura</h1>
+    <p class="lead">Los hubs reportan sus Targets por <code>/ingest</code> como tres eventos nuevos. El servidor no crea tablas para ellos: los arma a partir del último snapshot, igual que ya hace con los workflows. En la pestaña <b>Targets</b> ves cada objetivo, sus milestones, los workflows de cada uno, los releases, el log del planner y el coste. Para editar hay que ir al hub.</p>
+    <div class="pills"><span class="pill">Compatible: un servidor viejo guarda los eventos y no se rompe</span><span class="pill">Desplegar primero: el permiso client.targets.manage</span></div>
+    <p class="note">La propuesta del lado del hub (modelo, planner y skill /target) está en <code>target/docs/targets-plan.es.html</code>.</p>
+  </div>
+</header>
+<nav class="scroll" aria-label="Secciones"><a href="#mock">Mock</a><a href="#protocolo">Protocolo</a><a href="#lecturas">Almacenamiento y lecturas</a><a href="#permisos">Permisos y alcance</a><a href="#archivos">Archivos</a><a href="#fases">Fases y QA</a></nav>
+
+<section class="band" id="mock">
+  <div class="wrap">
+    <h2>El mock: la pestaña Targets</h2>
+    <p>Haz clic en una fila para ver el detalle. Usa los filtros, abre un workflow en Activity y vuelve al Target desde su chip. Lo marcado con borde punteado es nuevo.</p>
+    <p class="note">Datos de ejemplo.</p>
+    <div class="frame" id="app"></div>
+  </div>
+</section>
+
+<section class="band alt" id="protocolo">
+  <div class="wrap">
+    <h2>Protocolo: tres eventos nuevos por /ingest y dos campos en workflow.updated</h2>
+    <div class="cols">
+      <div>
+        <p><code>handleIngest</code> (<code>server.mjs:608</code>) solo valida <code>id</code> y <code>kind</code>, y guarda el resto tal cual. Por eso el hub puede mandar estos eventos antes de que el servidor sepa mostrarlos. Van con <code>workflow_id: null</code>, como el <code>heartbeat</code>.</p>
+        <div class="tw"><table>
+          <thead><tr><th>kind</th><th>cuándo</th></tr></thead>
+          <tbody>
+            <tr><td><code>target.snapshot</code></td><td>en cada cambio del Target, deduplicado por digest en el hub (como <code>workflow.plan</code>)</td></tr>
+            <tr><td><code>target.log</code></td><td>una entrada del log del planner: wake, decision, release, fail u operator</td></tr>
+            <tr><td><code>target.removed</code></td><td>al borrar el Target en el hub</td></tr>
+            <tr><td><code>workflow.updated</code></td><td>ya existe; suma <code>target_id</code> y <code>milestone_id</code></td></tr>
+          </tbody>
+        </table></div>
+        <p class="note">Las instrucciones de texto libre del Target no se reportan: pueden traer rutas o reglas internas. Goal y done criteria van recortados a 600 caracteres; los mensajes del log, a 500.</p>
+      </div>
+      <div>
+<pre><code>{
+  "id": "evt_01JF…",
+  "kind": "target.snapshot",
+  "workflow_id": null,
+  "session_id": null,
+  "created_at": "2026-12-16T21:40:12.004Z",
+  "data": {
+    "target_id": "tgt_8f2c41",
+    "name": "LFC AI Planner",
+    "status": "active",
+    "planner_paused": false,
+    "goal": "Que el chat AI Planner ayude a armar…",
+    "done_criteria": "Los flujos funcionan en shop y core…",
+    "planner_workflow_id": "0b7c…",
+    "release_tag_pattern": "lfc-ai-planner-v0.N.0",
+    "milestones": [
+      { "milestone_id": "ms_3", "position": 3,
+        "title": "Live status", "status": "done",
+        "created_by": "planner",
+        "workflow_ids": ["3f1a…", "9c2e…", "df7b…", "a410…"],
+        "release": { "version": "v0.3.0",
+          "tag": "lfc-ai-planner-v0.3.0",
+          "created_at": "2026-12-16T21:39:58Z" } }
+    ],
+    "updated_at": "2026-12-16T21:40:11.870Z"
+  }
+}</code></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="lecturas">
+  <div class="wrap">
+    <h2>Almacenamiento y lecturas: sin tablas nuevas</h2>
+    <ul>
+      <li><b>Retención:</b> <code>insertEvent</code> ya borra los <code>workflow.plan</code> anteriores de un mismo workflow (<code>db.mjs:2439</code>). Hacemos lo mismo con <code>target.snapshot</code>, por <code>data.target_id</code>, y <code>retention.mjs</code> conserva el último. Un <code>target.removed</code> borra el snapshot y deja el log.</li>
+      <li><b>Índice:</b> <code>events(kind, json_extract(data,'$.target_id'))</code> para que el detalle no recorra la tabla.</li>
+      <li><b>Lecturas nuevas</b> en <code>dashboard-reads.mjs</code>: <code>listTargets</code> y <code>targetDetail</code>, registradas en <code>READ_OPS</code> y servidas por <code>activityRead</code> y <code>activityCache</code> (caché de 60 s, invalidada por la versión de datos, con ETag).</li>
+      <li><b>Agregados:</b> tokens y coste estimado de un Target = la suma de sus workflows (los <code>workflow_ids</code> de los milestones más el planner). Se reutiliza <code>workflowAggregates</code> y <code>estimates.mjs</code>, así que el número coincide con el de Activity.</li>
+      <li><b>Metadatos del workflow:</b> <code>workflowMetadataReader</code> (<code>db.mjs:3305</code>) lee también <code>target_id</code> y <code>milestone_id</code>. Así la tabla de Activity muestra el chip sin cargar el Target.</li>
+      <li><b>Rutas:</b> <code>GET /api/targets</code> (con <code>?status=</code>) y <code>GET /api/targets/:id</code>, junto a <code>/api/workflows</code> en <code>server.mjs</code>. No hay rutas de escritura.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band alt" id="permisos">
+  <div class="wrap">
+    <h2>Permisos y alcance</h2>
+    <div class="cols">
+      <div>
+        <h3>Quién ve qué</h3>
+        <p>Los Targets siguen la misma regla de alcance que los workflows: un usuario ve los Targets cuyos eventos vienen de un dueño dentro de su alcance de Activity (<code>owner_user_id</code>). Para leerlos no hace falta un permiso nuevo. Si ves Activity, ves Targets.</p>
+      </div>
+      <div>
+        <h3>client.targets.manage</h3>
+        <p>Un permiso que solo aplica el hub (scope <code>client</code>), igual que <code>client.memory.edit</code>: entrada en <code>PERMISSION_GROUPS</code> y <code>PERMISSION_CATALOG</code> (<code>db.mjs:95</code>, <code>:118</code>), el rol admin lo recibe al arrancar, se reconstruye el CHECK de <code>auth_role_permissions</code>, se añade al catálogo de la UI (<code>ui/src/api/permissions.ts</code>) y a <code>docs/rbac.md</code>. Viaja al hub en <code>owner.permissions</code>. <b>El servidor va primero:</b> si no, un hub en modo enforced niega la edición.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="archivos">
+  <div class="wrap">
+    <h2>Qué se toca en target-server</h2>
+    <div class="tw"><table class="stack">
+      <thead><tr><th>Archivo</th><th>Cambio</th></tr></thead>
+      <tbody id="files"></tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="band alt" id="fases">
+  <div class="wrap">
+    <h2>Fases y QA</h2>
+    <ol>
+      <li><b>Permiso</b> <code>client.targets.manage</code> con sus tests (<code>permission-catalog</code>, upgrade y <code>sync-owner-rbac</code>). Se puede desplegar solo.</li>
+      <li><b>Lecturas</b>: retención, índice, <code>listTargets</code>, <code>targetDetail</code> y rutas. Tests con una base de datos sembrada de eventos, como <code>QA/dashboard-load/make-db.mjs</code>.</li>
+      <li><b>UI</b>: pestaña Targets, detalle, chip en Activity y etiquetas en <code>kinds.ts</code>. QA de navegador a 390 y 1440 px en <code>QA/targets-dashboard/</code>.</li>
+      <li><b>Punta a punta</b> con un hub de prueba que reporta un Target de 2 milestones (fase 2 del hub).</li>
+    </ol>
+    <p class="note">Bug del hub que afecta a esta vista: <code>reportPlan</code> usa la config de reporte legacy. En un hub vinculado solo por device link, <code>workflow.plan</code> no llega y los pasos de los workflows del Target no aparecerían. Se arregla en la fase 1 del hub.</p>
+  </div>
+</section>
+
+<script>
+{
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const H=window.claude?.hot;
+const FILES=[
+ ['db.mjs','client.targets.manage en PERMISSION_GROUPS y PERMISSION_CATALOG; retención de target.snapshot en insertEvent; índice por target_id; workflowMetadataReader con target_id y milestone_id.'],
+ ['dashboard-reads.mjs','listTargets y targetDetail en READ_OPS (agregados de tokens y coste a partir de los workflows).'],
+ ['server.mjs','GET /api/targets y GET /api/targets/:id por activityRead + activityCache, con el mismo alcance que /api/workflows.'],
+ ['retention.mjs','Conserva el último target.snapshot por target_id; el target.log se guarda como los demás eventos.'],
+ ['ui/src/App.tsx','Pestaña "targets" entre Activity y Users, visible a quien ve Activity.'],
+ ['ui/src/components/TargetsTable.tsx (nuevo)','Tabla con filtros por estado; en el teléfono pasa a tarjetas, como WorkflowsTable.'],
+ ['ui/src/components/TargetDetail.tsx (nuevo)','Encabezado, goal, línea de milestones con sus workflows, releases, log y KPIs.'],
+ ['ui/src/components/WorkflowsTable.tsx + WorkflowDetail.tsx','Columna o chip de Target que lleva al Target.'],
+ ['ui/src/api/kinds.ts + permissions.ts','Etiquetas de target.snapshot, target.log y target.removed; el nuevo permiso en el catálogo de respaldo.'],
+ ['docs/rbac.md + docs/targets.md (nuevo)','El permiso y el contrato de los eventos (y su paso por report-server.es.html).'],
+ ['test/*.test.mjs','permission-catalog, targets-reads (sembrado), targets-routes (alcance) y rbac-ui.']];
+document.getElementById('files').innerHTML=FILES.map(f=>`<tr><td><code>${esc(f[0])}</code></td><td>${esc(f[1])}</td></tr>`).join('');
+
+const seed=()=>({tab:'targets',f:'all',sel:'t1',hl:null,
+ targets:[
+  {id:'t1',name:'LFC AI Planner',user:'operator@example.com',inst:'lenovo-hub',status:'active',planner:'claude · opus 5.5',goal:'Que el chat AI Planner de la tienda ayude a armar una fiesta completa: menú de cuenta, carrito sincronizado y estado en vivo.',done:'Los flujos funcionan en shop y core; lint, test y build en verde; QA de navegador a 390 y 1440 px; un release por milestone.',last:'2m ago',
+   ms:[['Account menu','done','v0.1.0',[['LFC AI Planner account menu 1/1 · shop','completed','26/26','212k / 31k','$5.90']]],
+       ['Cart sync','done','v0.2.0',[['LFC AI Planner cart sync 1/1 · shop','completed','28/28','240k / 38k','$6.70']]],
+       ['Live status','done','v0.3.0',[['LFC AI Planner live status 1/4 · core','completed','22/22','150k / 22k','$4.10'],['LFC AI Planner live status 2/4 · shop','completed','27/27','198k / 30k','$5.40'],['LFC AI Planner live status 3/4 · core','completed','15/15','96k / 14k','$2.60'],['LFC AI Planner live status 4/4 · shop','completed','30/30','221k / 35k','$6.20']]],
+       ['Checkout handoff','running',null,[['LFC AI Planner checkout handoff 1/2 · core','running','11/26','88k / 12k','$2.40'],['LFC AI Planner checkout handoff 2/2 · shop','draft','0/29','—','—']]],
+       ['Party budget hints','planned',null,[]]],
+   plannerCost:'$8.60',log:[['16 dic','decision','El test de M4 falla porque core no expone el endpoint de reserva. Edité el paso 9 y reabrí el workflow.'],['16 dic','fail','checkout handoff 1/2 · core falló en el paso 9 tras reintentos y recovery.'],['16 dic','decision','M4 en 2 workflows (core + shop). Sumo M5 "Party budget hints".'],['16 dic','wake','M3 done → planner (paso 7)'],['16 dic','release','v0.3.0 · lfc-ai-planner-v0.3.0 en core y shop']]},
+  {id:'t2',name:'Hub i18n (ES/EN)',user:'operator@example.com',inst:'lenovo-hub',status:'achieved',planner:'codex · gpt-5',goal:'La UI del hub disponible en español e inglés.',done:'Todas las vistas traducidas; test de claves faltantes en verde.',last:'14d ago',
+   ms:[['Strings catalog','done','v0.1.0',[['i18n strings catalog 1/1 · hub','completed','14/14','120k / 18k','$3.30']]],['All views translated','done','v0.2.0',[['i18n views 1/2 · hub ui','completed','19/19','160k / 26k','$4.50'],['i18n views 2/2 · landing','completed','12/12','70k / 10k','$1.90']]]],
+   plannerCost:'$2.70',log:[['2 dic','decision','Criterio de hecho comprobado: test de claves faltantes verde. Target achieved.'],['2 dic','release','v0.2.0']]},
+  {id:'t3',name:'Docs site refresh',user:'qa@example.com',inst:'qa-hub',status:'paused',planner:'claude · sonnet 5.5',goal:'Renovar el sitio de documentación con búsqueda.',done:'Búsqueda funcionando y Lighthouse ≥ 95.',last:'3d ago',
+   ms:[['Search index','done','v0.1.0',[['docs search index 1/1 · web-docs','completed','17/17','130k / 20k','$3.60']]],['New layout','failed',null,[['docs layout 1/1 · web-docs','failed','8/21','64k / 9k','$1.80']]],['Lighthouse pass','planned',null,[]]],
+   plannerCost:'$1.20',log:[['13 dic','wake','Wake en cola (planner en pausa): M2 failed'],['13 dic','fail','docs layout 1/1 falló en el paso 8 (build).']]}],
+});
+let S;
+const T=id=>S.targets.find(t=>t.id===id);
+const money=s=>{const n=parseFloat(String(s).replace('$',''));return isNaN(n)?0:n};
+const cost=t=>t.ms.flatMap(m=>m[3]).reduce((a,w)=>a+money(w[4]),money(t.plannerCost));
+const wfCount=t=>t.ms.reduce((a,m)=>a+m[3].length,0);
+const bd=s=>`<span class="bd b-${esc(s)}">${esc(s)}</span>`;
+const cur=t=>{const i=t.ms.findIndex(m=>m[1]!=='done');return i<0?'—':`M${i+1} · ${esc(t.ms[i][0])}`};
+const logo=`<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="#4f46e5" stroke-width="2"/><circle cx="12" cy="12" r="6" fill="none" stroke="#4f46e5" stroke-width="2"/><circle cx="12" cy="12" r="2.4" fill="#4f46e5"/></svg>`;
+
+function top(){
+ const tabs=[['activity','Activity'],['targets','Targets'],['users','Users'],['remote','Remote control'],['library','Agent resources'],['settings','Settings']];
+ return `<div class="chrome"><i></i><i></i><i></i><span>targetworkflows.com</span></div>
+ <div class="tb"><div class="lg">${logo}The Target Project <small>· Report Dashboard</small></div><span class="live">operator@example.com · live · refresh 4s</span><span class="note">Default</span></div>
+ <div class="sh"><div><div class="dtabs" role="tablist">${tabs.map(([k,l])=>`<button class="dtab ${S.tab===k?'on':''} ${k==='targets'?'new':''}" data-tab="${k}" role="tab" aria-selected="${S.tab===k}">${l}</button>`).join('')}</div></div>`;
+}
+function targets(){
+ const list=S.targets.filter(t=>S.f==='all'||t.status===S.f);
+ const all=S.targets;
+ const k=[[all.length,'Targets'],[all.filter(t=>t.status==='active').length,'Active'],[all.reduce((a,t)=>a+t.ms.filter(m=>m[1]==='done').length,0)+' / '+all.reduce((a,t)=>a+t.ms.length,0),'Milestones done'],['$'+all.reduce((a,t)=>a+cost(t),0).toFixed(2),'Est. cost']];
+ return `<div class="kpis new">${k.map(x=>`<div class="kpi"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('')}</div>
+ <div class="panel new"><h4>Targets</h4><div class="chips">${['all','active','paused','achieved'].map(f=>`<button class="btn ${S.f===f?'on':''}" data-f="${f}">${f==='all'?'All':f[0].toUpperCase()+f.slice(1)}</button>`).join('')}</div>
+ <div class="tw" style="border:0"><table class="wt stack"><thead><tr><th>Target</th><th>User</th><th>Status</th><th>Milestones</th><th>Current</th><th>Workflows</th><th>Est. cost</th><th>Last activity</th></tr></thead><tbody>
+ ${list.map(t=>`<tr tabindex="0" data-sel="${t.id}" class="${S.sel===t.id?'sel':''}"><td><b>${esc(t.name)}</b><small>${esc(t.inst)}</small></td><td>${esc(t.user)}</td><td>${bd(t.status)}</td><td><div class="seg">${t.ms.map(m=>`<i class="${esc(m[1])}"></i>`).join('')}</div><small>${t.ms.filter(m=>m[1]==='done').length}/${t.ms.length}</small></td><td>${cur(t)}</td><td>${wfCount(t)}</td><td>$${cost(t).toFixed(2)}</td><td>${esc(t.last)}</td></tr>`).join('')||'<tr><td colspan="8" class="empty">Ningún Target con ese estado.</td></tr>'}
+ </tbody></table></div><p class="note" style="margin:10px 0 0">Haz clic en un Target para ver sus milestones. Respeta los filtros de arriba.</p></div>
+ ${S.sel&&list.some(t=>t.id===S.sel)?detail(T(S.sel)):''}`;
+}
+function detail(t){
+ return `<div class="panel new"><h4>Target detail</h4><div class="hd"><h3>${esc(t.name)}</h3>${bd(t.status)}<span class="bd b-agent">${esc(t.planner)}</span><span class="bd b-planner">planner</span><span class="ro">Solo lectura · se edita en el hub</span></div>
+ <div class="goal"><div><b>Goal</b>${esc(t.goal)}</div><div><b>Done when</b>${esc(t.done)}</div></div>
+ <div class="kpis" style="margin-bottom:16px"><div class="kpi"><b>${t.ms.filter(m=>m[1]==='done').length} / ${t.ms.length}</b><span>Milestones done</span></div><div class="kpi"><b>${wfCount(t)}</b><span>Workflows (+ planner)</span></div><div class="kpi"><b>${t.ms.filter(m=>m[2]).length}</b><span>Releases</span></div><div class="kpi"><b>$${cost(t).toFixed(2)}</b><span>Est. cost (planner ${esc(t.plannerCost)})</span></div></div>
+ <div class="cols" style="gap:18px"><div><b style="font-size:14px">Milestones</b><div class="tl" style="margin-top:10px">${t.ms.map((m,i)=>`<div class="mst"><span class="dot ${esc(m[1])}"></span><h5>M${i+1} · ${esc(m[0])} ${bd(m[1])}${m[2]?` <span class="bd b-done">${esc(m[2])}</span>`:''}</h5>${m[3].length?`<div class="wl">${m[3].map(w=>`<div><span class="n">${esc(w[0])}</span><small>${esc(w[2])} · ${esc(w[3])}</small>${bd(w[1])}<button class="btn gh" data-act="${esc(w[0])}" data-t="${t.id}">Open in Activity</button></div>`).join('')}</div>`:'<p class="note" style="margin:4px 0 0">Sin workflows todavía: el planner los crea cuando llega su turno.</p>'}</div>`).join('')}</div></div>
+ <div><b style="font-size:14px">Planner log</b><div class="log" style="margin-top:8px">${t.log.map(l=>`<div><time>${esc(l[0])}</time><span><span class="k k-${esc(l[1])}">${esc(l[1])}</span>${esc(l[2])}</span></div>`).join('')}</div></div></div></div>`;
+}
+function activity(){
+ const rows=S.targets.flatMap(t=>t.ms.flatMap((m,i)=>m[3].map(w=>({t,i,w}))));
+ return `<div class="panel"><h4>Workflows</h4><div class="chips"><button class="btn on">All</button><button class="btn">Scheduled</button><button class="btn">Scheduled runs</button><button class="btn">Archived</button></div>
+ <div class="tw" style="border:0"><table class="wt stack"><thead><tr><th>Workflow</th><th class="new">Target</th><th>Agent</th><th>Status</th><th>Steps</th><th>Tokens (in / out)</th><th>Est. cost</th></tr></thead><tbody>
+ ${rows.map(r=>`<tr class="${S.hl===r.w[0]?'sel':''}"><td><b>${esc(r.w[0])}</b></td><td><span class="chip" data-goto="${r.t.id}" tabindex="0" role="button">${esc(r.t.name)} · M${r.i+1}</span></td><td><span class="bd b-agent">${esc(r.t.planner.split(' · ')[0])}</span></td><td>${bd(r.w[1])}</td><td>${esc(r.w[2])}</td><td>${esc(r.w[3])}</td><td>${esc(r.w[4])}</td></tr>`).join('')}
+ </tbody></table></div><p class="note" style="margin:10px 0 0">Activity sigue igual; solo suma la columna Target (un chip que lleva al Target).</p></div>`;
+}
+function render(){
+ const app=document.getElementById('app');
+ app.innerHTML=top()+(S.tab==='targets'?targets():S.tab==='activity'?activity():'<div class="panel"><div class="empty">Esta pestaña no cambia con la propuesta.</div></div>')+'</div>';
+ if(S.tab==='activity'&&S.hl){const r=app.querySelector('tr.sel');if(r)r.scrollIntoView({block:'nearest'})}
+}
+const app=document.getElementById('app');
+app.addEventListener('click',e=>{
+ const b=e.target.closest('[data-tab],[data-f],[data-sel],[data-act],[data-goto]');if(!b)return;const d=b.dataset;
+ if(d.tab){S.tab=d.tab;S.hl=null}
+ else if(d.f){S.f=d.f}
+ else if(d.sel){S.sel=S.sel===d.sel?null:d.sel}
+ else if(d.act){S.tab='activity';S.hl=d.act;if(!S.targets.flatMap(t=>t.ms.flatMap(m=>m[3])).some(w=>w[0]===d.act))S.hl=null}
+ else if(d.goto){S.tab='targets';S.sel=d.goto;S.f='all'}
+ render();
+});
+app.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr[data-sel],[data-goto]')){e.preventDefault();e.target.click()}});
+const start=d=>{S=d&&d.targets?d:seed();render()};
+H?.snapshot(()=>S);
+H?.ready?H.ready(start):start(H?.data??{});
+}
+</script>
+</body>
+</html>

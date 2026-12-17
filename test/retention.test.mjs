@@ -188,7 +188,7 @@ test("each run logs one retention summary line", async () => {
 	const lines = [];
 	await createRetention({ now: () => NOW, days: 30, log: (line) => lines.push(line) }).runOnce({ backfill: true });
 	assert.equal(lines.length, 1);
-	assert.match(lines[0], /^retention: plans removed=\d+, heartbeats removed=\d+, batches=\d+, seconds=\d+\.\d\d$/);
+	assert.match(lines[0], /^retention: plans removed=\d+, target snapshots removed=\d+, heartbeats removed=\d+, batches=\d+, seconds=\d+\.\d\d$/);
 });
 
 test("every organization database is swept, not only the default one", async () => {

@@ -89,6 +89,18 @@ export const KIND_INFO: Record<string, KindInfo> = {
 		label: "Conversation snapshot",
 		tip: "A privacy-safe summary of the ongoing conversation: turn count and mode only - message content is never sent.",
 	},
+	"target.snapshot": {
+		label: "Target snapshot",
+		tip: "A Target as it stands right now: its goal, status, milestones and the workflows of each. This is what the Targets tab shows.",
+	},
+	"target.log": {
+		label: "Target log entry",
+		tip: "Something a Target's planner or operator recorded: a wake, a decision, a release, a failure or a note.",
+	},
+	"target.removed": {
+		label: "Target removed",
+		tip: "The user deleted the Target from their hub. Its log entries stay.",
+	},
 	heartbeat: {
 		label: "Heartbeat",
 		tip: "An 'I'm alive' ping each instance sends every 30 seconds while the hub runs. Powers the 'Last seen' column.",
@@ -109,7 +121,7 @@ export function badgeClass(kind: string): string {
 	// Failure recovery has its own violet, like the `recovering` status badge.
 	if (kind === "step.recovery") return "badge badge--recovering";
 	if (kind === "step.done" || kind === "step.completed" || kind === "step.judged" || kind === "workflow.completed") return "badge badge--success";
-	if (kind.startsWith("step") || kind.startsWith("workflow")) return "badge badge--info";
+	if (kind.startsWith("step") || kind.startsWith("workflow") || kind.startsWith("target.")) return "badge badge--info";
 	if (kind.startsWith("usage") || kind.startsWith("conversation")) return "badge badge--warn";
 	return "badge badge--neutral"; // heartbeat and anything new
 }

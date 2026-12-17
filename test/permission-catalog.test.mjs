@@ -105,6 +105,7 @@ test("getPermissionCatalog groups the closed vocabulary by server and client sco
 		"client.rci",
 		"client.pipelines",
 		"client.memory",
+		"client.targets",
 	]);
 	for (const group of catalog.groups) {
 		assert.ok(group.scope === "server" || group.scope === "client");
@@ -206,8 +207,8 @@ test("catalog includes client sync permissions in the matching resource groups",
 });
 
 test("client.memory.edit is catalogued once in its own client.memory group right after client.pipelines", () => {
-	assert.equal(PERMISSIONS.length, 61);
-	assert.equal(PERMISSION_CATALOG.length, 61);
+	assert.equal(PERMISSIONS.length, 62);
+	assert.equal(PERMISSION_CATALOG.length, 62);
 	assert.equal(new Set(PERMISSIONS).size, PERMISSIONS.length);
 	const entries = PERMISSION_CATALOG.filter((item) => item.id === "client.memory.edit");
 	assert.equal(entries.length, 1);
@@ -246,4 +247,31 @@ test("client.memory.edit is catalogued once in its own client.memory group right
 		},
 	]);
 	assert.equal(PERMISSION_CATALOG.filter((item) => item.group === "client.memory").length, 1);
+});
+
+test("client.targets.manage is catalogued once in its own client.targets group right after client.memory", () => {
+	const permission = {
+		id: "client.targets.manage",
+		label: "Manage Targets",
+		description:
+			"Create and edit Targets, their milestones and workflow links on a connected Target hub, and pause or resume their planner",
+	};
+	assert.deepEqual(
+		PERMISSION_CATALOG.filter((item) => item.id === permission.id || item.group === "client.targets"),
+		[{ ...permission, scope: "client", group: "client.targets" }],
+	);
+	assert.equal(PERMISSIONS.filter((id) => id === permission.id).length, 1);
+
+	const group = {
+		id: "client.targets",
+		scope: "client",
+		label: "Targets",
+		description: "Manage Targets on a connected Target hub",
+	};
+	assert.deepEqual(PERMISSION_GROUPS.filter((item) => item.id === group.id), [group]);
+
+	const { groups } = getPermissionCatalog();
+	const at = groups.findIndex((item) => item.id === group.id);
+	assert.equal(groups[at - 1].id, "client.memory");
+	assert.deepEqual(groups[at], { ...group, permissions: [permission] });
 });

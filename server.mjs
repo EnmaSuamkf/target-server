@@ -4416,6 +4416,23 @@ const server = createServer(async (req, res) => {
 			});
 		}
 
+		// Targets: read-only here, they are edited in the hub. Same scope as the workflows.
+		if (req.method === "GET" && pathname === "/api/targets") {
+			const scope = await requireActivityScope(req, res);
+			if (!scope) return;
+			return serveActivity(req, res, url, scope, activityRead("listTargets", { status: url.searchParams.get("status"), ownerUserId: scope.ownerUserId }, (targets) => ({ targets })));
+		}
+		const targetMatch = pathname.match(/^\/api\/targets\/([A-Za-z0-9_-]+)$/);
+		if (req.method === "GET" && targetMatch) {
+			const scope = await requireActivityScope(req, res);
+			if (!scope) return;
+			return serveActivity(req, res, url, scope, async () => {
+				const { value, reader } = await dashboardReader.read("targetDetail", currentOrgDbPath(), { targetId: targetMatch[1], ownerUserId: scope.ownerUserId });
+				if (!value) return { status: 404, payload: { error: "unknown_target" }, reader };
+				return { status: 200, payload: { target: value }, reader };
+			});
+		}
+
 		if (req.method === "GET") return void (await serveStatic(res, pathname));
 		sendJson(res, 405, { error: "method not allowed" });
 	} catch (err) {

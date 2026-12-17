@@ -7,6 +7,8 @@ import type {
 	Filters,
 	InstancesResponse,
 	Stats,
+	TargetDetailResponse,
+	TargetsResponse,
 	UsersResponse,
 	WorkflowDetailResponse,
 	WorkflowNamesResponse,
@@ -33,6 +35,8 @@ import { ChangePasswordButton, Topbar } from "./components/Topbar.tsx";
 import { RemoteWorkflowsPanel } from "./components/RemoteWorkflowsPanel.tsx";
 import { SyncClientsPanel } from "./components/SyncClientsPanel.tsx";
 import { DevicesPanel } from "./components/DevicesPanel.tsx";
+import { TargetDetail } from "./components/TargetDetail.tsx";
+import { TargetsTable } from "./components/TargetsTable.tsx";
 import { UsersPanel } from "./components/UsersPanel.tsx";
 import { LibraryPanel } from "./components/LibraryPanel.tsx";
 import { OrganizationsPanel } from "./components/OrganizationsPanel.tsx";
@@ -47,7 +51,7 @@ import { compactNumber, formatUsd, localToIso } from "./lib/format.ts";
 const POLL_MS = 4000;
 const DEFAULT_PAGE_SIZE = 25;
 
-type DashboardTab = "activity" | "users" | "remote" | "library" | "settings";
+type DashboardTab = "activity" | "targets" | "users" | "remote" | "library" | "settings";
 
 /**
  * The dashboard shell.
@@ -95,7 +99,8 @@ export function App({ user, catalog = null, onSignOut }: { user: AuthUser; catal
 	const canLibrary = can("templates.read") || can("tcp-tools.read") || can("rci.read");
 	const availableTabs = useMemo<DashboardTab[]>(
 		() => [
-			...(canActivity ? ["activity" as const] : []),
+			// Targets has no permission of its own: whoever sees Activity sees it, in the same scope.
+			...(canActivity ? ["activity" as const, "targets" as const] : []),
 			...(canLibrary ? ["library" as const] : []),
 			...(canUsers ? ["users" as const] : []),
 			...(canSeeRemoteArea ? ["remote" as const] : []),
@@ -174,6 +179,15 @@ export function App({ user, catalog = null, onSignOut }: { user: AuthUser; catal
 		POLL_MS,
 	);
 
+	// The whole list in one request: the KPI row adds all of it up, and the table filters it.
+	const targetsActive = tab === "targets" && canActivity;
+	const [selectedTargetId, setSelectedTargetId] = useState("");
+	const { data: targets, error: targetsErr } = useApi<TargetsResponse>(targetsActive ? "/api/targets" : null, POLL_MS);
+	const { data: targetDetail, error: targetDetailErr } = useApi<TargetDetailResponse>(
+		targetsActive && selectedTargetId ? `/api/targets/${encodeURIComponent(selectedTargetId)}` : null,
+		POLL_MS,
+	);
+
 	const [syncRefreshKey, setSyncRefreshKey] = useState(0);
 	const syncRefresh = useCallback(() => setSyncRefreshKey((k) => k + 1), []);
 	const remoteActive = tab === "remote" && canSeeRemoteArea;
@@ -241,19 +255,39 @@ export function App({ user, catalog = null, onSignOut }: { user: AuthUser; catal
 	const phone = useMediaQuery(PHONE_QUERY);
 	const listPanelRef = useRef<HTMLDivElement>(null);
 	const detailPanelRef = useRef<HTMLDivElement>(null);
-	const [scrollTarget, setScrollTarget] = useState<null | "detail" | "list">(null);
+	const targetsListRef = useRef<HTMLDivElement>(null);
+	const targetPanelRef = useRef<HTMLDivElement>(null);
+	const [scrollTarget, setScrollTarget] = useState<null | "detail" | "list" | "target" | "targets">(null);
+	// Coming from another tab the list above the detail is still empty; scrolling
+	// before it loads would leave the detail pushed off the screen.
+	const listLoaded = tab === "targets" ? targets !== null : tab !== "activity" || wfs !== null;
 	useEffect(() => {
-		if (!scrollTarget) return;
-		const el = scrollTarget === "detail" ? detailPanelRef.current : listPanelRef.current;
+		if (!scrollTarget || !listLoaded) return;
+		const panels = { detail: detailPanelRef, list: listPanelRef, target: targetPanelRef, targets: targetsListRef };
+		const el = panels[scrollTarget].current;
 		setScrollTarget(null);
 		if (!el) return;
 		const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 		el.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
-	}, [scrollTarget, filters.workflow, tab]);
+	}, [scrollTarget, listLoaded, filters.workflow, selectedTargetId, tab]);
 
 	const selectWorkflow = (id: string) => {
 		setFilters((f) => ({ ...f, workflow: id }));
 		setScrollTarget(id ? "detail" : phone ? "list" : null);
+	};
+
+	const selectTarget = (id: string) => {
+		setSelectedTargetId(id);
+		setScrollTarget(id ? "target" : phone ? "targets" : null);
+	};
+	const openTarget = (id: string) => {
+		setTab("targets");
+		selectTarget(id);
+	};
+	const openInActivity = (workflowId: string) => {
+		setTab("activity");
+		setFilters((f) => ({ ...f, workflow: workflowId }));
+		setScrollTarget("detail");
 	};
 
 	return (
@@ -281,6 +315,13 @@ export function App({ user, catalog = null, onSignOut }: { user: AuthUser; catal
 						onClick={() => setTab("activity")}
 					>
 						Activity
+					</button> : null}
+					{canActivity ? <button
+						type="button"
+						className={`dash-tab${tab === "targets" ? " dash-tab--active" : ""}`}
+						onClick={() => setTab("targets")}
+					>
+						Targets
 					</button> : null}
 					{canLibrary ? <button
 						type="button"
@@ -384,6 +425,7 @@ export function App({ user, catalog = null, onSignOut }: { user: AuthUser; catal
 								workflows={wfs?.workflows ?? null}
 								selectedId={filters.workflow}
 								onSelect={selectWorkflow}
+								onOpenTarget={openTarget}
 								remoteWorkflows={scheduleViewWorkflows?.remote_workflows ?? null}
 								series={scheduleViewSeries?.series ?? null}
 							/>
@@ -410,7 +452,7 @@ export function App({ user, catalog = null, onSignOut }: { user: AuthUser; catal
 									</button>
 								) : null}
 								<h2>Workflow detail</h2>
-								<WorkflowDetail detail={wfDetail} error={wfDetailErr} onClose={() => selectWorkflow("")} />
+								<WorkflowDetail detail={wfDetail} error={wfDetailErr} onClose={() => selectWorkflow("")} onOpenTarget={openTarget} />
 							</div>
 						) : null}
 
@@ -440,6 +482,45 @@ export function App({ user, catalog = null, onSignOut }: { user: AuthUser; catal
 							</>
 						)}
 
+					</>
+				) : tab === "targets" ? (
+					<>
+						<h1 className="page-title">Targets</h1>
+						<p className="page-sub">
+							{ownActivityOnly ? (
+								<>
+									<ActivityScopeBadge />
+									{" — Targets from hubs linked to your account"}
+								</>
+							) : (
+								"Every goal the hubs are working towards: its milestones, the workflows of each, its releases and what it cost."
+							)}
+						</p>
+
+						{targetsErr ? <div className="err">{`API error: ${targetsErr}`}</div> : null}
+
+						<div className="targets-list" ref={targetsListRef} hidden={phone && Boolean(selectedTargetId)}>
+							<TargetsTable targets={targets?.targets ?? null} selectedId={selectedTargetId} onSelect={selectTarget} />
+						</div>
+
+						{selectedTargetId ? (
+							<div className="panel wf-detail target-detail" ref={targetPanelRef}>
+								{phone ? (
+									<button type="button" className="btn wf-back" onClick={() => selectTarget("")}>
+										<span aria-hidden="true">←</span> Back to Targets
+									</button>
+								) : null}
+								<h2>Target detail</h2>
+								<TargetDetail
+									// The previous Target's answer stays in the hook until the new one arrives.
+									target={targetDetail?.target.targetId === selectedTargetId ? targetDetail.target : null}
+									error={targetDetailErr}
+									missing={targets !== null && !targets.targets.some((t) => t.targetId === selectedTargetId)}
+									onClose={() => selectTarget("")}
+									onOpenWorkflow={openInActivity}
+								/>
+							</div>
+						) : null}
 					</>
 				) : tab === "users" ? (
 					<>
@@ -514,11 +595,7 @@ export function App({ user, catalog = null, onSignOut }: { user: AuthUser; catal
 									tcpRead: can("tcp-tools.read"),
 									rciRead: can("rci.read"),
 								}}
-								onOpenInActivity={(localId) => {
-									setTab("activity");
-									setFilters((f) => ({ ...f, workflow: localId }));
-									setScrollTarget("detail");
-								}}
+								onOpenInActivity={openInActivity}
 							/>
 						</div> : null}
 

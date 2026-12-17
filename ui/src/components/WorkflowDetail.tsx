@@ -7,6 +7,7 @@ import { AgentBadge, SandboxBadge, StatusBadge } from "./Badges.tsx";
 import { EventFeed } from "./EventFeed.tsx";
 import { StandaloneMark } from "./Standalone.tsx";
 import { StepCanvas } from "./StepCanvas.tsx";
+import { TargetCrumb } from "./TargetLink.tsx";
 import { UsageMeter } from "./UsageMeter.tsx";
 import { WorkflowCanvas } from "./WorkflowCanvas.tsx";
 
@@ -16,6 +17,8 @@ interface WorkflowDetailProps {
 	onClose: () => void;
 	/** Hide the close control when embedded inside another panel. */
 	embedded?: boolean;
+	/** Opens the Target the workflow belongs to; without it the Target is only named. */
+	onOpenTarget?: (targetId: string) => void;
 }
 
 /**
@@ -34,7 +37,7 @@ interface WorkflowDetailProps {
  * runs in a session of its own, listed apart with its step, so its window is
  * never read as the conversation's.
  */
-export function WorkflowDetail({ detail, error, onClose, embedded = false }: WorkflowDetailProps) {
+export function WorkflowDetail({ detail, error, onClose, embedded = false, onOpenTarget }: WorkflowDetailProps) {
 	const [view, setView] = useState<"canvas" | "list">("canvas");
 	const [showAllUsageSessions, setShowAllUsageSessions] = useState(false);
 	if (error) return <div className="err">{`Workflow detail: ${error}`}</div>;
@@ -63,6 +66,7 @@ export function WorkflowDetail({ detail, error, onClose, embedded = false }: Wor
 				<AgentBadge agent={w.agent} />
 				<SandboxBadge sandbox={w.sandbox} image={w.image} />
 				{w.user ? <span className="wf-user">{w.user}</span> : null}
+				<TargetCrumb workflow={w} onOpenTarget={onOpenTarget ?? null} />
 				<span
 					className="wf-recovery-model"
 					data-recovery-model

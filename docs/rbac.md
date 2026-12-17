@@ -78,6 +78,9 @@ enumerated. Queries that look up a workflow's full history by `workflow_id`
 (plans, notes, usage, status) also filter `owner_user_id` in own-scope, so a
 shared id cannot leak another account's payload.
 
+`GET /api/targets` and `GET /api/targets/:id` follow the same scope; a Target outside
+it answers `404 { "error": "unknown_target" }`. See [targets.md](targets.md#visibility).
+
 The Activity tab is shown with either permission. Own-only sessions get a
 visible "Showing only your activity" indicator.
 
@@ -116,12 +119,22 @@ visible "Showing only your activity" indicator.
 | `client.pipelines.export` | Pipelines | Export a client's pipelines |
 | `client.pipelines.sync` | Pipelines | Pull server catalog pipelines onto a linked hub |
 | `client.memory.edit` | Workflow memory | Edit the workflow memory of a connected Target hub (Catalog → Memory and the MCP tool `update_memory`) |
+| `client.targets.manage` | Targets | Create and edit Targets, their milestones and workflow links on a connected Target hub, and pause or resume their planner |
 
 A linked Target hub needs `client.memory.edit` to write its workflow memory
 (Catalog → Memory in the hub, and the MCP tool `update_memory`). The hub reads it
 from `owner.permissions` / `owner.granted` on register and heartbeat; without it,
 those writes answer 403. The built-in `admin` role gets it automatically when the
 server opens its database. Every other role must be given it in Roles.
+
+`client.targets.manage` works the same way for Targets: a linked hub needs it for
+every write to a Target (create, edit, delete, milestones and their order,
+releases, log notes, set, pause or resume the planner) and answers 403 without it.
+Reading Targets in the hub needs no permission. Linking a workflow to a milestone
+accepts `client.targets.manage` **or** `client.workflows.manage`. The `admin` role
+gets it when the server opens its database; custom roles must be given it in Roles.
+It only gates the hub: on this server Targets are read only, for whoever sees
+Activity (see [targets.md](targets.md)).
 
 ### Catalog sync allowlists
 

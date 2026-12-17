@@ -4,6 +4,9 @@
  * - Plan snapshots: only the newest valid `workflow.plan` of each workflow (per owner)
  *   is kept. Storing a new plan prunes the older ones at once (db.mjs insertEvent). A
  *   boot backfill removes the rest of the history that predates that rule.
+ * - Target snapshots: only the newest `target.snapshot` of each Target is kept, and none
+ *   once the Target was removed. insertEvent does it as they arrive; the boot backfill
+ *   does it for what an older build stored. `target.log` events are kept.
  * - Heartbeats: `heartbeat` events older than TARGET_HEARTBEAT_RETENTION_DAYS (30 by
  *   default) are removed at boot and then hourly.
  *
@@ -96,6 +99,26 @@ async function backfillPlans(orgId, counts, onBatch) {
 	}
 }
 
+/** The snapshots that a newer snapshot or a later removal of the same Target replaces (same owners rule as insertEvent). */
+async function backfillTargets(orgId, counts, onBatch) {
+	// One EXISTS per kind, each with a literal kind, so both use idx_events_target.
+	const replacedBy = (kind) => `EXISTS (
+		SELECT 1 FROM events n
+		WHERE n.kind = '${kind}' AND json_extract(n.data, '$.target_id') = json_extract(e.data, '$.target_id')
+		  AND (e.owner_user_id IS n.owner_user_id OR e.owner_user_id IS NULL)
+		  AND (n.received_at > e.received_at OR (n.received_at = e.received_at AND n.rowid > e.rowid)))`;
+	await deleteInBatches(
+		orgId,
+		counts,
+		"targets",
+		`SELECT e.rowid AS rid FROM events e
+		 WHERE e.kind = 'target.snapshot' AND (${replacedBy("target.snapshot")} OR ${replacedBy("target.removed")}) AND ${NOT_PENDING_OUTBOX}
+		 LIMIT ?`,
+		[],
+		onBatch,
+	);
+}
+
 async function sweepHeartbeats(orgId, counts, cutoffIso, onBatch) {
 	await deleteInBatches(
 		orgId,
@@ -125,17 +148,21 @@ export function createRetention({
 	let timer = null;
 
 	async function sweepOrg(org, { backfill }, totals) {
-		const counts = { plans: 0, heartbeats: 0, batches: 0 };
+		const counts = { plans: 0, targets: 0, heartbeats: 0, batches: 0 };
 		const orgId = org.id;
 		try {
 			await runWithOrg(orgId, async () => {
-				if (backfill) await backfillPlans(orgId, counts, onBatch);
+				if (backfill) {
+					await backfillPlans(orgId, counts, onBatch);
+					await backfillTargets(orgId, counts, onBatch);
+				}
 				const cutoff = new Date(now() - days * 86_400_000).toISOString();
 				await sweepHeartbeats(orgId, counts, cutoff, onBatch);
 			});
 		} finally {
 			// What was removed before a failure is still removed, so it is still counted.
 			totals.plans += counts.plans;
+			totals.targets += counts.targets;
 			totals.heartbeats += counts.heartbeats;
 			totals.batches += counts.batches;
 		}
@@ -143,7 +170,7 @@ export function createRetention({
 
 	async function execute({ backfill }) {
 		const started = performance.now();
-		const totals = { plans: 0, heartbeats: 0, batches: 0 };
+		const totals = { plans: 0, targets: 0, heartbeats: 0, batches: 0 };
 		for (const org of orgs()) {
 			try {
 				await sweepOrg(org, { backfill }, totals);
@@ -152,7 +179,7 @@ export function createRetention({
 			}
 		}
 		const seconds = ((performance.now() - started) / 1000).toFixed(2);
-		log(`retention: plans removed=${totals.plans}, heartbeats removed=${totals.heartbeats}, batches=${totals.batches}, seconds=${seconds}`);
+		log(`retention: plans removed=${totals.plans}, target snapshots removed=${totals.targets}, heartbeats removed=${totals.heartbeats}, batches=${totals.batches}, seconds=${seconds}`);
 		return { ...totals, seconds: Number(seconds) };
 	}
 
@@ -165,7 +192,7 @@ export function createRetention({
 		return inFlight;
 	}
 
-	/** Boot: the backfill and heartbeat sweep, then the heartbeat sweep hourly. */
+	/** Boot: the backfills and heartbeat sweep, then the heartbeat sweep hourly. */
 	function start() {
 		void runOnce({ backfill: true }).catch((err) => log(`retention: boot run failed: ${err.message}`));
 		if (!timer) {

@@ -1,7 +1,7 @@
 /**
  * Response cache for the dashboard's GET activity endpoints (`/api/stats`,
  * `/api/instances`, `/api/users`, `/api/events`, `/api/workflows`,
- * `/api/workflows/names`, `/api/workflows/:id`).
+ * `/api/workflows/names`, `/api/workflows/:id`, `/api/targets`, `/api/targets/:id`).
  *
  * A cached body is valid while three things hold: it was computed at the
  * organization's current data version, it is younger than the TTL, and it is

@@ -13,7 +13,7 @@ test("role editor groups catalog by Server and Client with select-all", () => {
 	assert.doesNotMatch(source, /catalogPermissionEntries/);
 });
 
-test("the fallback catalog has client.memory.edit right after the client.pipelines entries", () => {
+test("the fallback catalog has client.memory.edit and client.targets.manage right after the client.pipelines entries", () => {
 	const source = read("../ui/src/api/permissions.ts");
 	const entries = [...source.matchAll(/\{ id: "([^"]+)", label: "([^"]+)", description: "([^"]+)" \}/g)].map(
 		([, id, label, description]) => ({ id, label, description }),
@@ -25,6 +25,12 @@ test("the fallback catalog has client.memory.edit right after the client.pipelin
 		description: "Edit the workflow memory of a connected Target hub (Catalog → Memory and the MCP tool update_memory).",
 	});
 	assert.equal(entries[at - 1].id, "client.pipelines.sync");
+	assert.deepEqual(entries[at + 1], {
+		id: "client.targets.manage",
+		label: "Manage Targets",
+		description:
+			"Create and edit Targets, their milestones and workflow links on a connected Target hub, and pause or resume their planner.",
+	});
 });
 
 test("the role editor renders whatever groups the catalog sends, with no list of its own", () => {
@@ -83,7 +89,7 @@ test("remote workflow actions are independently gated", () => {
 
 test("Agent Resources tab is gated on server catalog read permissions", () => {
 	const app = read("../ui/src/App.tsx");
-	assert.match(app, /type DashboardTab = "activity" \| "users" \| "remote" \| "library"/);
+	assert.match(app, /type DashboardTab = "activity" \| "targets" \| "users" \| "remote" \| "library"/);
 	assert.match(app, /templates\.read/);
 	assert.match(app, /tcp-tools\.read/);
 	assert.match(app, /rci\.read/);
