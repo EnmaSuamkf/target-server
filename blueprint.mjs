@@ -232,6 +232,7 @@ export const COMMAND_TYPES = [
 	"workflow.pause",
 	"workflow.resume",
 	"workflow.restart",
+	"workflow.quota_recheck",
 	"workflow.set_selection",
 	"workflow.set_status",
 	"step.add",
@@ -320,6 +321,8 @@ const COMMAND_PAYLOADS = {
 		step_keys: Joi.array().items(STEP_KEY).optional(),
 	}).default({}),
 	"command.workflow.pause": Joi.object({}).max(0).default({}),
+	// Recheck a quota wait now (contract row S3): no payload; the hub answers { resumed, quota_wait }.
+	"command.workflow.quota_recheck": Joi.object({}).max(0).default({}),
 	"command.workflow.resume": Joi.object({
 		step_keys: Joi.array().items(STEP_KEY).optional(),
 	}).default({}),

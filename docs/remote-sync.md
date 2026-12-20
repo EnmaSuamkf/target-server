@@ -349,6 +349,7 @@ Workflow controls remain under:
 - delete, set context, run-selection, pause, TCP/RCI selection and leftover
   plan mutations (`client.workflows.manage`)
 - start/resume/restart and step run/abort/continue (`client.workflows.execute`)
+- recheck a quota wait now (`client.workflows.execute`, see [Quota recheck](#quota-recheck))
 - schedule a remote workflow (`client.workflows.execute` and
   `client.workflows.manage`, see [Scheduled series](#scheduled-series))
 
@@ -511,6 +512,40 @@ server does not store “context already injected”; the hub rejects
 See `test/remote-workflow-templates.test.mjs`,
 `test/remote-workflow-selections.test.mjs`, and
 `test/sync-e2e-smoke.test.mjs`.
+
+### Quota recheck
+
+`workflow.quota_recheck` asks the hub to recheck a workflow's quota wait now, every
+applicable window, and to resume the workflow if the usage is back under the threshold
+(contract rows S3 and S8). The wait itself is described in [Quota waits](quota-wait.md).
+
+- **Route and payload.** `POST /api/sync/remote-workflows/:id/commands` with
+  `{"type": "workflow.quota_recheck", "payload": {}}`. The command takes no payload:
+  keys it does not use are dropped, as `workflow.pause` drops them. A payload that is
+  not an object, or an unknown type, is `400`.
+- **Permission.** `client.workflows.execute`, as `workflow.resume` needs. Without it:
+  `403 {"error": "forbidden", "permission": "client.workflows.execute"}`.
+- **Capability.** The hub must list `workflow.quota_recheck` in its
+  `capabilities.commands`. Otherwise the answer is
+  `409 {"error": "capability_unsupported", "required": {"command": "workflow.quota_recheck"}}`,
+  and nothing is queued.
+- **Queue.** `201 {"command": {...}}` with `status: "pending"`. The command stays in
+  `pending_commands` until the hub acks it.
+- **Ack.** The hub acks with `POST /api/sync/commands/:id/ack`:
+  - a recheck that ran sends `{"status": "applied", "result": {"resumed": <bool>, "quota_wait": <wait or null>}}`.
+    `quota_wait` is the hub's wait in its wire shape (snake_case, the S1 data), or `null`
+    when the wait has cleared.
+  - a recheck with no wait to recheck sends `{"status": "failed", "error": {"code": "no_quota_wait", "message": "..."}}`.
+  The server stores the result or the error with the command's status, on the first ack
+  only, and an ack for a command of another client is refused.
+- **Read back.** Each command carries `result` and `error`, `null` until the ack. The
+  command is in `pending_commands` while it is queued, and in the workflow's
+  `recent_commands` (the newest 20 commands, any status) after that, so the outcome of a
+  command that is no longer queued can be read from `GET /api/sync/remote-workflows/:id`.
+- **Event.** A `command.ack` sync event with a `result` or an `error` stores that outcome
+  too, when the command has none yet; an outcome already stored is not overwritten.
+- **The panel.** The Recheck now button sends this command, and shows the result it reads
+  back. See [Quota waits](quota-wait.md#the-recheck-control).
 
 ## Scheduled series
 

@@ -185,7 +185,8 @@ test("GET /api/targets/:targetId returns the detail, and its totals match /api/w
 		Object.keys(target).filter((key) => !(key in listed)).sort(),
 		["doneCriteria", "goal", "log", "planner", "plannerWorkflowId", "releaseTagPattern"],
 	);
-	assert.deepEqual(target.planner, { workflowId: "wf-planner", name: "Planner", agent: "claude", status: "completed", estCost: 0.5 });
+	// The planner is a workflow object too: it carries quotaWait (contract row S6), null without a wait.
+	assert.deepEqual(target.planner, { workflowId: "wf-planner", name: "Planner", agent: "claude", status: "completed", quotaWait: null, estCost: 0.5 });
 	assert.deepEqual(target.milestones[0], {
 		milestoneId: "m1",
 		position: 1,
@@ -193,7 +194,7 @@ test("GET /api/targets/:targetId returns the detail, and its totals match /api/w
 		status: "done",
 		createdBy: "planner",
 		release: { version: "v0.1.0", tag: "v0.1.0", createdAt: STAMP },
-		workflows: [{ workflowId: "wf-1", name: "First", status: "completed", steps: { done: 1, total: 1 }, tokensIn: 1200, tokensOut: 80, estCost: 1.5 }],
+		workflows: [{ workflowId: "wf-1", name: "First", status: "completed", steps: { done: 1, total: 1 }, quotaWait: null, tokensIn: 1200, tokensOut: 80, estCost: 1.5 }],
 	});
 	assert.deepEqual(target.log.map((l) => [l.kind, l.milestoneId, l.message]), [["decision", null, "Next: M2"], ["release", "m1", "v0.1.0"]]);
 

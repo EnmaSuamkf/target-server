@@ -110,6 +110,7 @@ import {
 	listOnlineClients,
 	getClientById,
 	listRemoteWorkflows,
+	remoteQuotaWaits,
 	listRemoteSteps,
 	getRemoteWorkflowById,
 	getRemoteWorkflowDetail,
@@ -125,6 +126,7 @@ import {
 	updateRemoteWorkflowStatus,
 	mirrorCommandToPlan,
 	mirrorSyncEventToPlan,
+	recordCommandOutcome,
 	applyCommandAckToPlan,
 	enqueueCommand,
 	getCommandById,
@@ -1759,6 +1761,9 @@ function syncCommandToApi(cmd) {
 		payload: cmd.payload,
 		status: cmd.status,
 		created_at: cmd.createdAt,
+		// The hub's outcome once it acked: its result, or its error (null until then).
+		result: cmd.result ?? null,
+		error: cmd.error ?? null,
 	};
 }
 
@@ -1883,6 +1888,8 @@ function workflowCommandPermission(type) {
 	if (type === "step.add") return "client.workflows.steps.add";
 	if (type === "step.edit") return "client.workflows.steps.edit";
 	if (RUN_WORKFLOW_COMMANDS.has(type) || EXECUTE_STEP_COMMANDS.has(type)) return "client.workflows.execute";
+	// Recheck a quota wait now: the same permission as resuming the run it holds (contract row S8).
+	if (type === "workflow.quota_recheck") return "client.workflows.execute";
 	return "client.workflows.manage";
 }
 
@@ -1966,13 +1973,15 @@ function syncEventToApi(event) {
 	};
 }
 
-function remoteWorkflowToApi(rwf) {
+function remoteWorkflowToApi(rwf, quotaWait = remoteQuotaWaits([rwf]).get(rwf.id) ?? null) {
 	return {
 		id: rwf.id,
 		client_id: rwf.clientId,
 		name: rwf.name,
 		status: rwf.status,
 		local_id: rwf.localId,
+		// The hub's quota wait for this workflow (contract row S6, camelCase in this view), or null.
+		quotaWait,
 		sandbox: rwf.sandbox ?? "docker",
 		conversation_context: rwf.conversationContext ?? null,
 		step_count: rwf.stepCount ?? 0,
@@ -2029,7 +2038,8 @@ function scheduleNoticeToApi(notice) {
 const SCHEDULE_PERMISSIONS = ["client.workflows.execute", "client.workflows.manage"];
 const SCHEDULE_COMMANDS = new Set(["workflow.set_schedule", "workflow.cancel_schedule"]);
 /** A run in progress; changing its schedule would race the hub's own fire (409). */
-const SCHEDULE_BUSY_STATUSES = new Set(["running", "waiting", "paused", "recovering"]);
+// `quota_wait`: a launch deferred until the account's quota allows it (contract row S6).
+const SCHEDULE_BUSY_STATUSES = new Set(["running", "waiting", "paused", "recovering", "quota_wait"]);
 
 async function requireScheduleCapabilities(req, res) {
 	for (const permission of SCHEDULE_PERMISSIONS) {
@@ -2039,6 +2049,17 @@ async function requireScheduleCapabilities(req, res) {
 }
 
 /** Same 409 shape as the resource commands, checked before anything is persisted. */
+/** The 409 for a command the hub does not advertise in its capabilities.commands (the same shape as scheduleCapabilityError). */
+function commandCapabilityError(client, type) {
+	const commands = client?.capabilities?.commands;
+	if (Array.isArray(commands) && commands.includes(type)) return null;
+	return {
+		error: "capability_unsupported",
+		detail: `Client does not support ${type}`,
+		required: { command: type },
+	};
+}
+
 function scheduleCapabilityError(client, type) {
 	const commands = client?.capabilities?.commands;
 	if (Array.isArray(commands) && commands.includes(type)) return null;
@@ -2616,6 +2637,8 @@ async function handleSyncRoute(req, res, pathname, url) {
 			commandId: ackMatch[1],
 			clientId: client.id,
 			status: ackStatus,
+			result: v.value.result ?? null,
+			error: v.value.error ?? null,
 		});
 		if (!result.ok) {
 			if (!result.command) return sendJson(res, 404, { error: "command_not_found" });
@@ -2694,6 +2717,14 @@ async function handleSyncRoute(req, res, pathname, url) {
 					payload: event.payload ?? {},
 					receivedAt: event.created_at,
 				});
+				if (event.type === "command.ack" && typeof event.payload?.command_id === "string") {
+					recordCommandOutcome({
+						commandId: event.payload.command_id,
+						clientId: client.id,
+						result: event.payload.result ?? null,
+						error: event.payload.error ?? null,
+					});
+				}
 				mirrorSyncEventToPlan({
 					remoteId: event.remote_id || null,
 					type: event.type,
@@ -2891,7 +2922,9 @@ async function handleOperatorSyncRoute(req, res, pathname, url) {
 	if (req.method === "GET" && pathname === "/api/sync/remote-workflows") {
 		if (!(await requireCapability(req, res, "client.read"))) return true;
 		const clientId = url.searchParams.get("client_id") || null;
-		const workflows = listRemoteWorkflows({ clientId }).map(remoteWorkflowToApi);
+		const rows = listRemoteWorkflows({ clientId });
+		const quotaWaits = remoteQuotaWaits(rows);
+		const workflows = rows.map((r) => remoteWorkflowToApi(r, quotaWaits.get(r.id) ?? null));
 		return sendJson(res, 200, { remote_workflows: workflows });
 	}
 
@@ -2906,6 +2939,7 @@ async function handleOperatorSyncRoute(req, res, pathname, url) {
 			series: series ? seriesToApi(series) : null,
 			steps: detail.steps.map(remoteStepToApi),
 			pending_commands: detail.pendingCommands.map(syncCommandToApi),
+			recent_commands: detail.recentCommands.map(syncCommandToApi),
 		});
 	}
 
@@ -3098,6 +3132,11 @@ async function handleOperatorSyncRoute(req, res, pathname, url) {
 		if (!(await requireCapability(req, res, permission))) return true;
 		const remoteWorkflow = getRemoteWorkflowById(commandMatch[1]);
 		if (!remoteWorkflow) return sendJson(res, 404, { error: "remote_workflow_not_found" });
+		// A hub that does not advertise the quota recheck is refused, never sent a command it cannot run (contract row S3).
+		if (v.value.type === "workflow.quota_recheck") {
+			const cap = commandCapabilityError(getClientById(remoteWorkflow.clientId), v.value.type);
+			if (cap) return sendJson(res, 409, cap);
+		}
 		let payload = resolveRunCommandPayload(remoteWorkflow.id, v.value.type, v.value.payload ?? {});
 		if (RUN_WORKFLOW_COMMANDS.has(v.value.type) && (!Array.isArray(payload.step_keys) || !payload.step_keys.length)) {
 			return sendJson(res, 422, {
@@ -3281,9 +3320,13 @@ async function handleOperatorSyncRoute(req, res, pathname, url) {
 	if (req.method === "GET" && pathname === "/api/sync/schedule-series") {
 		if (!(await requireCapability(req, res, "client.read"))) return true;
 		const clientId = url.searchParams.get("client_id") || null;
-		const series = listSeriesByClient(clientId).map((s) => ({
+		const rows = listSeriesByClient(clientId);
+		const instancesOf = new Map(rows.map((s) => [s.id, listSeriesInstances(s.id)]));
+		// One quota lookup for every instance of the page, not one per instance.
+		const quotaWaits = remoteQuotaWaits([...instancesOf.values()].flat());
+		const series = rows.map((s) => ({
 			...seriesToApi(s),
-			instances: listSeriesInstances(s.id).map(remoteWorkflowToApi),
+			instances: instancesOf.get(s.id).map((r) => remoteWorkflowToApi(r, quotaWaits.get(r.id) ?? null)),
 			notices: listScheduleNotices(s.id).map(scheduleNoticeToApi),
 		}));
 		return sendJson(res, 200, { series });

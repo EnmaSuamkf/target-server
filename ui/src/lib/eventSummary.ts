@@ -15,6 +15,7 @@
  */
 
 import { compactNumber, formatDuration, shortId } from "./format.ts";
+import { workflowStatusLabel } from "./workflowStatus.ts";
 
 /** Tone for the headline, borrowed from the badge palette. */
 export type EventTone = "info" | "success" | "warn" | "danger" | null;
@@ -210,6 +211,8 @@ const STATUS_TONES: Record<string, EventTone> = {
 	cancelled: "warn",
 	running: "info",
 	recovering: "warn",
+	// Held for quota: active and not failed, like running.
+	quota_wait: "info",
 	draft: null,
 	pending: null,
 };
@@ -367,7 +370,7 @@ export function summarizeEvent(kind: string, data: Record<string, unknown> | nul
 		case "workflow.status_changed": {
 			const from = asStr(data.from);
 			const to = asStr(data.to);
-			headline = to ? `${from ?? "unknown"} → ${to}${data.manual === true ? " (set by hand)" : ""}` : "Status changed";
+			headline = to ? `${workflowStatusLabel(from)} → ${workflowStatusLabel(to)}${data.manual === true ? " (set by hand)" : ""}` : "Status changed";
 			tone = to ? (STATUS_TONES[to] ?? "info") : "info";
 			take("from", "to", "manual");
 			break;

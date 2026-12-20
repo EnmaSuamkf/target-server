@@ -285,7 +285,7 @@ test("targetDetail returns exactly the contract's fields, with the milestones' w
 		doneCriteria: "The criteria",
 		plannerWorkflowId: "wf-planner",
 		releaseTagPattern: "v0.N.0",
-		planner: { workflowId: "wf-planner", name: "Planner", agent: "claude", status: "waiting", estCost: 0.25 },
+		planner: { workflowId: "wf-planner", name: "Planner", agent: "claude", status: "waiting", quotaWait: null, estCost: 0.25 },
 		milestones: [
 			{
 				milestoneId: "ms-1",
@@ -295,8 +295,8 @@ test("targetDetail returns exactly the contract's fields, with the milestones' w
 				createdBy: "planner",
 				release: { version: "v0.1.0", tag: "main-v0.1.0", createdAt: at(150) },
 				workflows: [
-					{ workflowId: "wf-one", name: "Build it", status: "completed", steps: { done: 3, total: 3 }, tokensIn: 1000, tokensOut: 100, estCost: 1.25 },
-					{ workflowId: "wf-two", name: "Ship it", status: "completed", steps: { done: 2, total: 2 }, tokensIn: 2000, tokensOut: 200, estCost: 2.5 },
+					{ workflowId: "wf-one", name: "Build it", status: "completed", steps: { done: 3, total: 3 }, quotaWait: null, tokensIn: 1000, tokensOut: 100, estCost: 1.25 },
+					{ workflowId: "wf-two", name: "Ship it", status: "completed", steps: { done: 2, total: 2 }, quotaWait: null, tokensIn: 2000, tokensOut: 200, estCost: 2.5 },
 				],
 			},
 			{
@@ -307,9 +307,9 @@ test("targetDetail returns exactly the contract's fields, with the milestones' w
 				createdBy: "operator",
 				release: null,
 				workflows: [
-					{ workflowId: "wf-three", name: "Extend it", status: "running", steps: { done: 1, total: 4 }, tokensIn: 400, tokensOut: 40, estCost: 0.5 },
+					{ workflowId: "wf-three", name: "Extend it", status: "running", steps: { done: 1, total: 4 }, quotaWait: null, tokensIn: 400, tokensOut: 40, estCost: 0.5 },
 					// Linked on the hub, nothing reported yet: it keeps its place with a null status.
-					{ workflowId: "wf-unseen-0001", name: "wf-unsee", status: null, steps: { done: 0, total: 0 }, tokensIn: 0, tokensOut: 0, estCost: null },
+					{ workflowId: "wf-unseen-0001", name: "wf-unsee", status: null, steps: { done: 0, total: 0 }, quotaWait: null, tokensIn: 0, tokensOut: 0, estCost: null },
 				],
 			},
 			{ milestoneId: "ms-3", position: 3, title: "Milestone 3", status: "planned", createdBy: "planner", release: null, workflows: [] },

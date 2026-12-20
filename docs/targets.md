@@ -63,6 +63,13 @@ Its `milestone_id` may be null and its `message` has at most 500 characters.
 A server from before this feature stores these events and ignores them, so a hub may
 start reporting first. Fields this server does not know stay in the stored event.
 
+## Quota waits
+
+A milestone whose workflow waits for quota is not failed. The hub counts `quota_wait` as
+running, so the Targets read model shows such a milestone as `running`, and the Target
+detail shows a "waiting for quota" hint on it. The wait, its derivation and the Recheck
+control are in [Quota waits](quota-wait.md).
+
 ## Storage
 
 There are no tables for Targets. The newest `target.snapshot` **is** the Target, in the

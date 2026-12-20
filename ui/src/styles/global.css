@@ -2313,3 +2313,25 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 	.otel-status { grid-template-columns: minmax(0, 1fr); }
 	.otel-status dd, .otel-help { overflow-wrap: anywhere; }
 }
+
+/* Quota wait (usage protection): a workflow held for quota. Active, not failed: the attention ramp. */
+.quota-wait { display: grid; gap: var(--space-3); min-width: 0; margin: var(--space-3) 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--attention-200); border-left: 4px solid var(--attention-500); border-radius: var(--radius); background: var(--attention-50); }
+.quota-wait__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.quota-wait__head h3 { margin: 0; font-size: var(--text-base); overflow-wrap: anywhere; }
+.quota-wait__grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-4); align-items: baseline; margin: 0; min-width: 0; }
+.quota-wait__grid dt { color: var(--text-muted); font-size: var(--text-xs); white-space: nowrap; }
+.quota-wait__grid dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.quota-wait__windows { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; min-width: 0; }
+.quota-wait__window { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-width: 0; }
+.quota-wait__relative { color: var(--text-muted); }
+.quota-wait__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; }
+.quota-wait__outcome { color: var(--text-muted); font-size: var(--text-xs); overflow-wrap: anywhere; }
+/* Phones: one column, a label above its value. */
+@media (max-width: 640px) {
+	.quota-wait__grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+	.quota-wait__grid dt { margin-top: var(--space-2); white-space: normal; }
+	.quota-wait__grid dt:first-child { margin-top: 0; }
+	.quota-wait__grid dd { margin-top: 2px; }
+}
+/* The Targets tab: a milestone whose workflow waits for quota. */
+.target-quota-hint { color: var(--attention-700); font-size: var(--text-xs); font-weight: 500; overflow-wrap: anywhere; }

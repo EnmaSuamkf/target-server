@@ -112,7 +112,9 @@ test("`total` counts the filtered list, so the pager's 'of N' follows the filter
 test("/api/workflows/names lists every match, so paging cannot hide one from the dropdown", async () => {
 	const { workflows } = await (await fetch(`${base}/api/workflows/names`, { headers: { cookie } })).json();
 	assert.equal(workflows.length, TOTAL);
-	assert.deepEqual(Object.keys(workflows[0]).sort(), ["name", "workflowId"]);
+	// Every workflow object carries quotaWait (contract row S6), the names list included: null without a wait.
+	assert.deepEqual(Object.keys(workflows[0]).sort(), ["name", "quotaWait", "workflowId"]);
+	assert.equal(workflows[0].quotaWait, null);
 	assert.equal(workflows[0].workflowId, "wf-29");
 	assert.equal(workflows[0].name, "workflow 29");
 	// It honours the same filters as the list itself.

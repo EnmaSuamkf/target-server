@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import type { TargetDetailRow, TargetLogEntry } from "../api/types.ts";
 import { compactTokens, formatUsd, shortId, timeAgo } from "../lib/format.ts";
-import { milestoneNumber, milestoneProgress, targetReleases } from "../lib/targets.ts";
+import { milestoneLook, milestoneNumber, milestoneProgress, milestoneWaitsForQuota, targetReleases } from "../lib/targets.ts";
+import { workflowStatusLabel } from "../lib/workflowStatus.ts";
 import { StatusBadge, TargetStatusBadge } from "./Badges.tsx";
 import { Kpi } from "./Kpi.tsx";
 
@@ -91,12 +92,16 @@ export function TargetDetail({ target, error, missing, onClose, onOpenWorkflow }
 					<h3>Milestones</h3>
 					{target.milestones.length === 0 ? <div className="empty">No milestones yet.</div> : null}
 					<ol className="target-timeline">
-						{target.milestones.map((m) => (
+						{target.milestones.map((m) => {
+							// A failed milestone whose workflow waits for quota is never shown as failed (see milestoneLook).
+							const look = milestoneLook(m.status, m.workflows);
+							return (
 							<li key={m.milestoneId ?? m.position} className="target-milestone">
-								<span className={`target-dot target-status--${m.status}`} aria-hidden="true" />
+								<span className={`target-dot target-status--${look}`} aria-hidden="true" />
 								<div className="target-milestone__head">
 									<h4>{`${milestoneNumber(m.position)} · ${m.title}`}</h4>
-									<StatusBadge status={m.status} />
+									<StatusBadge status={look} />
+									{milestoneWaitsForQuota(m.workflows) ? <span className="target-quota-hint" data-quota-hint>waiting for quota</span> : null}
 									{m.release ? <span className="badge badge--success" title={m.release.tag ?? undefined}>{m.release.version ?? m.release.tag}</span> : null}
 								</div>
 								{m.workflows.length === 0 ? (
@@ -111,7 +116,8 @@ export function TargetDetail({ target, error, missing, onClose, onOpenWorkflow }
 									</ul>
 								)}
 							</li>
-						))}
+						);
+					})}
 					</ol>
 				</section>
 
@@ -196,7 +202,7 @@ function WorkflowLine({
 				<span className="target-workflow__name">{name}</span>
 				<span className="target-muted">{status === null ? "Not reported to this server yet" : children}</span>
 			</div>
-			<StatusBadge status={status} label={status ?? "not reported"} />
+			<StatusBadge status={status} label={status === null ? "not reported" : workflowStatusLabel(status)} />
 			<button type="button" className="btn btn--sm" disabled={status === null} onClick={() => onOpen(workflowId)}>
 				Open in Activity
 			</button>

@@ -242,8 +242,8 @@ test("both step editors have Recover on failure and Max recoveries (default 1, m
 	assert.match(remote, /recover_on_failure: form\.recoverOnFailure,/);
 	assert.match(remote, /max_recoveries: Math\.max\(0, Math\.floor\(form\.maxRecoveries\)\),/);
 	assert.match(remote, /recoverOnFailure: step\.recover_on_failure === true,/);
-	// `recovering` counts as a run in progress there (schedule lock, run state).
-	assert.match(remote, /SCHEDULE_BUSY_STATUSES = new Set\(\["running", "recovering", "waiting", "paused", "deleting"\]\)/);
+	// `recovering` counts as a run in progress there (schedule lock, run state), and so does `quota_wait`.
+	assert.match(remote, /SCHEDULE_BUSY_STATUSES = new Set\(\["running", "recovering", "waiting", "paused", "quota_wait", "deleting"\]\)/);
 	assert.match(remote, /const isRunningOnClient = isActiveWorkflowStatus\(selected\?\.status\)/);
 
 	const templates = read("../ui/src/components/TemplatesPanel.tsx");

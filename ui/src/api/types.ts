@@ -71,6 +71,25 @@ export interface Stats {
 export type WorkflowStatus = "running" | "recovering" | "completed" | "failed" | "cancelled" | "draft" | string;
 export type StepStatus = "pending" | "running" | "done" | "failed" | string;
 
+/**
+ * The quota wait that holds a workflow (contract row S6, from the hub's `workflow.quota_wait`
+ * event and its plan). Times are ISO strings; `resetsAt` is per blocking window.
+ */
+export interface QuotaWait {
+	runner: string | null;
+	model: string | null;
+	stepId: string | null;
+	operation: { kind: string | null; phase: string | null; manual: boolean; branch: string | null };
+	reason: string | null;
+	thresholdPercent: number | null;
+	blockingWindows: { kind: "five_hour" | "weekly" | string | null; scope: string | null; usedPercent: number | null; resetsAt: string | null }[];
+	since: string | null;
+	nextCheckAt: string | null;
+	lastCheckAt: string | null;
+	checks: number;
+	pausedByOperator: boolean;
+}
+
 /** One aggregate row per workflow, folded from its event stream. */
 export interface WorkflowRow {
 	workflowId: string;
@@ -94,6 +113,8 @@ export interface WorkflowRow {
 	/** True when only some sessions were priced, so `costUsd` is a lower bound. */
 	costPartial: boolean;
 	status: WorkflowStatus;
+	/** The quota wait holding the workflow, or null (the `quota_wait` status says the same). */
+	quotaWait: QuotaWait | null;
 	/**
 	 * Whether this row's shape came from a `workflow.plan` snapshot. Without one
 	 * the server is folding lifecycle events, which cannot describe steps that
@@ -161,6 +182,8 @@ export interface TargetWorkflow {
 	/** Null: linked on the hub, but it has reported nothing to this server. */
 	status: WorkflowStatus | null;
 	steps: { done: number; total: number };
+	/** The wait holding the workflow (contract row S6), or null. */
+	quotaWait: QuotaWait | null;
 	tokensIn: number;
 	tokensOut: number;
 	estCost: number | null;
@@ -186,7 +209,7 @@ export interface TargetDetailRow extends Omit<TargetRow, "milestones"> {
 	doneCriteria: string;
 	plannerWorkflowId: string | null;
 	releaseTagPattern: string;
-	planner: { workflowId: string; name: string; agent: string | null; status: WorkflowStatus | null; estCost: number | null } | null;
+	planner: { workflowId: string; name: string; agent: string | null; status: WorkflowStatus | null; quotaWait: QuotaWait | null; estCost: number | null } | null;
 	milestones: TargetMilestone[];
 	/** Newest first. */
 	log: TargetLogEntry[];
@@ -593,6 +616,8 @@ export interface SyncRemoteWorkflowRow {
 	next_run_at?: string | null;
 	archived_at?: string | null;
 	created_by?: "server" | "hub";
+	/** The hub's quota wait for this workflow, camelCase in this view, or null. */
+	quotaWait?: QuotaWait | null;
 	created_at: string;
 }
 
@@ -669,12 +694,24 @@ export interface SyncCommand {
 	payload: Record<string, unknown>;
 	status: string;
 	created_at: string;
+	/** The hub's outcome once it acked, or null. A quota recheck: `{ resumed, quota_wait }` (QuotaRecheckResult). */
+	result?: Record<string, unknown> | null;
+	/** The hub's error once it failed the command, or null (`no_quota_wait`, or another message). */
+	error?: { code?: string; message?: string } | null;
+}
+
+/** The ack result of `workflow.quota_recheck` (contract row S3). `quota_wait` is the hub's wire shape, snake_case, or null. */
+export interface QuotaRecheckResult {
+	resumed: boolean;
+	quota_wait: Record<string, unknown> | null;
 }
 
 export interface SyncRemoteWorkflowDetailResponse {
 	remote_workflow: SyncRemoteWorkflowRow;
 	steps: SyncRemoteStepRow[];
 	pending_commands: SyncCommand[];
+	/** The newest commands of this workflow, any status, with their outcomes (absent from an older server). */
+	recent_commands?: SyncCommand[];
 }
 
 export interface SyncRemoteWorkflowsResponse {

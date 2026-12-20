@@ -1136,6 +1136,10 @@ function migrateDeviceLinkSchema(database) {
 			// Existing installations already have the column.
 		}
 	};
+	// A command's outcome as the hub acked it: its result (the quota recheck's { resumed, quota_wait })
+	// or its error (e.g. no_quota_wait). Null until the ack arrives; legacy rows have none.
+	addColumn("commands", "result_json", "TEXT");
+	addColumn("commands", "error_json", "TEXT");
 	// Attribution is additive: legacy report/sync rows retain NULL device fields.
 	addColumn("instances", "device_id", "TEXT");
 	addColumn("instances", "owner_user_id", "TEXT");
@@ -3295,7 +3299,7 @@ export function importPricingRules(rules, mode = "merge") {
  *  - `templateId` is `remote_workflows.template_id` joined on `local_id`.
  */
 export function estimateHistory(ownerUserId = null) {
-	const rows = workflowAggregates({ ownerUserId, withTargets: false });
+	const rows = workflowAggregates({ ownerUserId, withTargets: false, withQuota: false });
 	const done = rows.filter((r) => r.status === "completed" && r.costUsd != null);
 	if (done.length === 0) return [];
 	const ids = done.map((r) => r.workflowId);
@@ -3430,6 +3434,139 @@ function workflowMetadataReader(d, ownerUserId) {
 	return readers;
 }
 
+/** A number that is finite, else null. */
+const numberOrNull = (value) => (typeof value === "number" && Number.isFinite(value) ? value : null);
+
+/**
+ * A quota wait as the dashboard API carries it (contract row S6): camelCase, or null
+ * when there is no wait. `data` is the snake_case payload of S1 (`workflow.quota_wait`)
+ * or of S2 (a plan's `quota_wait`); `state: "cleared"` and a null payload both mean none.
+ */
+export function quotaWaitView(data) {
+	if (!data || typeof data !== "object" || data.state === "cleared") return null;
+	const operation = data.operation && typeof data.operation === "object" ? data.operation : {};
+	const windows = Array.isArray(data.blocking_windows) ? data.blocking_windows : [];
+	return {
+		runner: textOrNull(data.runner),
+		model: textOrNull(data.model),
+		stepId: textOrNull(data.step_id),
+		operation: {
+			kind: textOrNull(operation.kind),
+			phase: textOrNull(operation.phase),
+			manual: operation.manual === true,
+			branch: textOrNull(operation.branch),
+		},
+		reason: textOrNull(data.reason),
+		thresholdPercent: numberOrNull(data.threshold_percent),
+		blockingWindows: windows
+			.filter((w) => w && typeof w === "object")
+			.map((w) => ({
+				kind: textOrNull(w.kind),
+				scope: textOrNull(w.scope),
+				usedPercent: numberOrNull(w.used_percent),
+				resetsAt: textOrNull(w.resets_at),
+			})),
+		since: textOrNull(data.since),
+		nextCheckAt: textOrNull(data.next_check_at),
+		lastCheckAt: textOrNull(data.last_check_at),
+		checks: numberOrNull(data.checks) ?? 0,
+		pausedByOperator: data.paused_by_operator === true,
+	};
+}
+
+/** A stored JSON text as a value, or undefined when it does not parse. */
+function parseStoredJson(text) {
+	try {
+		return JSON.parse(text);
+	} catch {
+		return undefined;
+	}
+}
+
+/**
+ * A per-workflow reader of the quota wait (contract row S6). It is the NEWER of two
+ * things: the latest `workflow.quota_wait` event (S1), and the latest `workflow.plan`
+ * whose payload has a `quota_wait` key (S2). A plan from a hub that predates the field
+ * has no key and does not count. Rows with the same received time go by rowid, so the
+ * later one wins. Owner scope as in the other readers.
+ *
+ * Each side is one indexed lookup on (workflow_id, kind, received_at). The plan side
+ * tests the key in SQL (json_type) and returns only that field, so no plan is parsed
+ * in JavaScript. A plan with steps deletes its workflow's older plans (insertEvent), so
+ * the history it walks is short: the newest plan, plus any plans without steps.
+ */
+function quotaWaitReader(d, ownerUserId, { unowned = false } = {}) {
+	// `unowned`: only the rows of no owner, for a client that has none (a registration from
+	// before device links). A null `ownerUserId` alone reads every owner's rows.
+	const scope = (alias) => (unowned ? { and: ` AND ${alias}.owner_user_id IS NULL`, params: [] } : ownerScope(ownerUserId, alias));
+	const ev = scope("e");
+	const pl = scope("p");
+	const newestEvent = d.prepare(
+		`SELECT e.data AS data, e.received_at AS at, e.rowid AS rid FROM events e
+		 WHERE e.kind = 'workflow.quota_wait' AND e.workflow_id = ?${ev.and}
+		 ORDER BY e.received_at DESC, e.rowid DESC LIMIT 1`,
+	);
+	const newestPlan = d.prepare(
+		`SELECT json_type(p.data, '$.quota_wait') AS type, json_extract(p.data, '$.quota_wait') AS wait,
+		        p.received_at AS at, p.rowid AS rid
+		 FROM events p
+		 WHERE p.kind = 'workflow.plan' AND p.workflow_id = ? AND json_type(p.data, '$.quota_wait') IS NOT NULL${pl.and}
+		 ORDER BY p.received_at DESC, p.rowid DESC LIMIT 1`,
+	);
+	return (workflowId) => {
+		const candidates = [];
+		const event = newestEvent.get(workflowId, ...ev.params);
+		if (event) {
+			const data = parseStoredJson(event.data);
+			if (data !== undefined) candidates.push({ at: event.at, rid: event.rid, data });
+		}
+		const plan = newestPlan.get(workflowId, ...pl.params);
+		if (plan) {
+			// json_extract returns an object as its JSON text, and a JSON null as SQL NULL.
+			const data = plan.type === "null" ? null : parseStoredJson(plan.wait);
+			if (data !== undefined) candidates.push({ at: plan.at, rid: plan.rid, data });
+		}
+		let newest = null;
+		for (const c of candidates) {
+			if (!newest || c.at > newest.at || (c.at === newest.at && c.rid > newest.rid)) newest = c;
+		}
+		return newest ? quotaWaitView(newest.data) : null;
+	};
+}
+
+/**
+ * The quota wait of each remote workflow in `rows` (contract row S6), keyed by the remote
+ * workflow's `id`. A remote workflow belongs to its client's owner (`clients.owner_user_id`),
+ * so its wait is read in that owner's scope, and a client with no owner reads the unowned
+ * rows only. The lookup is by the hub's workflow id (`local_id`); a remote workflow with no
+ * `local_id` yet has no wait. One clients lookup per page, one reader per owner.
+ */
+export function remoteQuotaWaits(rows) {
+	const out = new Map();
+	const live = rows.filter((r) => r && r.localId);
+	if (live.length === 0) return out;
+	const d = open();
+	const clientIds = [...new Set(live.map((r) => r.clientId).filter(Boolean))];
+	const owners = new Map();
+	for (let i = 0; i < clientIds.length; i += 500) {
+		const chunk = clientIds.slice(i, i + 500);
+		const found = d
+			.prepare(`SELECT id, owner_user_id AS ownerUserId FROM clients WHERE id IN (${chunk.map(() => "?").join(",")})`)
+			.all(...chunk);
+		for (const c of found) owners.set(c.id, c.ownerUserId ?? null);
+	}
+	// Keyed by the owner, `null` for an unowned client (or one not found, which reads the same way).
+	const readers = new Map();
+	for (const r of live) {
+		const owner = owners.get(r.clientId) ?? null;
+		if (!readers.has(owner)) {
+			readers.set(owner, owner === null ? quotaWaitReader(d, null, { unowned: true }) : quotaWaitReader(d, owner));
+		}
+		out.set(r.id, readers.get(owner)(r.localId));
+	}
+	return out;
+}
+
 /** Reporting-user name of each instance id, one lookup for a whole page of rows. */
 function instanceUsers(instanceIds) {
 	const ids = [...new Set(instanceIds.filter(Boolean))];
@@ -3473,6 +3610,9 @@ function workflowAggregates({
 	// them (the estimator's history, a Target's own workflows): no link lookup per row and
 	// no Target snapshot read.
 	withTargets = true,
+	// The quota wait (`quotaWait`, contract row S6). Off where nobody reads it: the
+	// estimator's history, and the Targets' spend and waiting checks, which need only the status.
+	withQuota = true,
 } = {}) {
 	const d = open();
 	const ev = eventFilterWhere({ instanceId, user, agent, sandbox, from, to, workflowId, workflowIds, ownerUserId });
@@ -3596,6 +3736,7 @@ function workflowAggregates({
 	const plans = latestPlans(rows.map((r) => r.workflowId), ownerUserId);
 	const usage = usageByWorkflow(rows.map((r) => r.workflowId), ownerUserId);
 	const costs = costByWorkflow(rows.map((r) => r.workflowId), ownerUserId);
+	const readQuotaWait = withQuota ? quotaWaitReader(d, ownerUserId) : null;
 
 	return rows.map((r) => {
 		const plan = plans.get(r.workflowId) ?? null;
@@ -3649,6 +3790,8 @@ function workflowAggregates({
 						: (r.statusTo ?? "draft"),
 			/** Whether this row's shape came from a snapshot — the canvas needs one. */
 			hasPlan: !!planSteps,
+			// Waiting for quota (S6): the wait the workflow is held by, or null.
+			quotaWait: readQuotaWait ? readQuotaWait(r.workflowId) : null,
 			// The model Failure recovery runs with (null = the CLI default, or a hub
 			// from before it). The snapshot is the present tense; else the latest
 			// workflow.created / workflow.updated that carried the key.
@@ -3724,7 +3867,13 @@ export function listWorkflowNames({ instanceId = null, user = null, agent = null
 		)
 		.all(...ev.params);
 	const read = workflowMetadataReader(d, ownerUserId);
-	return ids.map((r) => ({ workflowId: r.workflowId, name: read.name(r.workflowId) ?? r.workflowId.slice(0, 8) }));
+	// Every workflow object carries its quota wait (contract row S6), the names list included.
+	const readQuotaWait = quotaWaitReader(d, ownerUserId);
+	return ids.map((r) => ({
+		workflowId: r.workflowId,
+		name: read.name(r.workflowId) ?? r.workflowId.slice(0, 8),
+		quotaWait: readQuotaWait(r.workflowId),
+	}));
 }
 
 /**
@@ -4185,7 +4334,10 @@ function targetReference(snapshot, milestoneId) {
 	return { name: snapshot.name, position: milestone?.position ?? null, title: milestone?.title ?? null };
 }
 
-/** The aggregate row of every workflow these Targets name (milestone workflows and planners), by id. */
+/**
+ * The aggregate row of every workflow these Targets name (milestone workflows and planners), by
+ * id, with its quota wait (contract row S6). Used by the detail only; the list needs the spend.
+ */
 function targetWorkflows(snapshots, ownerUserId) {
 	const workflowIds = [...new Set(snapshots.flatMap(targetWorkflowIds))];
 	if (workflowIds.length === 0) return new Map();
@@ -4231,6 +4383,33 @@ function targetWorkflowIds(snapshot) {
 }
 
 /**
+ * A milestone whose workflow waits for quota is never failed: the hub's rule
+ * (deriveMilestoneStatus) counts `quota_wait` as running, so a snapshot that still says
+ * `failed` reads `running` here.
+ * `waiting` holds the ids of the workflows in `quota_wait`.
+ */
+function guardQuotaWaits(snapshot, waiting) {
+	const held = (m) => m.status === "failed" && m.workflowIds.some((id) => waiting.has(id));
+	if (!snapshot.milestones.some(held)) return snapshot;
+	return { ...snapshot, milestones: snapshot.milestones.map((m) => (held(m) ? { ...m, status: "running" } : m)) };
+}
+
+/**
+ * The ids of the workflows in `quota_wait` among those of the FAILED milestones of
+ * `snapshots`: the only ones `guardQuotaWaits` can change. A list with no failed
+ * milestone reads no workflow at all.
+ */
+function quotaWaitingWorkflowIds(snapshots, ownerUserId) {
+	const ids = [...new Set(snapshots.flatMap((s) => s.milestones.filter((m) => m.status === "failed").flatMap((m) => m.workflowIds)))];
+	if (ids.length === 0) return new Set();
+	return new Set(
+		workflowAggregates({ workflowIds: ids, ownerUserId, withTargets: false, withQuota: false })
+			.filter((w) => w.status === "quota_wait")
+			.map((w) => w.workflowId),
+	);
+}
+
+/**
  * The fields the list and the detail share. `workflowCount` counts the milestones'
  * workflows, not the planner; the tokens and the cost include it. `estCost` is null
  * when none of them could be priced (never 0). `current` is the first milestone that
@@ -4263,7 +4442,9 @@ function targetSummary(snapshot, workflows, users) {
 
 /** The Targets in the scope, newest activity first. `status` is a display status, so `paused` is one. */
 export function listTargets({ status = null, ownerUserId = null } = {}) {
-	const snapshots = [...latestTargetSnapshots(ownerUserId).values()].filter((t) => !status || t.displayStatus === status);
+	const stored = [...latestTargetSnapshots(ownerUserId).values()].filter((t) => !status || t.displayStatus === status);
+	const waiting = quotaWaitingWorkflowIds(stored, ownerUserId);
+	const snapshots = stored.map((t) => guardQuotaWaits(t, waiting));
 	const workflows = targetWorkflowSpend(snapshots, ownerUserId);
 	const users = instanceUsers(snapshots.map((t) => t.instanceId));
 	const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -4274,9 +4455,11 @@ export function listTargets({ status = null, ownerUserId = null } = {}) {
 
 /** One Target: the list's fields, its milestones with their workflows, its planner and its log. Null when unknown. */
 export function targetDetail(targetId, { ownerUserId = null } = {}) {
-	const snapshot = latestTargetSnapshots(ownerUserId, [targetId]).get(targetId);
-	if (!snapshot) return null;
-	const workflows = targetWorkflows([snapshot], ownerUserId);
+	const stored = latestTargetSnapshots(ownerUserId, [targetId]).get(targetId);
+	if (!stored) return null;
+	const workflows = targetWorkflows([stored], ownerUserId);
+	const waiting = new Set([...workflows.values()].filter((w) => w.status === "quota_wait").map((w) => w.workflowId));
+	const snapshot = guardQuotaWaits(stored, waiting);
 	// A linked workflow that has reported nothing (or is out of the scope) keeps its place, with a null status.
 	const spend = (w) => ({ tokensIn: w?.tokens.input ?? 0, tokensOut: w?.tokens.output ?? 0, estCost: w?.costUsd ?? null });
 	const workflow = (workflowId) => {
@@ -4286,6 +4469,8 @@ export function targetDetail(targetId, { ownerUserId = null } = {}) {
 			name: w?.name ?? workflowId.slice(0, 8),
 			status: w?.status ?? null,
 			steps: { done: w?.stepsDone ?? 0, total: w?.stepsTotal ?? 0 },
+			// The wait holding the workflow (contract row S6), or null.
+			quotaWait: w?.quotaWait ?? null,
 			...spend(w),
 		};
 	};
@@ -4322,6 +4507,7 @@ export function targetDetail(targetId, { ownerUserId = null } = {}) {
 					name: plannerRow?.name ?? snapshot.plannerWorkflowId.slice(0, 8),
 					agent: plannerRow?.agent ?? null,
 					status: plannerRow?.status ?? null,
+					quotaWait: plannerRow?.quotaWait ?? null,
 					estCost: plannerRow?.costUsd ?? null,
 				}
 			: null,
@@ -4436,7 +4622,25 @@ function rowToCommand(r) {
 		status: r.status,
 		createdAt: r.created_at,
 		ackedAt: r.acked_at,
+		result: parseStoredObject(r.result_json),
+		error: parseStoredObject(r.error_json),
 	};
+}
+
+/** A stored JSON object (a command's result or error), or null when there is none or it does not parse. */
+function parseStoredObject(text) {
+	if (text == null) return null;
+	try {
+		const value = JSON.parse(text);
+		return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+	} catch {
+		return null;
+	}
+}
+
+/** A JSON object as stored text, or null for anything that is not an object. */
+function jsonObjectOrNull(value) {
+	return value && typeof value === "object" && !Array.isArray(value) ? JSON.stringify(value) : null;
 }
 
 function rowToSyncEvent(r) {
@@ -4686,7 +4890,7 @@ export function claimPendingCommands(clientId, { limit = 10 } = {}) {
 }
 
 /** Acknowledge a delivered command (delivered → acked | failed). */
-export function ackCommand({ commandId, clientId, status, ackedAt = null }) {
+export function ackCommand({ commandId, clientId, status, ackedAt = null, result = null, error = null }) {
 	if (status !== "acked" && status !== "failed") {
 		throw new Error("ack status must be acked or failed");
 	}
@@ -4694,10 +4898,10 @@ export function ackCommand({ commandId, clientId, status, ackedAt = null }) {
 	const info = open()
 		.prepare(
 			`UPDATE commands
-			 SET status = ?, acked_at = ?
+			 SET status = ?, acked_at = ?, result_json = ?, error_json = ?
 			 WHERE id = ? AND client_id = ? AND status IN ('delivered', 'pending')`,
 		)
-		.run(status, now, commandId, clientId);
+		.run(status, now, jsonObjectOrNull(result), jsonObjectOrNull(error), commandId, clientId);
 	if (info.changes === 0) {
 		const existing = getCommandById(commandId);
 		if (existing?.clientId === clientId && (existing.status === "acked" || existing.status === "failed")) {
@@ -4706,6 +4910,23 @@ export function ackCommand({ commandId, clientId, status, ackedAt = null }) {
 		return { ok: false, alreadyRecorded: false, command: existing };
 	}
 	return { ok: true, alreadyRecorded: false, command: getCommandById(commandId) };
+}
+
+/**
+ * Store the hub's outcome (its result, or its error) for a command of `clientId` that has none yet.
+ * Used for the `command.ack` event; the HTTP ack stores the same fields itself. Returns whether it stored.
+ */
+export function recordCommandOutcome({ commandId, clientId, result = null, error = null }) {
+	const resultJson = jsonObjectOrNull(result);
+	const errorJson = jsonObjectOrNull(error);
+	if (resultJson == null && errorJson == null) return false;
+	const info = open()
+		.prepare(
+			`UPDATE commands SET result_json = ?, error_json = ?
+			 WHERE id = ? AND client_id = ? AND result_json IS NULL AND error_json IS NULL`,
+		)
+		.run(resultJson, errorJson, commandId, clientId);
+	return info.changes > 0;
 }
 
 /** Insert a sync event idempotently by event id. Returns inserted | duplicate. */
@@ -5287,6 +5508,14 @@ export function listRemoteWorkflows({ clientId = null } = {}) {
 }
 
 /** Commands waiting for the client to poll or ack. */
+/** The newest commands of a remote workflow, any status, with their outcomes: what came back, not only what is queued. */
+export function listRecentCommands(remoteId, limit = 20) {
+	return open()
+		.prepare(`SELECT * FROM commands WHERE remote_id = ? ORDER BY sequence DESC LIMIT ?`)
+		.all(remoteId, limit)
+		.map(rowToCommand);
+}
+
 export function listInFlightCommands(remoteId) {
 	return open()
 		.prepare(
@@ -5307,6 +5536,7 @@ export function getRemoteWorkflowDetail(id) {
 		workflow: { ...workflow, stepCount: steps.length, stepsPendingSync: steps.filter((s) => !s.onClient).length },
 		steps,
 		pendingCommands: listInFlightCommands(id),
+		recentCommands: listRecentCommands(id),
 	};
 }
 
