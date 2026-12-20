@@ -520,9 +520,11 @@ applicable window, and to resume the workflow if the usage is back under the thr
 (contract rows S3 and S8). The wait itself is described in [Quota waits](quota-wait.md).
 
 - **Route and payload.** `POST /api/sync/remote-workflows/:id/commands` with
-  `{"type": "workflow.quota_recheck", "payload": {}}`. The command takes no payload:
-  keys it does not use are dropped, as `workflow.pause` drops them. A payload that is
-  not an object, or an unknown type, is `400`.
+  `{"type": "workflow.quota_recheck", "payload": {}}`. The payload has the shape of
+  `workflow.resume` (contract row S3): an optional `step_keys` list, kept as sent, and other
+  keys dropped. The recheck is per workflow and runs no steps, so `step_keys` is accepted
+  for that shape only. A payload that is not an object, a `step_keys` that is not a list
+  of step keys, or an unknown type, is `400`.
 - **Permission.** `client.workflows.execute`, as `workflow.resume` needs. Without it:
   `403 {"error": "forbidden", "permission": "client.workflows.execute"}`.
 - **Capability.** The hub must list `workflow.quota_recheck` in its

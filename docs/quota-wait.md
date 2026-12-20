@@ -49,8 +49,13 @@ workflows and planner in the Target detail. The derivation is in `db.mjs`
 - per workflow and per owner. The reads are scoped like the other dashboard reads: a
   dashboard account sees its own rows, and the unrestricted view sees all.
 - the newer of two things wins: the latest `workflow.quota_wait` event, and the latest
-  plan that has a `quota_wait` key. Rows received at the same time go by their row
-  order, so the later one wins.
+  plan that has a `quota_wait` key. "Newer" is the time the row happened (its
+  `created_at`, the hub's clock), not when it was received: a delayed copy of an older
+  wait does not outrank a newer clear. A row with no event time counts from when it was
+  received. Rows at the same time go by their row order, so the later one wins.
+- an instance's own wait. A list filtered to one instance reads that instance's wait,
+  even when another instance reports the same workflow id. An unfiltered list reads the
+  wait of the instance the row is shown for.
 - a wait that is `cleared`, or a plan whose `quota_wait` is `null`, reads as `null`.
 - the snake_case payload is mapped to the camelCase shape of contract row S6:
   `runner`, `model`, `stepId`, `operation` (`kind`, `phase`, `manual`, `branch`),
@@ -60,7 +65,8 @@ workflows and planner in the Target detail. The derivation is in `db.mjs`
   scope of its client's owner (`clients.owner_user_id`). A client with no owner reads
   only the rows that have no owner.
 
-The reads are indexed on `(workflow_id, kind, received_at)`, one lookup per event kind.
+The reads find a workflow's rows through the index on `(workflow_id, kind, received_at)`,
+one lookup per event kind; the order by event time is applied to those rows.
 A plan that has steps deletes its workflow's older plans, so the plan history a read
 walks stays short; a plan without steps is kept and read in SQL (`json_type`), never
 parsed in full.
@@ -104,6 +110,9 @@ button is shown only when the selected client's `capabilities.commands` lists
   read on the remote workflow's detail.
 - When the hub answers `no_quota_wait`, the panel says the wait has already cleared and
   loads the detail once.
+- The answer is shown beside the panel, not inside it, so it stays visible after the wait
+  clears and the panel goes. A recheck that newer commands have pushed out of the lists
+  keeps its last answer; one that was still queued then has no answer and is not pending.
 - While a recheck is being sent, or is queued and unanswered, the button is disabled, so
   no second recheck is sent from the panel.
 - Pause and Resume are unchanged. A paused wait offers Resume; a waiting run offers Pause.

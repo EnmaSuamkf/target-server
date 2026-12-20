@@ -56,12 +56,21 @@ export interface QuotaWindowView {
 	resets: string;
 }
 
+/**
+ * A usage percentage without its sign: whole when it is whole, one decimal otherwise, rounded DOWN, so a
+ * value under the threshold never reads as crossed (89.96 reads 89.9, not 90). The epsilon keeps a
+ * binary-float product such as 94.6 * 10 from landing just under 946.
+ */
+export function percentValue(value: number): string {
+	return String(Math.floor(value * 10 + 1e-9) / 10);
+}
+
 function windowView(w: BlockingWindow): QuotaWindowView {
 	const resetsLocal = formatLocalTime(w.resetsAt);
 	return {
 		kind: quotaWindowKindLabel(w.kind),
 		scope: w.scope || null,
-		used: w.usedPercent == null ? "usage unknown" : `${Math.round(w.usedPercent)}% used`,
+		used: w.usedPercent == null ? "usage unknown" : `${percentValue(w.usedPercent)}% used`,
 		resets: resetsLocal ? `resets ${resetsLocal}` : "reset time unknown",
 	};
 }
@@ -137,6 +146,8 @@ export function quotaRecheckOutcome(
 	const error = command.error;
 	if (error?.code === "no_quota_wait") return { kind: "no_quota_wait", text: "No quota wait to recheck — it has already cleared." };
 	if (error) return { kind: "failed", text: error.message ? `Recheck failed: ${error.message}` : "Recheck failed." };
+	// A failed ack may carry no error object: it is still a failure, not an applied recheck.
+	if (command.status === "failed") return { kind: "failed", text: "Recheck failed." };
 	const result = command.result;
 	if (result && typeof result === "object") {
 		if (result.resumed === true) return { kind: "resumed", text: "Resumed" };

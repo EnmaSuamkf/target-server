@@ -297,3 +297,36 @@ test("a failed milestone whose workflow waits for quota reads running; the other
 	assert.equal(detail.milestones[1].workflows[0].quotaWait, null);
 	assert.equal(db.targetDetail(T, { ownerUserId: BOB.ownerUserId }), null, "another owner does not see the Target");
 });
+
+test("a delayed copy of an older wait does not outrank a newer clear: the event time decides, not the receipt", () => {
+	const W = "wf-late-receipt";
+	// The clear happened 10 s ago and arrived 10 s ago. The wait happened 40 s ago but arrived only 1 s ago.
+	db.insertEvent(
+		ADA.id,
+		"0.3.0",
+		{ id: "late-cleared", kind: "workflow.quota_wait", workflow_id: W, created_at: at(10), data: { ...wait(), state: "cleared", outcome: "resumed" } },
+		at(10),
+		ADA,
+	);
+	db.insertEvent(
+		ADA.id,
+		"0.3.0",
+		{ id: "late-waiting", kind: "workflow.quota_wait", workflow_id: W, created_at: at(40), data: wait({ checks: 5 }) },
+		at(1),
+		ADA,
+	);
+	assert.ok(rowOf(W, ADA.ownerUserId), "the workflow is listed");
+	assert.equal(rowOf(W, ADA.ownerUserId).quotaWait, null);
+});
+
+test("an instance's list reads that instance's wait, even when another instance reports the same workflow id", () => {
+	const W = "wf-shared-instance";
+	store("workflow.quota_wait", wait({ checks: 1 }), { device: ADA, workflowId: W, secondsAgo: 40 });
+	store("workflow.quota_wait", wait({ checks: 9 }), { device: BOB, workflowId: W, secondsAgo: 30 });
+	const adaRows = db.listWorkflows({ instanceId: ADA.id }).workflows.filter((w) => w.workflowId === W);
+	assert.equal(adaRows.length, 1);
+	assert.equal(adaRows[0].quotaWait.checks, 1);
+	const bobRows = db.listWorkflows({ instanceId: BOB.id }).workflows.filter((w) => w.workflowId === W);
+	assert.equal(bobRows.length, 1);
+	assert.equal(bobRows[0].quotaWait.checks, 9);
+});

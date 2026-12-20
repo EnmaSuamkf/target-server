@@ -3501,26 +3501,31 @@ function quotaWaitReader(d, ownerUserId, { unowned = false } = {}) {
 	const scope = (alias) => (unowned ? { and: ` AND ${alias}.owner_user_id IS NULL`, params: [] } : ownerScope(ownerUserId, alias));
 	const ev = scope("e");
 	const pl = scope("p");
+	// The time an event happened (the hub's clock), or its receipt when it has none. A delayed copy of an
+	// older event must not outrank a newer one, so the event time decides which is newer; the row order
+	// breaks a tie. The instance (when given) is the one that reports the row: another instance's wait for
+	// the same workflow id is not this workflow's.
 	const newestEvent = d.prepare(
-		`SELECT e.data AS data, e.received_at AS at, e.rowid AS rid FROM events e
-		 WHERE e.kind = 'workflow.quota_wait' AND e.workflow_id = ?${ev.and}
-		 ORDER BY e.received_at DESC, e.rowid DESC LIMIT 1`,
+		`SELECT e.data AS data, COALESCE(e.created_at, e.received_at) AS at, e.rowid AS rid FROM events e
+		 WHERE e.kind = 'workflow.quota_wait' AND e.workflow_id = ?${ev.and} AND (? IS NULL OR e.instance_id = ?)
+		 ORDER BY COALESCE(e.created_at, e.received_at) DESC, e.rowid DESC LIMIT 1`,
 	);
 	const newestPlan = d.prepare(
 		`SELECT json_type(p.data, '$.quota_wait') AS type, json_extract(p.data, '$.quota_wait') AS wait,
-		        p.received_at AS at, p.rowid AS rid
+		        COALESCE(p.created_at, p.received_at) AS at, p.rowid AS rid
 		 FROM events p
 		 WHERE p.kind = 'workflow.plan' AND p.workflow_id = ? AND json_type(p.data, '$.quota_wait') IS NOT NULL${pl.and}
-		 ORDER BY p.received_at DESC, p.rowid DESC LIMIT 1`,
+		   AND (? IS NULL OR p.instance_id = ?)
+		 ORDER BY COALESCE(p.created_at, p.received_at) DESC, p.rowid DESC LIMIT 1`,
 	);
-	return (workflowId) => {
+	return (workflowId, instanceId = null) => {
 		const candidates = [];
-		const event = newestEvent.get(workflowId, ...ev.params);
+		const event = newestEvent.get(workflowId, ...ev.params, instanceId, instanceId);
 		if (event) {
 			const data = parseStoredJson(event.data);
 			if (data !== undefined) candidates.push({ at: event.at, rid: event.rid, data });
 		}
-		const plan = newestPlan.get(workflowId, ...pl.params);
+		const plan = newestPlan.get(workflowId, ...pl.params, instanceId, instanceId);
 		if (plan) {
 			// json_extract returns an object as its JSON text, and a JSON null as SQL NULL.
 			const data = plan.type === "null" ? null : parseStoredJson(plan.wait);
@@ -3791,7 +3796,8 @@ function workflowAggregates({
 			/** Whether this row's shape came from a snapshot — the canvas needs one. */
 			hasPlan: !!planSteps,
 			// Waiting for quota (S6): the wait the workflow is held by, or null.
-			quotaWait: readQuotaWait ? readQuotaWait(r.workflowId) : null,
+			// The wait of the instance the list is for (or the row's own instance when unfiltered).
+			quotaWait: readQuotaWait ? readQuotaWait(r.workflowId, instanceId ?? r.instanceId) : null,
 			// The model Failure recovery runs with (null = the CLI default, or a hub
 			// from before it). The snapshot is the present tense; else the latest
 			// workflow.created / workflow.updated that carried the key.
@@ -3872,7 +3878,7 @@ export function listWorkflowNames({ instanceId = null, user = null, agent = null
 	return ids.map((r) => ({
 		workflowId: r.workflowId,
 		name: read.name(r.workflowId) ?? r.workflowId.slice(0, 8),
-		quotaWait: readQuotaWait(r.workflowId),
+		quotaWait: readQuotaWait(r.workflowId, instanceId ?? read.instanceId(r.workflowId)),
 	}));
 }
 
@@ -4898,7 +4904,7 @@ export function ackCommand({ commandId, clientId, status, ackedAt = null, result
 	const info = open()
 		.prepare(
 			`UPDATE commands
-			 SET status = ?, acked_at = ?, result_json = ?, error_json = ?
+			 SET status = ?, acked_at = ?, result_json = COALESCE(result_json, ?), error_json = COALESCE(error_json, ?)
 			 WHERE id = ? AND client_id = ? AND status IN ('delivered', 'pending')`,
 		)
 		.run(status, now, jsonObjectOrNull(result), jsonObjectOrNull(error), commandId, clientId);

@@ -1,6 +1,7 @@
 /**
  * The quota recheck command on the operator's command route (contract row S8, consuming S3):
- * `workflow.quota_recheck` is validated like the other commands (an empty payload, a known type),
+ * `workflow.quota_recheck` is validated like the other commands (a known type, the resume payload
+ * shape: an optional step_keys list),
  * needs client.workflows.execute, is refused with 409 capability_unsupported when the hub does not
  * advertise it, is queued for an admin, and stores the hub's ack: its result { resumed, quota_wait }
  * or its error (no_quota_wait), read back on the remote workflow's detail. Runs against the real
@@ -210,12 +211,33 @@ test("validation: an unknown type, a missing type and a payload that is not an o
 	assert.deepEqual(rechecksIn(detail.pending_commands), []);
 });
 
-test("validation: a recheck carries no payload, so keys it does not use are dropped, as the other no-payload commands drop them", async () => {
-	const created = await createRemote(orgA.cookie, { client_id: orgA.hub.id, name: "Stripped one" });
+test("validation: a recheck takes the resume payload shape: step_keys are kept, other keys dropped, a non-list is refused", async () => {
+	const created = await createRemote(orgA.cookie, { client_id: orgA.hub.id, name: "Shape one" });
 	const id = created.body.remote_workflow.id;
-	const queued = await queueCommand(orgA.cookie, id, { type: RECHECK, payload: { step_keys: ["s1"] } });
+	const queued = await queueCommand(orgA.cookie, id, { type: RECHECK, payload: { step_keys: ["s1"], other: 1 } });
 	assert.equal(queued.status, 201, JSON.stringify(queued.body));
-	assert.deepEqual(queued.body.command.payload, {});
+	assert.deepEqual(queued.body.command.payload, { step_keys: ["s1"] });
+	const refused = await queueCommand(orgA.cookie, id, { type: RECHECK, payload: { step_keys: "s1" } });
+	assert.equal(refused.status, 400, JSON.stringify(refused.body));
+});
+
+test("an outcome the event carried is kept when the HTTP ack brings only the status", async () => {
+	const created = await createRemote(orgA.cookie, { client_id: orgA.hub.id, name: "Event then ack" });
+	const id = created.body.remote_workflow.id;
+	const cmdId = (await recheck(orgA.cookie, id)).body.command.id;
+	const event = await call("/api/sync/events", {
+		method: "POST",
+		headers: orgA.hub.headers,
+		body: JSON.stringify({
+			events: [{ id: `ack-${cmdId}-first`, type: "command.ack", payload: { command_id: cmdId, status: "acked", result: { resumed: false, quota_wait: null } } }],
+		}),
+	});
+	assert.equal(event.status, 200, JSON.stringify(event.body));
+	const acked = await ack(orgA.hub, cmdId, { status: "applied" });
+	assert.equal(acked.status, 200, JSON.stringify(acked.body));
+	const stored = (await detailOf(orgA.cookie, id)).recent_commands.find((c) => c.id === cmdId);
+	assert.equal(stored.status, "acked");
+	assert.deepEqual(stored.result, { resumed: false, quota_wait: null }, "the event's outcome survives the status-only ack");
 });
 
 test("permission: a user without client.workflows.execute is refused with 403, and nothing is queued", async () => {

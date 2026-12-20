@@ -11,6 +11,7 @@ import test from "node:test";
 import { ACTIVE_WORKFLOW_STATUSES, isActiveWorkflowStatus, isWorkingWorkflowStatus, workflowStatusLabel } from "../ui/src/lib/workflowStatus.ts";
 import {
 	formatLocalTime,
+	percentValue,
 	quotaWaitPanelVisible,
 	quotaWaitView,
 	quotaWindowKindLabel,
@@ -92,10 +93,20 @@ test("the panel's fields follow the S7 list, in words, with the windows' scope o
 	assert.deepEqual(view.windows, [{ kind: "5-hour", scope: "account", used: "95% used", resets: `resets ${local(WINDOW.resetsAt)}` }]);
 
 	const bare = quotaWaitView(wait({ blockingWindows: [{ kind: "weekly", scope: null, usedPercent: 94.6, resetsAt: null }] }), NOW);
-	assert.deepEqual(bare.windows, [{ kind: "Weekly", scope: null, used: "95% used", resets: "reset time unknown" }]);
+	assert.deepEqual(bare.windows, [{ kind: "Weekly", scope: null, used: "94.6% used", resets: "reset time unknown" }]);
 	const unknownUse = quotaWaitView(wait({ blockingWindows: [{ kind: "weekly", scope: "", usedPercent: null, resetsAt: null }] }), NOW);
 	assert.equal(unknownUse.windows[0].used, "usage unknown");
 	assert.equal(unknownUse.windows[0].scope, null, "an empty scope is no scope");
+});
+
+test("a usage percentage keeps its decimal and rounds down, so a value under the threshold never reads as crossed", () => {
+	assert.equal(percentValue(95), "95", "a whole value reads whole");
+	assert.equal(percentValue(94.6), "94.6");
+	assert.equal(percentValue(89.96), "89.9", "under 90, so not shown as 90");
+	assert.equal(percentValue(0), "0");
+	assert.equal(percentValue(90.0), "90");
+	const view = quotaWaitView(wait({ blockingWindows: [{ kind: "weekly", scope: null, usedPercent: 89.96, resetsAt: null }] }), NOW);
+	assert.equal(view.windows[0].used, "89.9% used");
 });
 
 test("a value the hub did not send reads as a dash; a missing next check has no relative time", () => {
@@ -276,6 +287,13 @@ test("the outcome reads pending, then Resumed, Still waiting with the next check
 	});
 });
 
+test("a failed ack with no error object reads as failed, not as applied", () => {
+	const now = Date.parse("2026-12-20T12:00:00.000Z");
+	assert.deepEqual(quotaRecheckOutcome({ status: "failed", result: null, error: null }, now), { kind: "failed", text: "Recheck failed." });
+	assert.deepEqual(quotaRecheckOutcome({ status: "failed", result: null, error: undefined }, now), { kind: "failed", text: "Recheck failed." });
+	assert.deepEqual(quotaRecheckOutcome({ status: "applied", result: null, error: null }, now), { kind: "applied", text: "Recheck applied on the client." });
+});
+
 test("the remote panel: the button, its blocking, the send, the refresh on no_quota_wait, and Pause/Resume unchanged", () => {
 	const remote = read("../ui/src/components/RemoteWorkflowsPanel.tsx");
 	assert.match(remote, /recheckAvailable \? \(/, "the button only when available");
@@ -286,9 +304,19 @@ test("the remote panel: the button, its blocking, the send, the refresh on no_qu
 	assert.match(remote, /const recheckBlocked = quotaRecheckInFlight\(pendingCommands, recheckSending\) \|\| recheckOutcome\?\.kind === "pending";/);
 	assert.match(remote, /const noWaitCommandId = recheckOutcome\?\.kind === "no_quota_wait"/);
 	assert.match(remote, /if \(noWaitCommandId\) onRefresh\(\);/);
-	assert.match(remote, /const recheckCommand = recheckSentHere\s*\?/);
+	assert.match(remote, /const recheckListed = recheckSentHere\s*\?/);
+	assert.match(remote, /const recheckShown = recheckListed \?\? \(recheckLastSeen && !\["pending", "delivered"\]\.includes\(recheckLastSeen\.status\) \? recheckLastSeen : null\);/);
+	assert.match(remote, /const recheckOutcome = quotaRecheckOutcome\(recheckShown, Date\.now\(\), recheckSentHere && recheckListed == null && recheckLastSeen == null\);/);
+	assert.match(remote, /useEffect\(\(\) => \{\s*if \(recheckListed\) setRecheckSeen\(recheckListed\);\s*\}, \[recheckListed\]\);/);
 	assert.match(remote, /\.\.\.\(detail\?\.recent_commands \?\? \[\]\)/);
 	assert.match(remote, /role="status"/);
+	assert.match(remote, /setRecheckError\(\{ remoteId: selected\.id, message: /, "the send error is scoped to its workflow");
+	assert.match(remote, /const recheckErrorHere = recheckError && selected && recheckError\.remoteId === selected\.id \? recheckError\.message : null;/);
+	// The outcome and the error sit outside the panel, so they stay after the wait clears and the panel goes.
+	const panelEnd = remote.indexOf("</QuotaWaitPanel>");
+	const statusBlock = remote.indexOf('<div className="quota-wait__status">');
+	assert.ok(panelEnd > 0 && statusBlock > panelEnd, "the status block follows the panel, not inside it");
+	assert.match(remote, /\{recheckOutcome \|\| recheckErrorHere \? \(/);
 	assert.match(remote, /disabled=\{busy \|\| !isRunningOnClient\}\s*onClick=\{\(\) => void runCommand\("workflow\.pause"\)\}/);
 	const quota = read("../ui/src/components/QuotaWaitPanel.tsx");
 	assert.match(quota, /\{children \? <footer className="quota-wait__actions">\{children\}<\/footer> : null\}/);
