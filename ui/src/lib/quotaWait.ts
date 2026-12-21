@@ -13,10 +13,16 @@ type BlockingWindow = QuotaWait["blockingWindows"][number];
 /** Shown where a value is not known. */
 const UNKNOWN = "—";
 
-/** The hub's window kind in words; a kind it does not name is shown as sent. */
+/**
+ * The hub's window kind in words; a kind it does not name is shown as sent. The GitHub Copilot kinds
+ * (`premium_requests`, the monthly premium-request allowance, and `ai_credits`) read as their own words,
+ * never as a five-hour or a weekly window.
+ */
 export function quotaWindowKindLabel(kind: string | null): string {
 	if (kind === "five_hour") return "5-hour";
 	if (kind === "weekly") return "Weekly";
+	if (kind === "premium_requests") return "Premium requests";
+	if (kind === "ai_credits") return "AI credits";
 	return kind || "window";
 }
 
