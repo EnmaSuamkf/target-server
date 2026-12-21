@@ -25,6 +25,32 @@ everywhere a status decides something:
 A paused wait (the operator paused the workflow while it waited) has the status
 `paused`, with `quotaWait.pausedByOperator` set.
 
+## The status of a remote workflow
+
+A remote workflow's stored status (`remote_workflows.status`) comes only from the hub's
+`workflow.status_changed` sync events. The hub sends none for a status it sets inside a
+sync command handler (start, pause), so a remote workflow held for quota can still be
+stored as `pending`. The server therefore derives the effective status on read, in one
+helper (`effectiveRemoteStatus` in `db.mjs`):
+
+- while the remote workflow's `quotaWait` is set and its stored status is not `deleting`,
+  the effective status is `paused` when `quotaWait.pausedByOperator` is true, and
+  `quota_wait` otherwise;
+- in every other case it is the stored status: a remote workflow without a wait, one
+  whose wait has cleared, and `deleting`, which a wait never replaces.
+
+The effective status is what the server returns as `status`: in the remote list, the
+remote detail and the series instances. The schedule route checks it too, so a schedule
+change during a wait answers `409 remote_workflow_busy` with that status. The status is
+derived on read: it is never written to `remote_workflows.status`, no table or column is
+added, and no status is taken from a command ack. The status and `quotaWait` of one object
+therefore always agree. The quota lookup is one per page (the list and the series), not
+one per row. The dashboard reads the status it is given, so its badge and its Pause and
+Resume actions follow the same status.
+
+A wait the hub has not cleared keeps its effect, even when the stored status is finished.
+The hub clears a wait when it ends (a `workflow.quota_wait` event with `state: cleared`).
+
 ## Where the wait comes from
 
 The hub reports the wait in two ways, and the server reads both:
@@ -37,7 +63,8 @@ The hub reports the wait in two ways, and the server reads both:
   wait holding the workflow when the plan was taken, or `null`. A plan from a hub that
   predates the key has no key and says nothing about a wait.
 
-The statuses come from `workflow.status_changed` events and from the plan, as before.
+The statuses of a local workflow come from `workflow.status_changed` events and from the
+plan, as before. A remote workflow's stored status is described in the next section.
 
 ## How `quotaWait` is derived
 

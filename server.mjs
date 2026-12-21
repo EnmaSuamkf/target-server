@@ -111,6 +111,7 @@ import {
 	getClientById,
 	listRemoteWorkflows,
 	remoteQuotaWaits,
+	effectiveRemoteStatus,
 	listRemoteSteps,
 	getRemoteWorkflowById,
 	getRemoteWorkflowDetail,
@@ -1978,7 +1979,8 @@ function remoteWorkflowToApi(rwf, quotaWait = remoteQuotaWaits([rwf]).get(rwf.id
 		id: rwf.id,
 		client_id: rwf.clientId,
 		name: rwf.name,
-		status: rwf.status,
+		// The effective status: the stored one, or quota_wait / paused while the hub's wait is set (see effectiveRemoteStatus).
+		status: effectiveRemoteStatus(rwf.status, quotaWait),
 		local_id: rwf.localId,
 		// The hub's quota wait for this workflow (contract row S6, camelCase in this view), or null.
 		quotaWait,
@@ -3341,8 +3343,11 @@ async function handleOperatorSyncRoute(req, res, pathname, url) {
 		if (!v.ok) return sendJson(res, 400, { errors: v.errors });
 		const remoteWorkflow = getRemoteWorkflowById(scheduleMatch[1]);
 		if (!remoteWorkflow) return sendJson(res, 404, { error: "remote_workflow_not_found" });
-		if (SCHEDULE_BUSY_STATUSES.has(remoteWorkflow.status)) {
-			return sendJson(res, 409, { error: "remote_workflow_busy", status: remoteWorkflow.status });
+		// The busy check reads the effective status, so a remote workflow held for quota is busy too.
+		const quotaWait = remoteQuotaWaits([remoteWorkflow]).get(remoteWorkflow.id) ?? null;
+		const effective = effectiveRemoteStatus(remoteWorkflow.status, quotaWait);
+		if (SCHEDULE_BUSY_STATUSES.has(effective)) {
+			return sendJson(res, 409, { error: "remote_workflow_busy", status: effective });
 		}
 		if (remoteWorkflow.status === "deleting") return sendJson(res, 409, { error: "remote_workflow_deleting" });
 		const cap = scheduleCapabilityError(getClientById(remoteWorkflow.clientId), "workflow.set_schedule");

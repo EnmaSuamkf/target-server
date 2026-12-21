@@ -131,6 +131,26 @@ const WAIT_SHOWN_BUDGET_MS = 30_000;
 const REPLY_TEXT = "Reply exactly QA-OK. Do not use any tool.";
 const RESET_AT = () => new Date(Date.now() + 60 * 60_000).toISOString();
 
+// --- Browser holds: the QA agent looks at the QA data while a case waits -----------------
+/**
+ * With QA_BROWSER_HOLD=1 the run pauses at a named point. It writes $QA_HOME/qa-hold.json (the point and
+ * the QA- names and ids it has at that moment, no secrets) and waits until $QA_HOME/qa-release-<point>
+ * exists. The browser checks of that point run inside the wait. Off by default: a plain run never waits.
+ */
+const BROWSER_HOLD = process.env.QA_BROWSER_HOLD === "1";
+const HOLD_TIMEOUT_MS = 40 * 60_000;
+async function hold(point, facts = {}) {
+	if (!BROWSER_HOLD) return;
+	const marker = path.join(QA_HOME, "qa-hold.json");
+	const release = path.join(QA_HOME, `qa-release-${point}`);
+	fs.writeFileSync(marker, `${JSON.stringify({ point, at: new Date().toISOString(), ...facts }, null, 2)}\n`, { mode: 0o600 });
+	say(`HOLD ${point}: waiting for ${release}`);
+	const released = await waitFor(() => (fs.existsSync(release) ? true : null), HOLD_TIMEOUT_MS, 1_000);
+	fs.rmSync(marker, { force: true });
+	if (!released) throw new CaseFailure(`hold ${point} was not released within ${HOLD_TIMEOUT_MS / 60_000} minutes`);
+	say(`RELEASED ${point}`);
+}
+
 /** Every check, in order. A check is PASS or FAIL; one that does not run is FAIL too. */
 const CHECKS = [
 	["C1.1", "ingest: a wait starts; the workflow shows quota_wait and every quotaWait field of S6"],
@@ -628,18 +648,19 @@ async function caseC2() {
 			return res.status === 200 ? res.json : null;
 		}, 30_000);
 		expect(detail, "the fixture Target is not on the server");
-		const milestone = detail.milestones.find((m) => m.milestoneId === M_WAIT);
+		const milestone = (detail.target?.milestones ?? []).find((m) => m.milestoneId === M_WAIT);
 		expect(milestone, "the waiting milestone is missing");
 		expect(milestone.status === "running", `the milestone reads ${milestone.status}, not running`);
 		return "the failed milestone with a quota_wait workflow reads running";
 	});
 	await check("C2.4", async () => {
 		const detail = await server("GET", `/api/targets/${encodeURIComponent(FIX_TARGET)}`);
-		const milestone = (detail.json?.milestones ?? []).find((m) => m.milestoneId === M_FAILED);
+		const milestone = (detail.json?.target?.milestones ?? []).find((m) => m.milestoneId === M_FAILED);
 		expect(milestone, "the failed milestone is missing");
 		expect(milestone.status === "failed", `the milestone with a failed workflow reads ${milestone.status}`);
 		return "the failed milestone with a failed workflow stays failed";
 	});
+	await hold("C2-fixtures", { fixtureTarget: FIX_TARGET, workflows: [WF_LIFE, WF_WAIT, WF_FAILED, WF_PLAN] });
 }
 
 async function caseC3() {
@@ -788,6 +809,7 @@ async function caseC6() {
 		expectDeep(row.quotaWait, remote?.quotaWait, "the workflow view's quotaWait against the remote view's");
 		return "the workflow view and the remote view show the same wait";
 	});
+	await hold("C6-waiting", { remoteWorkflow: qa("W6"), hubWorkflowId: state.w6.localId });
 }
 
 async function caseC7() {
@@ -823,9 +845,11 @@ async function caseC7() {
 		expect(count === 0, `${count} launch(es) of the step while usage is over`);
 		return "0 launches while usage is over";
 	});
+	await hold("C7-still-over", { remoteWorkflow: qa("W6"), hubWorkflowId: state.w6.localId });
 }
 
 async function caseC8() {
+	await hold("C8-renewed", { remoteWorkflow: qa("W6"), hubWorkflowId: state.w6.localId, note: "usage is still 95 here; the QA agent lowers it to 50 before pressing Recheck now" });
 	await check("C8.1", async () => {
 		writeSimulation(50);
 		const res = await server("POST", `/api/sync/remote-workflows/${state.w6.remoteId}/commands`, { type: "workflow.quota_recheck", payload: {} });
@@ -854,6 +878,7 @@ async function caseC8() {
 		expect(s.status === "completed", `the final status on the server is ${s.status}`);
 		return "quotaWait null; status completed";
 	});
+	await hold("C8-final", { remoteWorkflow: qa("W6"), hubWorkflowId: state.w6.localId });
 }
 
 async function caseC9() {
@@ -876,6 +901,7 @@ async function caseC9() {
 		expect(onServer, "the server does not show the pause and pausedByOperator");
 		return "paused on the hub and on the server, with pausedByOperator";
 	});
+	await hold("C9-paused", { remoteWorkflow: qa("W9"), hubWorkflowId: state.w9.localId });
 	await check("C9.2", async () => {
 		writeSimulation(50);
 		await sleep(30_000);
@@ -919,16 +945,17 @@ async function caseC10() {
 		expect(link.status === 200, `link the workflow to the milestone: HTTP ${link.status}`);
 		const shown = await waitFor(async () => {
 			const res = await server("GET", `/api/targets/${encodeURIComponent(targetId)}`);
-			const m = res.json?.milestones?.find((x) => x.milestoneId === milestoneId);
+			const m = res.json?.target?.milestones?.find((x) => x.milestoneId === milestoneId);
 			return m && m.status === "running" ? m : null;
 		}, 120_000);
 		const detail = await server("GET", `/api/targets/${encodeURIComponent(targetId)}`);
-		const m = detail.json?.milestones?.find((x) => x.milestoneId === milestoneId);
+		const m = detail.json?.target?.milestones?.find((x) => x.milestoneId === milestoneId);
 		expect(shown, `the milestone reads ${m?.status ?? "nothing"} on the server during the wait`);
 		expect(m.status !== "failed", "the milestone reads failed during the wait");
 		state.target.milestoneId = milestoneId;
 		return "the milestone reads running during the wait, never failed";
 	});
+	await hold("C10-running", { target: qa("T-C10"), remoteWorkflow: qa("W10"), hubWorkflowId: state.w10.localId });
 	await check("C10.2", async () => {
 		writeSimulation(50);
 		const res = await server("POST", `/api/sync/remote-workflows/${state.w10.remoteId}/commands`, { type: "workflow.quota_recheck", payload: {} });
@@ -937,14 +964,15 @@ async function caseC10() {
 		expect(ended, `the Target's workflow did not end within ${RUN_WAIT_MS / 60_000} minutes`);
 		const done = await waitFor(async () => {
 			const detail = await server("GET", `/api/targets/${encodeURIComponent(state.target.id)}`);
-			const m = detail.json?.milestones?.find((x) => x.milestoneId === state.target.milestoneId);
+			const m = detail.json?.target?.milestones?.find((x) => x.milestoneId === state.target.milestoneId);
 			return m && m.status === "done" ? m : null;
 		}, 120_000);
 		const detail = await server("GET", `/api/targets/${encodeURIComponent(state.target.id)}`);
-		const m = detail.json?.milestones?.find((x) => x.milestoneId === state.target.milestoneId);
+		const m = detail.json?.target?.milestones?.find((x) => x.milestoneId === state.target.milestoneId);
 		expect(done, `the milestone reads ${m?.status ?? "nothing"} after the resume`);
 		return "the milestone reads done after the resume";
 	});
+	await hold("C10-done", { target: qa("T-C10"), remoteWorkflow: qa("W10"), hubWorkflowId: state.w10.localId });
 }
 
 // --- Runner ----------------------------------------------------------------------------
@@ -990,12 +1018,21 @@ async function cleanup() {
 		const { remoteId, client } = state.fixtureRemotes[which];
 		const del = await server("DELETE", `/api/sync/remote-workflows/${remoteId}`);
 		// The fixture client has no hub: it claims its own commands and acks them, so the delete lands.
-		const claimed = await syncClient(client.token, "GET", "/api/sync/commands?limit=50");
-		for (const command of claimed.json?.commands ?? []) {
-			await syncClient(client.token, "POST", `/api/sync/commands/${command.id}/ack`, { status: "applied" });
+		// The server hands a client one command at a time (the next claim returns the next pending one),
+		// so claim and ack in rounds until the remote is gone or no command is left.
+		let acked = 0;
+		for (let round = 0; round < 10; round += 1) {
+			const claimed = await syncClient(client.token, "GET", "/api/sync/commands?limit=50");
+			const commands = claimed.json?.commands ?? [];
+			if (commands.length === 0) break;
+			for (const command of commands) {
+				await syncClient(client.token, "POST", `/api/sync/commands/${command.id}/ack`, { status: "applied" });
+				acked += 1;
+			}
+			if ((await server("GET", `/api/sync/remote-workflows/${remoteId}`)).status === 404) break;
 		}
 		const gone = await waitFor(async () => ((await server("GET", `/api/sync/remote-workflows/${remoteId}`)).status === 404 ? true : null), 60_000);
-		results.cleanup.remotes.push({ name: qa(`remote-${which}`), delete: del.status, removed: Boolean(gone), acked: (claimed.json?.commands ?? []).length });
+		results.cleanup.remotes.push({ name: qa(`remote-${which}`), delete: del.status, removed: Boolean(gone), acked });
 	}
 	if (state.viewer) {
 		let userId = state.viewer.userId;

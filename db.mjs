@@ -3474,6 +3474,19 @@ export function quotaWaitView(data) {
 	};
 }
 
+/**
+ * The effective status of a remote workflow (contract rows S6–S8; docs/quota-wait.md, "The status"),
+ * derived on read and never stored. `storedStatus` is the status the hub's sync events set, and the hub
+ * sends none for a status it sets inside a sync command (start, pause), so a remote workflow can keep
+ * `pending` through its wait. While its `quotaWait` (the S6 view) is set and its stored status is not
+ * `deleting`, the status is `paused` when the operator paused the wait, otherwise `quota_wait`. Every other
+ * case reads the stored status. No command ack is used here.
+ */
+export function effectiveRemoteStatus(storedStatus, quotaWait) {
+	if (!quotaWait || storedStatus === "deleting") return storedStatus;
+	return quotaWait.pausedByOperator === true ? "paused" : "quota_wait";
+}
+
 /** A stored JSON text as a value, or undefined when it does not parse. */
 function parseStoredJson(text) {
 	try {
