@@ -1,6 +1,7 @@
 import { badgeClass, kindLabel, kindTip } from "../api/kinds.ts";
 import type { StepStatus, TargetDisplayStatus, WorkflowStatus } from "../api/types.ts";
 import { recoveryMarkerLabel, recoveryMarkerTitle, type StepRecoveryFields } from "../lib/recovery.ts";
+import { workflowStatusLabel } from "../lib/workflowStatus.ts";
 
 /** Kind badge: friendly label + explanation tooltip, raw kind kept in title. */
 export function KindBadge({ kind }: { kind: string }) {
@@ -71,6 +72,8 @@ const STATUS_TONES: Record<string, string> = {
 	pending: "badge badge--neutral",
 	// A step waiting to retry: a pending step with a retry time. Its own warning tone, dashed (see global.css).
 	retrying: "badge badge--retrying",
+	// Active and not failed: held for quota, it resumes by itself. The attention tone, with a steady dot.
+	quota_wait: "badge badge--attention",
 	deleting: "badge badge--warn",
 };
 
@@ -179,7 +182,9 @@ export function StatusBadge({ status, label }: { status: WorkflowStatus | StepSt
 			{status === "running" || status === "recovering" ? <span className="badge__dot" /> : null}
 			{/* A retry wait has a steady dot: the pulse means "running now", and a retry is not running yet. */}
 			{status === "retrying" ? <span className="badge__dot badge__dot--steady" /> : null}
-			{label ?? status ?? "unknown"}
+			{/* Held for quota: active, but not running, so the dot is steady and does not pulse. */}
+			{status === "quota_wait" ? <span className="badge__dot badge__dot--steady" /> : null}
+			{label ?? workflowStatusLabel(status)}
 		</span>
 	);
 }

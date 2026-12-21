@@ -43,7 +43,15 @@ import {
 	suggestedModels,
 	templateUnsupportedReason,
 } from "../lib/standalone.ts";
-import { isActiveWorkflowStatus } from "../lib/workflowStatus.ts";
+import { isActiveWorkflowStatus, workflowStatusLabel } from "../lib/workflowStatus.ts";
+import {
+	QUOTA_RECHECK_COMMAND,
+	quotaRecheckAvailable,
+	quotaRecheckInFlight,
+	quotaRecheckOutcome,
+	runInFlightLabel,
+} from "../lib/quotaWait.ts";
+import { QuotaWaitPanel } from "./QuotaWaitPanel.tsx";
 import {
 	describeSchedule,
 	draftFromSeries,
@@ -170,7 +178,8 @@ const POLL_MS = 4000;
 const SCHEDULE_COMMAND = "workflow.set_schedule";
 /** A run in progress; the server refuses to change its schedule (409 remote_workflow_busy). */
 // `recovering` is a run in progress too: a Failure recovery is fixing its plan (the server refuses it as well).
-const SCHEDULE_BUSY_STATUSES = new Set(["running", "recovering", "waiting", "paused", "deleting"]);
+// `quota_wait` is a run held back by the account's quota (the server refuses it as well).
+const SCHEDULE_BUSY_STATUSES = new Set(["running", "recovering", "waiting", "paused", "quota_wait", "deleting"]);
 
 /** Why scheduling cannot be used for `client`, or null when it can. */
 function scheduleUnavailableReason(
@@ -208,7 +217,7 @@ function computeRunAction(
 
 function formatSyncEventSummary(ev: SyncEventRow): string | null {
 	if (ev.type === "workflow.status_changed" && typeof ev.payload.to === "string") {
-		return `Workflow status → ${ev.payload.to}`;
+		return `Workflow status → ${workflowStatusLabel(ev.payload.to)}`;
 	}
 	if (ev.type === "step.status_changed" && typeof ev.payload.to === "string") {
 		return `${String(ev.payload.step_key ?? "step")} → ${ev.payload.to}`;
@@ -258,6 +267,10 @@ function describeRunState({
 	}
 	if (status === "recovering") {
 		return { tone: "warn", message: "A step failed for good — a Failure recovery agent is fixing the plan on the client." };
+	}
+	// Held for quota on the client: active, not running. It resumes by itself once the quota allows.
+	if (status === "quota_wait") {
+		return { tone: "info", message: "Waiting for quota on the client — it resumes by itself once the quota allows." };
 	}
 	if (status === "running" || status === "waiting") {
 		return { tone: "success", message: `Running on the client — status ${status}.` };
@@ -327,6 +340,13 @@ export function RemoteWorkflowsPanel({
 	const [createContext, setCreateContext] = useState("");
 	const [errors, setErrors] = useState<FieldError[]>([]);
 	const [notice, setNotice] = useState<string | null>(null);
+	// The quota recheck sent for one workflow (contract row S8): its remote id and command id, the send in progress, a send error.
+	const [recheck, setRecheck] = useState<{ remoteId: string; commandId: string } | null>(null);
+	const [recheckSending, setRecheckSending] = useState(false);
+	// A send error belongs to the workflow it was sent for, so another selection does not show it.
+	const [recheckError, setRecheckError] = useState<{ remoteId: string; message: string } | null>(null);
+	// The last answer the lists showed for the recheck, kept once newer commands push it out of them.
+	const [recheckSeen, setRecheckSeen] = useState<SyncCommand | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [view, setView] = useState<"canvas" | "list">("canvas");
 	const [contextDraft, setContextDraft] = useState("");
@@ -352,6 +372,25 @@ export function RemoteWorkflowsPanel({
 	const steps = detail?.steps ?? [];
 	const pendingCommands = detail?.pending_commands ?? [];
 	const selectedClient = activeClients.find((c) => c.id === selected?.client_id) ?? null;
+	// The recheck of the selected workflow: found once the detail lists it (queued, or among the recent commands).
+	const recheckSentHere = recheck != null && selected != null && recheck.remoteId === selected.id;
+	const recheckListed = recheckSentHere
+		? ([...(detail?.recent_commands ?? []), ...pendingCommands].find((c) => c.id === recheck.commandId) ?? null)
+		: null;
+	// Once the lists no longer show it, the last answer stays. A command that was still queued has no answer to show:
+	// it has left the queue, so it is not pending any more.
+	const recheckLastSeen = recheckSentHere && recheckSeen?.id === recheck.commandId ? recheckSeen : null;
+	const recheckShown = recheckListed ?? (recheckLastSeen && !["pending", "delivered"].includes(recheckLastSeen.status) ? recheckLastSeen : null);
+	// Sent, and neither listed nor seen yet: pending.
+	const recheckOutcome = quotaRecheckOutcome(recheckShown, Date.now(), recheckSentHere && recheckListed == null && recheckLastSeen == null);
+	const recheckErrorHere = recheckError && selected && recheckError.remoteId === selected.id ? recheckError.message : null;
+	useEffect(() => {
+		if (recheckListed) setRecheckSeen(recheckListed);
+	}, [recheckListed]);
+	// The button shows only when the hub advertises the command and the user may execute the workflow.
+	const recheckAvailable = selected != null && quotaRecheckAvailable(selectedClient?.capabilities?.commands, permissions.execute);
+	// One recheck at a time: while one is being sent or is queued and unanswered, no second one is sent.
+	const recheckBlocked = quotaRecheckInFlight(pendingCommands, recheckSending) || recheckOutcome?.kind === "pending";
 	const { data: reportedDetail, error: reportedDetailErr } = useApi<WorkflowDetailResponse>(
 		selected?.local_id ? `/api/workflows/${encodeURIComponent(selected.local_id)}` : null,
 		POLL_MS,
@@ -373,7 +412,7 @@ export function RemoteWorkflowsPanel({
 	const selectedScheduleReason =
 		scheduleUnavailableReason(selectedClient, permissions) ??
 		(selected && SCHEDULE_BUSY_STATUSES.has(selected.status ?? "")
-			? `this workflow is ${selected.status}; its schedule can be changed once the run is over.`
+			? `this workflow is ${workflowStatusLabel(selected.status)}; its schedule can be changed once the run is over.`
 			: null);
 	const tcpDirty = selected != null && !sameTcpSelections(tcpDraft, selected.tcp_selections ?? []);
 	const rciDirty = selected != null && !sameResourceSelections(rciDraft, selected.resource_selections ?? []);
@@ -533,6 +572,30 @@ export function RemoteWorkflowsPanel({
 	);
 
 	/** Queue a command. Resolves to whether the server took it; when not, `errors` says why. */
+	// Ask the client to recheck the selected workflow's quota wait now. A send that is refused (409, 403) shows its reason.
+	const sendRecheck = useCallback(async () => {
+		if (!selected || recheckBlocked) return;
+		setRecheckSending(true);
+		setRecheckError(null);
+		try {
+			const res = await enqueueRemoteCommand(selected.id, { type: QUOTA_RECHECK_COMMAND, payload: {} });
+			if (!res.ok) {
+				setRecheckError({ remoteId: selected.id, message: res.errors[0]?.message ?? "The recheck was refused." });
+				return;
+			}
+			setRecheck({ remoteId: selected.id, commandId: res.command.id });
+			onRefresh();
+		} finally {
+			setRecheckSending(false);
+		}
+	}, [selected, recheckBlocked, onRefresh]);
+
+	// No quota wait is left to recheck (no_quota_wait): the workflow has changed, so the detail is loaded again, once.
+	const noWaitCommandId = recheckOutcome?.kind === "no_quota_wait" ? (recheck?.commandId ?? null) : null;
+	useEffect(() => {
+		if (noWaitCommandId) onRefresh();
+	}, [noWaitCommandId]);
+
 	const runCommand = useCallback(
 		async (type: string, payload: Record<string, unknown> = {}): Promise<boolean> => {
 			if (!selected) return false;
@@ -1089,7 +1152,7 @@ export function RemoteWorkflowsPanel({
 									{pendingRunCommand
 										? "Run queued…"
 										: isRunningOnClient
-											? "Running…"
+											? runInFlightLabel(selected?.status)
 											: `${runLabels[runAction]}${selectedStepKeys.size > 0 ? ` (${selectedStepKeys.size})` : ""}`}
 								</button>
 							) : null}
@@ -1115,6 +1178,31 @@ export function RemoteWorkflowsPanel({
 							) : null}
 						</div>
 					</header>
+
+					<QuotaWaitPanel wait={selected.quotaWait}>
+						{recheckAvailable ? (
+							<button
+								type="button"
+								className="btn btn--sm"
+								disabled={recheckBlocked}
+								title={recheckBlocked ? "A recheck is already queued for this workflow" : "Ask the client to check the quota now"}
+								onClick={() => void sendRecheck()}
+							>
+								{recheckSending ? "Sending…" : "Recheck now"}
+							</button>
+						) : null}
+					</QuotaWaitPanel>
+					{/* Outside the panel: the answer stays visible after the wait clears and the panel goes. */}
+					{recheckOutcome || recheckErrorHere ? (
+						<div className="quota-wait__status">
+							{recheckOutcome ? (
+								<span className="quota-wait__outcome" role="status">
+									{recheckOutcome.text}
+								</span>
+							) : null}
+							{recheckErrorHere ? <span className="err">{recheckErrorHere}</span> : null}
+						</div>
+					) : null}
 
 					{runState ? (
 						<div className={`sync-run-banner sync-run-banner--${runState.tone}`} role="status">

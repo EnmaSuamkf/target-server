@@ -299,10 +299,11 @@ test("PUT schedule creates a series, then updates it in place; DELETE cancels it
 	assert.equal(delNone.body.error, "schedule_not_found");
 });
 
-test("PUT schedule is 409 while the remote workflow is running, waiting or paused", async () => {
+test("PUT schedule is 409 while the remote workflow is running, waiting, paused or held for quota", async () => {
 	const created = await createRemote(orgA.cookie, { client_id: orgA.hub.id, name: "Busy one" });
 	const rid = created.body.remote_workflow.id;
-	for (const status of ["running", "waiting", "paused"]) {
+	assert.equal(created.body.remote_workflow.quotaWait, null, "a new remote workflow has no quota wait");
+	for (const status of ["running", "waiting", "paused", "quota_wait"]) {
 		await postStatus(orgA.hub, rid, status);
 		const res = await call(`/api/sync/remote-workflows/${rid}/schedule`, json("PUT", DAILY, orgA.cookie));
 		assert.equal(res.status, 409, status);

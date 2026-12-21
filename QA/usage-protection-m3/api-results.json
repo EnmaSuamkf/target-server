@@ -1,0 +1,376 @@
+{
+  "runId": "mxx31sunb49c",
+  "startedAt": "2026-12-21T09:38:53.903Z",
+  "finishedAt": "2026-12-21T09:50:38.836Z",
+  "server": "http://127.0.0.1:8990",
+  "hub": "http://127.0.0.1:8993",
+  "summary": {
+    "planned": 28,
+    "passed": 28,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "id": "C1.1",
+      "title": "ingest: a wait starts; the workflow shows quota_wait and every quotaWait field of S6",
+      "ok": true,
+      "detail": "status quota_wait; quotaWait has runner, model, stepId, operation, reason, threshold, windows, times, checks and pausedByOperator"
+    },
+    {
+      "id": "C1.2",
+      "title": "ingest: an updated wait replaces the first one in the workflow object",
+      "ok": true,
+      "detail": "checks 2, 96% used"
+    },
+    {
+      "id": "C1.3",
+      "title": "ingest: a cleared wait leaves quotaWait null, and the status follows the next status event",
+      "ok": true,
+      "detail": "quotaWait null; status running"
+    },
+    {
+      "id": "C1.4",
+      "title": "a plan with quota_wait alone gives the status and the wait, with no events",
+      "ok": true,
+      "detail": "a plan with quota_wait alone: status and quotaWait"
+    },
+    {
+      "id": "C1.5",
+      "title": "a later plan with quota_wait null clears the wait",
+      "ok": true,
+      "detail": "the later plan with null clears it"
+    },
+    {
+      "id": "C1.6",
+      "title": "the list and the detail show the same quotaWait",
+      "ok": true,
+      "detail": "list and detail carry the same quotaWait"
+    },
+    {
+      "id": "C2.1",
+      "title": "quota_wait is listed with its status, kept by the identity filter, and counted by the workflows KPI",
+      "ok": true,
+      "detail": "listed with quota_wait; kept by the identity filter; the workflows KPI counts the 3 workflows of the filtered list"
+    },
+    {
+      "id": "C2.2",
+      "title": "a schedule change on a quota_wait remote workflow answers 409 remote_workflow_busy, as a running one does",
+      "ok": true,
+      "detail": "quota_wait: 409 remote_workflow_busy (status quota_wait); running control: 409 as well"
+    },
+    {
+      "id": "C2.3",
+      "title": "a failed milestone whose workflow waits for quota reads running in the Targets read model",
+      "ok": true,
+      "detail": "the failed milestone with a quota_wait workflow reads running"
+    },
+    {
+      "id": "C2.4",
+      "title": "a failed milestone whose workflow failed still reads failed",
+      "ok": true,
+      "detail": "the failed milestone with a failed workflow stays failed"
+    },
+    {
+      "id": "C3.1",
+      "title": "a user without client.workflows.execute is refused the recheck with 403, and nothing is queued",
+      "ok": true,
+      "detail": "403 forbidden for client.workflows.execute; nothing queued"
+    },
+    {
+      "id": "C3.2",
+      "title": "a hub without workflow.quota_recheck in its capabilities is refused with 409 capability_unsupported, and nothing is queued",
+      "ok": true,
+      "detail": "409 capability_unsupported (required.command); nothing queued"
+    },
+    {
+      "id": "C3.3",
+      "title": "an admin's recheck is queued (201, pending) on a hub that advertises it",
+      "ok": true,
+      "detail": "201, pending, listed in the pending commands"
+    },
+    {
+      "id": "C6.1",
+      "title": "the throwaway hub is a sync client that advertises workflow.quota_recheck",
+      "ok": true,
+      "detail": "the hub is sync client ad683484-e5ca-4192-ad04-23e67f326250 and advertises workflow.quota_recheck"
+    },
+    {
+      "id": "C6.2",
+      "title": "a QA- workflow started with simulated 95% five-hour usage shows quota_wait on the server within 30 s of the start ack, with its runner, window, threshold and next check",
+      "ok": true,
+      "detail": "quota_wait 12025 ms after the start ack; claude; five_hour 95%; threshold 90; next check 2026-12-21T10:40:57.272Z"
+    },
+    {
+      "id": "C6.3",
+      "title": "the hub and the server agree on the wait's reason, nextCheckAt and checks",
+      "ok": true,
+      "detail": "reason, nextCheckAt and checks agree (checks 1)"
+    },
+    {
+      "id": "C6.4",
+      "title": "the dashboard's workflow view shows the same wait as the remote view",
+      "ok": true,
+      "detail": "the workflow view and the remote view show the same wait"
+    },
+    {
+      "id": "C7.1",
+      "title": "a recheck while usage is still over is acked resumed: false, with the hub's wait",
+      "ok": true,
+      "detail": "acked: resumed false; the hub's wait with checks 2"
+    },
+    {
+      "id": "C7.2",
+      "title": "the server shows the new checks count and a newer last check",
+      "ok": true,
+      "detail": "checks 1 -> 2; last check 2026-12-21T09:41:57.276Z"
+    },
+    {
+      "id": "C7.3",
+      "title": "the recheck launches nothing on the hub while usage is over",
+      "ok": true,
+      "detail": "0 launches while usage is over"
+    },
+    {
+      "id": "C8.1",
+      "title": "after usage is renewed, the server's recheck and the hub's own tick launch the deferred step exactly once",
+      "ok": true,
+      "detail": "the step launched once; the server recheck was answered by its own command (d2967279-651e-4806-8e2a-5af3426743d6)"
+    },
+    {
+      "id": "C8.2",
+      "title": "the workflow completes on the hub and on the server",
+      "ok": true,
+      "detail": "completed on the hub and on the server"
+    },
+    {
+      "id": "C8.3",
+      "title": "the server clears the wait (quotaWait null) and shows the final status",
+      "ok": true,
+      "detail": "quotaWait null; status completed"
+    },
+    {
+      "id": "C9.1",
+      "title": "a pause from the server pauses the run on the hub with pausedByOperator, and the server shows it",
+      "ok": true,
+      "detail": "paused on the hub and on the server, with pausedByOperator"
+    },
+    {
+      "id": "C9.2",
+      "title": "after renewal nothing is launched while the workflow is paused",
+      "ok": true,
+      "detail": "0 launches while paused, after the usage is renewed"
+    },
+    {
+      "id": "C9.3",
+      "title": "resume from the server runs the step once, and the server clears the wait",
+      "ok": true,
+      "detail": "the step ran once after the resume; the server cleared the wait"
+    },
+    {
+      "id": "C10.1",
+      "title": "the Target's milestone reads running (not failed) on the server during the wait",
+      "ok": true,
+      "detail": "the milestone reads running during the wait, never failed"
+    },
+    {
+      "id": "C10.2",
+      "title": "after the resume the Target's milestone reads done on the server",
+      "ok": true,
+      "detail": "the milestone reads done after the resume"
+    }
+  ],
+  "measures": {
+    "launches": {
+      "W6AfterRecheckWhileOver": 0,
+      "W6": 1,
+      "W9WhilePaused": 0,
+      "W9": 1
+    },
+    "timingsMs": {
+      "waitShownAfterStartAck": 12025
+    }
+  },
+  "created": [
+    {
+      "what": "sync client (fixture)",
+      "name": "QA-client-A-mxx31sunb49c",
+      "id": "e7c16a07-b9dc-4c30-9d77-7d517c44c87c"
+    },
+    {
+      "what": "sync client (fixture)",
+      "name": "QA-client-B-mxx31sunb49c",
+      "id": "40b4f15e-b24f-47a4-9722-2f32c03e767b"
+    },
+    {
+      "what": "remote workflow (fixture)",
+      "name": "QA-remote-a-mxx31sunb49c",
+      "id": "a07b04f8-bc1a-41c5-8e9c-6705e4f34513",
+      "clientId": "e7c16a07-b9dc-4c30-9d77-7d517c44c87c"
+    },
+    {
+      "what": "remote workflow (fixture)",
+      "name": "QA-remote-b-mxx31sunb49c",
+      "id": "4384c331-920b-4857-9d7d-1737746d3b6e",
+      "clientId": "40b4f15e-b24f-47a4-9722-2f32c03e767b"
+    },
+    {
+      "what": "role (fixture)",
+      "name": "QA-viewer-mxx31sunb49c",
+      "id": "179d0573-422c-41c4-aff5-29a334783223"
+    },
+    {
+      "what": "user (fixture)",
+      "name": "***@***",
+      "id": "1b739832-56ad-404d-ab22-aacf525f09e3"
+    },
+    {
+      "what": "remote workflow (hub)",
+      "name": "QA-W6-mxx31sunb49c",
+      "id": "e222687f-c608-419b-9e39-0b725d70336a"
+    },
+    {
+      "what": "hub workflow",
+      "name": "QA-W6-mxx31sunb49c",
+      "id": "b8ed2898-5b34-4262-b81f-376d39770ff6"
+    },
+    {
+      "what": "remote workflow (hub)",
+      "name": "QA-W9-mxx31sunb49c",
+      "id": "18b500c2-17d3-4314-a6c5-4357d38721c6"
+    },
+    {
+      "what": "hub workflow",
+      "name": "QA-W9-mxx31sunb49c",
+      "id": "e39abbfe-cdc1-487a-a388-930a568c3707"
+    },
+    {
+      "what": "target (hub)",
+      "name": "QA-T-C10-mxx31sunb49c",
+      "id": "804204a6-a8d8-4325-a8e2-cbc4e9fc67af"
+    },
+    {
+      "what": "remote workflow (hub)",
+      "name": "QA-W10-mxx31sunb49c",
+      "id": "d7d5e109-2884-4576-84ba-f3d61b0f43ea"
+    },
+    {
+      "what": "hub workflow",
+      "name": "QA-W10-mxx31sunb49c",
+      "id": "58ce22f7-291e-4724-9ea9-bd3eb4978d20"
+    }
+  ],
+  "linking": {
+    "report": {
+      "before": {
+        "enabled": true,
+        "url": "http://127.0.0.1:8990/ingest",
+        "tokenConfigured": true,
+        "intervalMs": 1000,
+        "includeConversations": "digest",
+        "updatedAt": "2026-12-21T09:28:50.984Z",
+        "envConfigured": false
+      },
+      "during": {
+        "enabled": true,
+        "url": "http://127.0.0.1:8990/ingest",
+        "tokenConfigured": true,
+        "intervalMs": 1000,
+        "includeConversations": "digest",
+        "updatedAt": "2026-12-21T09:39:57.269Z",
+        "envConfigured": false
+      },
+      "url": "http://127.0.0.1:8990/ingest"
+    },
+    "sync": {
+      "clientId": "ad683484-e5ca-4192-ad04-23e67f326250",
+      "reusedToken": true,
+      "commands": [
+        "workflow.create",
+        "workflow.create_with_steps",
+        "workflow.apply_template",
+        "workflow.delete",
+        "workflow.rename",
+        "workflow.set_context",
+        "workflow.start",
+        "workflow.pause",
+        "workflow.resume",
+        "workflow.quota_recheck",
+        "workflow.restart",
+        "workflow.set_selection",
+        "workflow.set_status",
+        "step.add",
+        "step.edit",
+        "step.remove",
+        "step.move",
+        "step.run",
+        "step.abort",
+        "step.continue",
+        "step.set_status",
+        "workflow.set_schedule",
+        "workflow.cancel_schedule",
+        "tcp-tool.upsert",
+        "tcp-tool.delete",
+        "resource-set.upsert",
+        "resource-set.delete"
+      ]
+    },
+    "quotaSettings": {
+      "before": null,
+      "during": null
+    }
+  },
+  "simulation": {
+    "removedBefore": true,
+    "removedAfter": true
+  },
+  "cleanup": {
+    "remotes": [
+      {
+        "name": "QA-W6-mxx31sunb49c",
+        "delete": 200,
+        "removed": true
+      },
+      {
+        "name": "QA-W9-mxx31sunb49c",
+        "delete": 200,
+        "removed": true
+      },
+      {
+        "name": "QA-W10-mxx31sunb49c",
+        "delete": 200,
+        "removed": true
+      },
+      {
+        "name": "QA-remote-a-mxx31sunb49c",
+        "delete": 200,
+        "removed": true,
+        "acked": 3
+      },
+      {
+        "name": "QA-remote-b-mxx31sunb49c",
+        "delete": 200,
+        "removed": true,
+        "acked": 2
+      }
+    ],
+    "hubTargets": [
+      {
+        "name": "QA-T-C10-mxx31sunb49c",
+        "delete": 200
+      }
+    ],
+    "fixtureTarget": {
+      "id": "QA-T-fixture-mxx31sunb49c",
+      "removed": true
+    },
+    "residue": [
+      "the fixture events (ingest), the sync events and the two fixture sync clients stay in the throwaway database: the server has no delete route for them, and a fresh database discards them",
+      "the hub's reporting and remote sync settings stay pointing at the server, for the browser cases"
+    ],
+    "viewer": {
+      "user": 204,
+      "role": 204
+    }
+  },
+  "notes": []
+}

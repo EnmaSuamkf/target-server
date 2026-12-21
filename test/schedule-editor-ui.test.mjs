@@ -202,8 +202,8 @@ test("scheduling is disabled with an explanation for missing permission, capabil
 	assert.match(source, /capabilities\?\.commands\?\.includes\(SCHEDULE_COMMAND\)/);
 	assert.match(source, /does not support scheduled workflows yet/);
 	assert.match(source, /client\.workflows\.execute and client\.workflows\.manage/);
-	// `recovering` (Failure recovery) is a run in progress too; the server refuses it the same way.
-	assert.match(source, /SCHEDULE_BUSY_STATUSES = new Set\(\["running", "recovering", "waiting", "paused", "deleting"\]\)/);
+	// `recovering` (Failure recovery) is a run in progress too, and so is `quota_wait` (held for quota); the server refuses both the same way.
+	assert.match(source, /SCHEDULE_BUSY_STATUSES = new Set\(\["running", "recovering", "waiting", "paused", "quota_wait", "deleting"\]\)/);
 	assert.match(source, /its schedule can be changed once the run is over/);
 	assert.match(source, /disabledReason=\{selectedScheduleReason\}/);
 });

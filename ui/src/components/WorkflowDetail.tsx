@@ -5,6 +5,7 @@ import { recoveryModelLabel } from "../lib/recovery.ts";
 import { sessionTotals, standaloneSessionStep } from "../lib/standalone.ts";
 import { AgentBadge, SandboxBadge, StatusBadge } from "./Badges.tsx";
 import { EventFeed } from "./EventFeed.tsx";
+import { QuotaWaitPanel } from "./QuotaWaitPanel.tsx";
 import { StandaloneMark } from "./Standalone.tsx";
 import { StepCanvas } from "./StepCanvas.tsx";
 import { TargetCrumb } from "./TargetLink.tsx";
@@ -81,6 +82,8 @@ export function WorkflowDetail({ detail, error, onClose, embedded = false, onOpe
 					</button>
 				)}
 			</div>
+
+			<QuotaWaitPanel wait={w.quotaWait} />
 
 			<div className="wf-view-switch">
 				<button

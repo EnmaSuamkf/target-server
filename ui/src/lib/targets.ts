@@ -3,7 +3,7 @@
  * what the KPI row adds up to. Kept out of the components so node:test can load them
  * without a DOM.
  */
-import type { TargetMilestone, TargetMilestoneState, TargetRelease, TargetRow } from "../api/types.ts";
+import type { TargetMilestone, TargetMilestoneState, TargetMilestoneStatus, TargetRelease, TargetRow } from "../api/types.ts";
 
 export type TargetFilter = "all" | "active" | "paused" | "achieved";
 
@@ -54,6 +54,19 @@ export function targetTotals(targets: TargetRow[]): {
 		milestones: progress.reduce((n, p) => n + p.total, 0),
 		estCost: priced.length > 0 ? priced.reduce((n, cost) => n + cost, 0) : null,
 	};
+}
+
+/** Whether one of a milestone's workflows is held for quota (its status is `quota_wait`). */
+export function milestoneWaitsForQuota(workflows: readonly { status: string | null }[]): boolean {
+	return workflows.some((w) => w.status === "quota_wait");
+}
+
+/**
+ * The status a milestone is shown with. A failed milestone whose workflow waits for quota is
+ * never shown as failed: it reads `running`, as the hub counts it (the workflow resumes by itself).
+ */
+export function milestoneLook(status: TargetMilestoneStatus, workflows: readonly { status: string | null }[]): TargetMilestoneStatus {
+	return status === "failed" && milestoneWaitsForQuota(workflows) ? "running" : status;
 }
 
 /** The milestones' releases, newest first; one without a date goes last. */
