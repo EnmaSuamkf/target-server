@@ -66,6 +66,27 @@ The hub reports the wait in two ways, and the server reads both:
 The statuses of a local workflow come from `workflow.status_changed` events and from the
 plan, as before. A remote workflow's stored status is described in the next section.
 
+## The runners and their windows
+
+A wait comes from one of three runners, and the server shows the runner as the hub sent
+it: `claude`, `codex` or `copilot`. Each window in `blockingWindows` keeps the `kind` the
+hub names, and the dashboard shows that kind in words:
+
+- `five_hour` reads **5-hour** and `weekly` reads **Weekly** (claude and codex);
+- `premium_requests` reads **Premium requests**: the monthly allowance of premium requests
+  of a GitHub Copilot account (the hub reports it as monthly, with no window length);
+- `ai_credits` reads **AI credits**: the monthly AI-credits allowance of a Copilot account;
+- a kind the hub does not name is shown as it was sent.
+
+A Copilot window is never shown as a five-hour or a weekly window. The windows of a
+copilot wait are the ones the hub reported with it; the server does not compute them.
+
+An `invalid_reset` wait is a copilot wait whose reset time the hub could not read: its
+window has `resetsAt: null` (**reset time unknown** on the panel), and its `nextCheckAt`
+is bounded by the hub, so the panel shows a next check like any other wait. It reads as a waiting
+workflow, with its next check, like any other wait. It does not fail the workflow or its
+milestone.
+
 ## How `quotaWait` is derived
 
 The server derives `quotaWait` for every workflow object it returns: the workflow
@@ -103,40 +124,61 @@ parsed in full.
 A milestone whose workflow is in `quota_wait` is never shown as failed. The hub counts
 `quota_wait` as running (`deriveMilestoneStatus`), so a failed milestone whose workflow
 waits for quota reads `running` in the Targets read model (`guardQuotaWaits` in
-`db.mjs`). The Target detail shows a **waiting for quota** hint on that milestone
-(`ui/src/components/TargetDetail.tsx`). The Target list carries only the milestone
-statuses, so the hint is in the Target detail.
+`db.mjs`). The Target detail shows a **waiting for quota** hint in that milestone's
+header, after its status badge (`ui/src/components/TargetDetail.tsx`), and the milestone
+reads active (`running`), never failed. The hint and the active look come from the
+workflow's status `quota_wait`, so a copilot wait is shown the same way as a claude or
+codex one. The Target list carries only the milestone statuses, so the hint is in the
+Target detail.
 
 ## The dashboard panel
 
 On the workflow view, and on the selected remote workflow, a **Quota wait** panel is
-shown while `quotaWait` is set (`ui/src/components/QuotaWaitPanel.tsx`). It lists:
+shown while `quotaWait` is set (`ui/src/components/QuotaWaitPanel.tsx`). The panel is the
+same for every runner. It lists:
 
-- Runner, Model and Reason;
-- Usage: each blocking window with its kind (5-hour or Weekly), its scope when the
-  hub names one, its percentage used, and its reset time in the browser's local time;
+- Runner (`copilot` for a Copilot wait), Model and Reason (for example
+  `premium_requests 96% used`, or `invalid_reset`, as the hub sent them);
+- Usage: each blocking window with its kind in words (see
+  [The runners and their windows](#the-runners-and-their-windows)), its scope when the hub
+  names one, its percentage used, and its reset time in the browser's local time, or
+  **reset time unknown** when the hub sent none;
 - Threshold, Since, Last check;
 - Next check: the local time, and a relative time that counts from now (`in 2m 05s`,
   `2m 05s ago`) and updates every second without a reload;
 - Checks, and a **Paused by operator** badge when the operator paused the wait.
 
-The panel disappears when a refresh says `quotaWait` is `null`. The pure rules are in
-`ui/src/lib/quotaWait.ts` and are tested in `test/quota-wait-ui.test.mjs`.
+The panel disappears when a refresh says `quotaWait` is `null`: the views refresh every
+4 seconds (the Targets tab every 16), so a resumed workflow loses its panel and its
+**Quota wait** badge on the next refresh. The pure rules are in `ui/src/lib/quotaWait.ts`
+and are tested in `test/quota-wait-ui.test.mjs`, `test/quota-wait-copilot-ui.test.mjs`
+and `test/quota-wait-copilot-read-model.test.mjs`.
 
 ## The Recheck control
 
-The panel's **Recheck now** button sends the command `workflow.quota_recheck` through
-the command route the server already has, `POST /api/sync/remote-workflows/:id/commands`
-(see [Quota recheck](remote-sync.md#quota-recheck) in the remote sync document). The
-button is shown only when the selected client's `capabilities.commands` lists
-`workflow.quota_recheck` and the user has `client.workflows.execute`.
+The panel's **Recheck now** button sends the command `workflow.quota_recheck` to the same
+endpoint, and for the same remote workflow, as `workflow.resume`:
+`POST /api/sync/remote-workflows/:id/commands`, with the same payload, `step_keys` (the
+steps the run selection holds). The hub's recheck runs no steps, and the server does not
+save the selection for a recheck (see [Quota recheck](remote-sync.md#quota-recheck) in the
+remote sync document).
 
+- The button is shown only when the selected client's `capabilities.commands` lists
+  `workflow.quota_recheck` and the user has `client.workflows.execute`. It does not depend
+  on the wait's runner: a copilot wait gets it too. A hub that does not advertise the
+  command gets no button.
 - While the recheck is queued, the button reads "Recheck sent — waiting for the client…".
-- The hub's answer is then shown: "Resumed", or "Still waiting · next check in …"
-  from the wait the hub returns. The answer comes from the command's stored result,
-  read on the remote workflow's detail.
-- When the hub answers `no_quota_wait`, the panel says the wait has already cleared and
-  loads the detail once.
+- The hub's answer is then shown, read from the command's stored result:
+  - `resumed: true`: **Resumed**;
+  - `resumed: false` with the wait: **Still waiting · next check in 10m 00s**, the new
+    next check of the wait the hub returns, counted from now (or **Still waiting** when the
+    hub sends no next check);
+  - `no_quota_wait`: "No quota wait to recheck — it has already cleared.", and the detail
+    is loaded again once;
+  - an error: "Recheck failed: …" with the hub's message, or "Recheck failed." without one;
+  - an ack with neither a result nor an error: "Recheck applied on the client.".
+- A send the server refuses (`409` for a hub without the command, `403` without the
+  permission) shows the reason beside the panel, and nothing is queued.
 - The answer is shown beside the panel, not inside it, so it stays visible after the wait
   clears and the panel goes. A recheck that newer commands have pushed out of the lists
   keeps its last answer; one that was still queued then has no answer and is not pending.
@@ -156,6 +198,15 @@ trivial step, so the count is how many times that step was launched. The expecte
 counts are 0 while usage is over, and 1 after the resume or the renewed recheck.
 `QA/usage-protection-m3/api-cases.mjs` documents the measure in its header and writes the
 counts to `api-results.json`.
+
+The Copilot cases (milestone 5) are in `QA/usage-protection-m5/api-cases.mjs`: C1 (the
+sync of a copilot wait and of a plan's copilot wait), C4 (a recheck over the threshold
+launches nothing; after the renewal exactly one launch) and C5 (an `invalid_reset` wait
+shown as waiting, with no false milestone failure). They run against the throwaway server
+through its API, and a fixture hub stands in for the copilot agent: no Copilot run is
+started, because a real run would use a real account. The same measure counts the
+launches, and the C4 launch is the one the fixture reports. The hub's own launch-once logic
+is covered on the real hub by the M3 script (C8).
 
 ## What the server does not do
 

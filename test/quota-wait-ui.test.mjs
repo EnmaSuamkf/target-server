@@ -300,7 +300,9 @@ test("the remote panel: the button, its blocking, the send, the refresh on no_qu
 	assert.match(remote, /const recheckAvailable = selected != null && quotaRecheckAvailable\(selectedClient\?\.capabilities\?\.commands, permissions\.execute\);/);
 	assert.match(remote, /disabled=\{recheckBlocked\}/);
 	assert.match(remote, /\{recheckSending \? "Sending…" : "Recheck now"\}/);
-	assert.match(remote, /enqueueRemoteCommand\(selected\.id, \{ type: QUOTA_RECHECK_COMMAND, payload: \{\} \}\)/);
+	// The recheck is addressed and sent like workflow.resume: the same endpoint, and the same payload (step_keys).
+	assert.match(remote, /enqueueRemoteCommand\(selected\.id, \{ type: QUOTA_RECHECK_COMMAND, payload: runPayload\(\) \}\)/);
+	assert.match(remote, /runCommand\(`workflow\.\$\{runAction\}`, runPayload\(\)\)/);
 	assert.match(remote, /const recheckBlocked = quotaRecheckInFlight\(pendingCommands, recheckSending\) \|\| recheckOutcome\?\.kind === "pending";/);
 	assert.match(remote, /const noWaitCommandId = recheckOutcome\?\.kind === "no_quota_wait"/);
 	assert.match(remote, /if \(noWaitCommandId\) onRefresh\(\);/);

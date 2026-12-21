@@ -572,13 +572,15 @@ export function RemoteWorkflowsPanel({
 	);
 
 	/** Queue a command. Resolves to whether the server took it; when not, `errors` says why. */
-	// Ask the client to recheck the selected workflow's quota wait now. A send that is refused (409, 403) shows its reason.
+	// Ask the client to recheck the selected workflow's quota wait now. The same addressing and payload as
+	// workflow.resume (contract row S3): the remote workflow's commands endpoint, with its step_keys. A send that
+	// is refused (409, 403) shows its reason.
 	const sendRecheck = useCallback(async () => {
 		if (!selected || recheckBlocked) return;
 		setRecheckSending(true);
 		setRecheckError(null);
 		try {
-			const res = await enqueueRemoteCommand(selected.id, { type: QUOTA_RECHECK_COMMAND, payload: {} });
+			const res = await enqueueRemoteCommand(selected.id, { type: QUOTA_RECHECK_COMMAND, payload: runPayload() });
 			if (!res.ok) {
 				setRecheckError({ remoteId: selected.id, message: res.errors[0]?.message ?? "The recheck was refused." });
 				return;
@@ -588,7 +590,7 @@ export function RemoteWorkflowsPanel({
 		} finally {
 			setRecheckSending(false);
 		}
-	}, [selected, recheckBlocked, onRefresh]);
+	}, [selected, recheckBlocked, runPayload, onRefresh]);
 
 	// No quota wait is left to recheck (no_quota_wait): the workflow has changed, so the detail is loaded again, once.
 	const noWaitCommandId = recheckOutcome?.kind === "no_quota_wait" ? (recheck?.commandId ?? null) : null;
