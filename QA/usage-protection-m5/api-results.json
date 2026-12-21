@@ -1,0 +1,150 @@
+{
+  "runId": "mxxthf0xa5ee",
+  "startedAt": "2026-12-21T21:58:52.498Z",
+  "finishedAt": "2026-12-21T21:58:54.233Z",
+  "server": "http://127.0.0.1:8990",
+  "hub": "http://127.0.0.1:8993",
+  "summary": {
+    "planned": 9,
+    "passed": 9,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "id": "C1.1",
+      "title": "sync: a copilot wait starts; the workflow shows quota_wait and every field of the wait the hub sent",
+      "ok": true,
+      "detail": "status quota_wait; runner copilot; premium_requests 96% of threshold 90; checks 1; next check 2026-12-21T22:08:52.729Z"
+    },
+    {
+      "id": "C1.2",
+      "title": "sync: an updated copilot wait (ai_credits, checks 2) replaces the first one in the workflow object",
+      "ok": true,
+      "detail": "checks 2; ai_credits 92%; the first wait is replaced"
+    },
+    {
+      "id": "C1.3",
+      "title": "sync: a cleared copilot wait (resumed) leaves quotaWait null, and the next status event sets running",
+      "ok": true,
+      "detail": "quotaWait null; status running"
+    },
+    {
+      "id": "C1.4",
+      "title": "sync: a plan with a copilot quota_wait gives the status and the same wait; a later plan with null clears it",
+      "ok": true,
+      "detail": "a plan with a copilot quota_wait sets the wait; a later plan with null clears it"
+    },
+    {
+      "id": "C1.5",
+      "title": "no secret appears in any answer the copilot reads gave",
+      "ok": true,
+      "detail": "5 copilot answers checked: no secret"
+    },
+    {
+      "id": "C4.1",
+      "title": "still over the threshold: the recheck is queued with the resume payload, acked resumed false with the copilot wait, and nothing is launched",
+      "ok": true,
+      "detail": "queued with step_keys; acked resumed false with the copilot wait (checks 2); no run command queued; 0 launches"
+    },
+    {
+      "id": "C4.2",
+      "title": "after renewal: the recheck is acked resumed true, the wait clears, and exactly one launch is counted",
+      "ok": true,
+      "detail": "resumed true; the copilot wait cleared; exactly 1 launch; completed"
+    },
+    {
+      "id": "C5.1",
+      "title": "invalid_reset: shown as waiting with its bounded next check, its window kind as sent, and no reset time",
+      "ok": true,
+      "detail": "waiting; reason invalid_reset; premium_requests with no reset time; next check 10.999983333333333 min after the last"
+    },
+    {
+      "id": "C5.2",
+      "title": "no false milestone failure: a failed milestone whose workflow waits for quota reads running; a failed workflow's milestone stays failed",
+      "ok": true,
+      "detail": "the waiting milestone reads running; the failed one stays failed"
+    }
+  ],
+  "measures": {
+    "launches": {
+      "C4WhileOver": 0,
+      "C4AfterRenewal": 1
+    },
+    "timingsMs": {}
+  },
+  "created": [
+    {
+      "what": "sync client (fixture)",
+      "name": "QA-client-C4-mxxthf0xa5ee",
+      "id": "ec69944c-f97c-4301-a347-6c69112b3ad8"
+    },
+    {
+      "what": "remote workflow (fixture)",
+      "name": "QA-C4-copilot-mxxthf0xa5ee",
+      "id": "c6eb4a62-c3e8-4d2f-9fc9-4e699b4e937a",
+      "clientId": "ec69944c-f97c-4301-a347-6c69112b3ad8"
+    }
+  ],
+  "linking": {
+    "hub": {
+      "url": "http://127.0.0.1:8993",
+      "settingsStatus": 200
+    }
+  },
+  "cleanup": {
+    "before": {
+      "when": "before",
+      "remotes": [
+        {
+          "name": "QA-C4-copilot-mxxsm8ji0e63",
+          "delete": 200,
+          "removed": false,
+          "ownClient": false
+        },
+        {
+          "name": "QA-C4-copilot-mxxskcdla17a",
+          "delete": 200,
+          "removed": false,
+          "ownClient": false
+        }
+      ],
+      "targets": [],
+      "hubTargets": []
+    },
+    "after": {
+      "when": "after",
+      "remotes": [
+        {
+          "name": "QA-C4-copilot-mxxthf0xa5ee",
+          "delete": 200,
+          "removed": true,
+          "ownClient": true
+        },
+        {
+          "name": "QA-C4-copilot-mxxsm8ji0e63",
+          "delete": 200,
+          "removed": false,
+          "ownClient": false
+        },
+        {
+          "name": "QA-C4-copilot-mxxskcdla17a",
+          "delete": 200,
+          "removed": false,
+          "ownClient": false
+        }
+      ],
+      "targets": [
+        {
+          "name": "QA-T-C5-mxxthf0xa5ee",
+          "removed": true
+        }
+      ],
+      "hubTargets": []
+    }
+  },
+  "notes": [
+    "The copilot cases (C1, C4, C5) drive the server through its API. C1 and C5 report the wait through /ingest, as the hub does. C4 uses a fixture hub (a sync client of this run): no copilot run is started, because a real Copilot run would use a real account.",
+    "The C4 launch is the one the fixture hub reports. It shows that the server counts a launch once and that a recheck over the threshold launches nothing; the hub's own launch-once logic is covered on the real hub by usage-protection-m3 (C8).",
+    "the fixture events (ingest) and the fixture sync clients stay in the throwaway database: the server has no delete route for them"
+  ]
+}

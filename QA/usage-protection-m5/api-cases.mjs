@@ -387,18 +387,28 @@ async function ackCommand(client, commandId, body) {
 	return res.json;
 }
 
-/** Claims the fixture's commands until one matches (other claimed commands are left for their own acks). */
+/**
+ * Claims the fixture's commands one at a time until one matches, and returns it: the caller acks it. Every
+ * claimed command that does not match is acked "applied" here, as the hub does, so a stray command never
+ * blocks the queue. The server hands a remote's next command only after the previous sequence is acked or
+ * failed, so a claimed-but-unacked command would stop every later one. One command per claim keeps the acks
+ * in the order the server hands them out.
+ */
 async function claimUntil(client, predicate) {
-	for (let round = 0; round < 10; round += 1) {
-		const found = (await claim(client)).find(predicate);
-		if (found) return found;
+	for (let round = 0; round < 50; round += 1) {
+		const [command] = await claim(client, 1);
+		if (!command) return null;
+		if (predicate(command)) return command;
+		await ackCommand(client, command.id, { status: "applied" });
 	}
 	return null;
 }
 
 /**
  * A remote workflow of the fixture hub, linked to the hub's workflow id: the fixture claims the queued
- * commands and acks them, and acks the create with the local id, as the hub does.
+ * commands and acks them, and acks the create with the local id, as the hub does. It keeps going until the
+ * create is acked with the local id AND the remote has no pending command left (the step.add the create
+ * queued is acked too), so no command of this remote is still pending or delivered when the cases start.
  */
 async function linkRemote(client, label, localId) {
 	const created = await server("POST", "/api/sync/remote-workflows", {
@@ -416,9 +426,10 @@ async function linkRemote(client, label, localId) {
 			await ackCommand(client, command.id, body);
 		}
 		const detail = await remoteDetail(remoteId);
-		return detail?.remote_workflow?.local_id === localId ? detail : null;
+		const acked = detail?.remote_workflow?.local_id === localId;
+		return acked && (detail.pending_commands ?? []).length === 0 ? detail : null;
 	}, WAIT_BUDGET_MS);
-	expect(linked, `${label}: the create was not acked with its local id within ${WAIT_BUDGET_MS / 1000} s`);
+	expect(linked, `${label}: the create was not acked with its local id, or a command of the remote is still pending, within ${WAIT_BUDGET_MS / 1000} s`);
 	const stepKey = linked.steps?.[0]?.step_key;
 	expect(stepKey, `${label}: the step is not on the server`);
 	return { remoteId, stepKey };
