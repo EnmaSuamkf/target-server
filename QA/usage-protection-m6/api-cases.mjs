@@ -14,6 +14,10 @@
  *   QA_HUB_URL    the throwaway hub, http://127.0.0.1:8993 (or localhost)
  *   QA_HUB_CONFIG the throwaway hub's config.json, with its admin token: must be $QA_HOME/target/config.json
  *   QA_HOME       the throwaway hub's home, under /tmp
+ *   QA_SERVER_DB  (optional) the throwaway server's database file, under /tmp: its QA- rows are purged before the run,
+ *                 and after the run unless QA_KEEP_DATA=1. Without it the purge is skipped and the results say so.
+ *   QA_KEEP_DATA  (optional) 1: the run leaves its ingested data in place, for a browser pass on it.
+ *   QA_PURGE_ONLY (optional) 1: no case runs; the QA- data of QA_SERVER_DB is removed and checked (api-purge-results.json).
  *
  * Safety. It runs against the THROWAWAY stack only and refuses (exit 2) otherwise, before any request:
  *   - the server must be http://127.0.0.1:8990 (or localhost), the hub http://127.0.0.1:8993;
@@ -66,9 +70,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
+import { DatabaseSync } from "node:sqlite";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const RESULTS_FILE = path.join(SCRIPT_DIR, "api-results.json");
+/** The purge-only mode writes its own file, so the results of the case run are kept. */
+const PURGE_RESULTS_FILE = path.join(SCRIPT_DIR, "api-purge-results.json");
 
 // --- Guards: the throwaway stack, or nothing -------------------------------------------
 
@@ -127,6 +134,23 @@ const ADMIN_EMAIL = "admin@admin.com";
 const ADMIN_PASSWORD = "qa-admin-8990";
 const INGEST_TOKEN = "qa-ingest-8990";
 const HUB_ADMIN_TOKEN = HUB_CONFIG_JSON.adminToken;
+
+/**
+ * The throwaway server's database file, for the purge of the ingested QA- data (QA_SERVER_DB, optional). Without it
+ * the purge is skipped and the results say so. It must be a file under /tmp: this stack's own database.
+ */
+const SERVER_DB = (() => {
+	const raw = process.env.QA_SERVER_DB;
+	if (raw === undefined || raw.trim() === "") return null;
+	const file = path.resolve(raw.trim());
+	if (!file.startsWith("/tmp/")) refuse(`QA_SERVER_DB must be under /tmp (got ${file})`);
+	if (!fs.existsSync(file) || !fs.statSync(file).isFile()) refuse(`QA_SERVER_DB does not exist: ${file}`);
+	return file;
+})();
+/** QA_PURGE_ONLY=1: delete the QA- data left in the database and check it, without running the cases. */
+const PURGE_ONLY = process.env.QA_PURGE_ONLY === "1";
+/** QA_KEEP_DATA=1: a case run leaves its ingested data in place (for the browser pass); a purge removes it. */
+const KEEP_DATA = process.env.QA_KEEP_DATA === "1";
 
 /** Unique to this run: every QA- name carries it. */
 const RUN_ID = `${Date.now().toString(36)}${randomBytes(2).toString("hex")}`;
@@ -539,8 +563,14 @@ async function cleanup(when) {
 	}
 	const targets = await server("GET", "/api/targets");
 	for (const target of (targets.json?.targets ?? []).filter((t) => isQa(t.name))) {
-		await ingest([{ id: `${RUN_ID}-target-removed-${target.targetId}`, kind: "target.removed", created_at: iso(), data: { target_id: target.targetId } }]);
-		report.targets.push({ name: target.name, removed: true });
+		// A Target belongs to the instance that reported it: a removal from another instance is refused. The purge below
+		// deletes the Target's own rows whichever instance reported them, so a refusal is recorded and is not fatal.
+		try {
+			await ingest([{ id: `${RUN_ID}-target-removed-${target.targetId}`, kind: "target.removed", created_at: iso(), data: { target_id: target.targetId } }]);
+			report.targets.push({ name: target.name, removed: true });
+		} catch (err) {
+			report.targets.push({ name: target.name, removed: false, reason: String(err?.message ?? err) });
+		}
 	}
 	const hubTargets = await hub("GET", "/api/targets");
 	for (const target of hubTargets.status === 200 ? (hubTargets.json?.targets ?? []).filter((t) => isQa(t.name)) : []) {
@@ -549,7 +579,62 @@ async function cleanup(when) {
 		report.hubTargets.push({ name: target.name, delete: del.status });
 	}
 	if (hubTargets.status !== 200) report.hubTargets.push({ listed: false, status: hubTargets.status });
+	// The ingested data (workflows, events, instances, fixture clients) has no delete route in the server: the purge
+	// removes its QA- rows from the throwaway database. Before a run it clears the earlier runs' rows; after a run it
+	// is skipped when QA_KEEP_DATA=1 (the browser pass reads that data), and a purge-only run removes it.
+	if (when === "before" || when === "purge" || (when === "after" && !KEEP_DATA)) report.ingested = purgeIngestedData();
+	else report.ingested = { skipped: true, reason: "kept for the browser pass (QA_KEEP_DATA=1)" };
 	return report;
+}
+
+/** The QA- rows of the throwaway database: a QA- instance, workflow or Target, and the data of the QA- clients. */
+const QA_EVENT_WHERE = "(instance_id LIKE 'QA-%' OR workflow_id LIKE 'QA-%' OR workflow_id LIKE '%-wf-c4%' OR json_extract(data, '$.target_id') LIKE 'QA-%')";
+const QA_CLIENTS = "(SELECT id FROM clients WHERE name LIKE 'QA-%')";
+const QA_REMOTES = `(SELECT id FROM remote_workflows WHERE name LIKE 'QA-%' OR client_id IN ${QA_CLIENTS})`;
+/** The purge, in dependency order: the rows that point at QA- clients and remotes go first. */
+const PURGE_STATEMENTS = [
+	["commands", `DELETE FROM commands WHERE client_id IN ${QA_CLIENTS} OR remote_id IN ${QA_REMOTES}`],
+	["sync_events", `DELETE FROM sync_events WHERE client_id IN ${QA_CLIENTS}`],
+	["remote_workflow_steps", `DELETE FROM remote_workflow_steps WHERE remote_id IN ${QA_REMOTES}`],
+	["remote_workflows", `DELETE FROM remote_workflows WHERE id IN ${QA_REMOTES}`],
+	["clients", "DELETE FROM clients WHERE name LIKE 'QA-%'"],
+	["events", `DELETE FROM events WHERE ${QA_EVENT_WHERE}`],
+	["instances", "DELETE FROM instances WHERE instance_id LIKE 'QA-%'"],
+];
+
+/** Deletes the QA- rows of the throwaway database, in one transaction. Skipped without QA_SERVER_DB. */
+function purgeIngestedData() {
+	if (!SERVER_DB) return { skipped: true, reason: "QA_SERVER_DB is not set: the ingested QA- data was not purged" };
+	const db = new DatabaseSync(SERVER_DB);
+	const deleted = {};
+	try {
+		db.exec("BEGIN IMMEDIATE");
+		for (const [table, sql] of PURGE_STATEMENTS) deleted[table] = Number(db.prepare(sql).run().changes);
+		db.exec("COMMIT");
+	} catch (err) {
+		db.exec("ROLLBACK");
+		throw err;
+	} finally {
+		db.close();
+	}
+	return { skipped: false, deleted };
+}
+
+/** The QA- rows still in the throwaway database (0 everywhere after a purge), or null without QA_SERVER_DB. */
+function leftoverQaRows() {
+	if (!SERVER_DB) return null;
+	const db = new DatabaseSync(SERVER_DB);
+	try {
+		const count = (sql) => Number(db.prepare(sql).get().n);
+		return {
+			events: count(`SELECT COUNT(*) AS n FROM events WHERE ${QA_EVENT_WHERE}`),
+			instances: count("SELECT COUNT(*) AS n FROM instances WHERE instance_id LIKE 'QA-%'"),
+			clients: count("SELECT COUNT(*) AS n FROM clients WHERE name LIKE 'QA-%'"),
+			remoteWorkflows: count(`SELECT COUNT(*) AS n FROM remote_workflows WHERE id IN ${QA_REMOTES}`),
+		};
+	} finally {
+		db.close();
+	}
 }
 
 // --- Cases: the harness and the effective threshold ------------------------------------
@@ -926,7 +1011,11 @@ async function main() {
 			results.notes.push(`cleanup stopped: ${err?.message ?? String(err)}`);
 			say(`NOTE cleanup stopped: ${err?.message ?? String(err)}`);
 		}
-		results.notes.push("the fixture events (ingest) and the fixture sync clients stay in the throwaway database: the server has no delete route for them");
+		results.notes.push(
+			results.cleanup.after?.ingested?.skipped === false
+				? "the ingested QA- data (workflows, events, instances, fixture clients) was purged from the throwaway database (QA_SERVER_DB)"
+				: "the ingested QA- data was kept (QA_KEEP_DATA=1, for the browser pass) or not purged: a purge-only run (QA_PURGE_ONLY=1) removes it",
+		);
 	}
 	const passed = results.checks.filter((c) => c.ok === true).length;
 	const failed = results.checks.length - passed;
@@ -937,4 +1026,47 @@ async function main() {
 	process.exitCode = failed === 0 ? 0 : 1;
 }
 
-await main();
+// --- Purge-only mode: the QA- data removed, and checked --------------------------------------
+
+/** The server's read cache lives 60 s and is not invalidated by a write made outside it: wait past it before a count. */
+const READ_CACHE_WAIT_MS = 65_000;
+
+/**
+ * QA_PURGE_ONLY=1: removes the QA- rows of the throwaway database (workflows and their events, instances, fixture
+ * clients, remotes), and the QA- Targets through the API, then checks that none is left: the database counts, and
+ * the workflow list through the API after the read cache has expired. No case runs. Writes api-purge-results.json.
+ */
+async function purgeOnly() {
+	const out = { mode: "purge-only", runId: RUN_ID, startedAt: new Date().toISOString(), server: SERVER, serverDb: SERVER_DB, before: null, cleanup: null, after: null, apiQaWorkflows: null, finishedAt: null, ok: false, notes: [] };
+	const save = () => {
+		try {
+			fs.writeFileSync(PURGE_RESULTS_FILE, `${JSON.stringify(maskDeep(out), null, 2)}\n`);
+		} catch (err) {
+			process.stderr.write(`could not write ${PURGE_RESULTS_FILE}: ${String(err)}\n`);
+		}
+	};
+	try {
+		if (!SERVER_DB) refuse("QA_PURGE_ONLY needs QA_SERVER_DB: the throwaway database to purge");
+		await signIn();
+		out.before = leftoverQaRows();
+		say(`QA- rows before the purge: ${JSON.stringify(out.before)}`);
+		out.cleanup = await cleanup("purge");
+		say(`purged: ${JSON.stringify(out.cleanup.ingested?.deleted ?? out.cleanup.ingested)}`);
+		await sleep(READ_CACHE_WAIT_MS);
+		out.after = leftoverQaRows();
+		const listed = await server("GET", "/api/workflows?limit=200");
+		expect(listed.status === 200 && Array.isArray(listed.json?.workflows), `GET /api/workflows: HTTP ${listed.status}`);
+		out.apiQaWorkflows = listed.json.workflows.filter((w) => isQa(w.name) || isQa(w.workflowId)).length;
+		out.ok = Object.values(out.after).every((n) => n === 0) && out.apiQaWorkflows === 0;
+	} catch (err) {
+		out.notes.push(`purge stopped: ${err?.message ?? String(err)}`);
+		say(`NOTE purge stopped: ${err?.message ?? String(err)}`);
+	}
+	out.finishedAt = new Date().toISOString();
+	save();
+	const left = out.after ?? {};
+	say(`QA PURGE remaining events=${left.events ?? "?"} instances=${left.instances ?? "?"} clients=${left.clients ?? "?"} remoteWorkflows=${left.remoteWorkflows ?? "?"} apiQaWorkflows=${out.apiQaWorkflows ?? "?"} ok=${out.ok}`);
+	process.exitCode = out.ok ? 0 : 1;
+}
+
+await (PURGE_ONLY ? purgeOnly() : main());
