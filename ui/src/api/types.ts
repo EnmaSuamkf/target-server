@@ -82,6 +82,10 @@ export interface QuotaWait {
 	operation: { kind: string | null; phase: string | null; manual: boolean; branch: string | null };
 	reason: string | null;
 	thresholdPercent: number | null;
+	/** The harness the wait comes from (contract row K3), or null when the hub did not send one. */
+	harness: "claude" | "codex" | "copilot" | null;
+	/** The effective threshold the wait was checked against (contract row K3), or null when the hub did not send it. */
+	effectiveThreshold: number | null;
 	blockingWindows: { kind: "five_hour" | "weekly" | string | null; scope: string | null; usedPercent: number | null; resetsAt: string | null }[];
 	since: string | null;
 	nextCheckAt: string | null;

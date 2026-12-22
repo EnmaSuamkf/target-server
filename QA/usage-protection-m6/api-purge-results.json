@@ -1,0 +1,66 @@
+{
+  "mode": "purge-only",
+  "runId": "mxynxvka1f71",
+  "startedAt": "2026-12-22T12:11:28.907Z",
+  "server": "http://127.0.0.1:8990",
+  "serverDb": "/tmp/target-server-tup-m6-8990.db",
+  "before": {
+    "events": 43,
+    "instances": 6,
+    "clients": 4,
+    "remoteWorkflows": 3
+  },
+  "cleanup": {
+    "when": "purge",
+    "remotes": [
+      {
+        "name": "QA-C4B-no-recheck-remote-mxynf3cu175e",
+        "delete": 200,
+        "removed": false,
+        "ownClient": false
+      },
+      {
+        "name": "QA-C4B-paused-mxynf3cu175e",
+        "delete": 200,
+        "removed": false,
+        "ownClient": false
+      },
+      {
+        "name": "QA-C4B-copilot-mxynf3cu175e",
+        "delete": 200,
+        "removed": false,
+        "ownClient": false
+      }
+    ],
+    "targets": [
+      {
+        "name": "QA-T-C6 browser check",
+        "removed": false,
+        "reason": "/ingest did not accept 1 events: HTTP 200 {\"accepted\":[],\"rejected\":[{\"id\":\"mxynxvka1f71-target-removed-QA-T-C6-browser-mxynf3cu175e\",\"reason\":\"target_owner_mismatch\",\"detail\":\"target_id belongs to a different owner\"}]}"
+      }
+    ],
+    "hubTargets": [],
+    "ingested": {
+      "skipped": false,
+      "deleted": {
+        "commands": 22,
+        "sync_events": 0,
+        "remote_workflow_steps": 0,
+        "remote_workflows": 3,
+        "clients": 4,
+        "events": 43,
+        "instances": 7
+      }
+    }
+  },
+  "after": {
+    "events": 0,
+    "instances": 0,
+    "clients": 0,
+    "remoteWorkflows": 0
+  },
+  "apiQaWorkflows": 0,
+  "finishedAt": "2026-12-22T12:12:34.103Z",
+  "ok": true,
+  "notes": []
+}

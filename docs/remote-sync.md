@@ -526,6 +526,8 @@ applicable window, and to resume the workflow if the usage is back under the thr
   selection, as its Resume does; `{}` is accepted too. The recheck is per workflow and
   runs no steps, so `step_keys` is accepted for that shape only. A payload that is not an
   object, a `step_keys` that is not a list of step keys, or an unknown type, is `400`.
+  Milestone 6 adds no field to this payload, whatever the wait's harness: the hub resolves
+  the harness and its current threshold itself.
 - **Permission.** `client.workflows.execute`, as `workflow.resume` needs. Without it:
   `403 {"error": "forbidden", "permission": "client.workflows.execute"}`.
 - **Capability.** The hub must list `workflow.quota_recheck` in its
@@ -536,8 +538,12 @@ applicable window, and to resume the workflow if the usage is back under the thr
   `pending_commands` until the hub acks it.
 - **Ack.** The hub acks with `POST /api/sync/commands/:id/ack`:
   - a recheck that ran sends `{"status": "applied", "result": {"resumed": <bool>, "quota_wait": <wait or null>}}`.
-    `quota_wait` is the hub's wait in its wire shape (snake_case, the S1 data), or `null`
-    when the wait has cleared.
+    `quota_wait` is the hub's wait in its wire shape (snake_case, the S1 data, with the K3
+    fields `harness` and `effective_threshold`), or `null` when the wait has cleared. A
+    still-waiting result that carries the hub's check time (`last_check_at`) is also a source
+    of the wait the server shows: it updates the wait's harness, effective threshold and
+    checks. A resumed result is not: the hub reports the clear as its own event (see [How
+    `quotaWait` is derived](quota-wait.md#how-quotawait-is-derived)).
   - a recheck with no wait to recheck sends `{"status": "failed", "error": {"code": "no_quota_wait", "message": "..."}}`.
   The server stores the result or the error with the command's status, on the first ack
   only, and an ack for a command of another client is refused.
@@ -548,7 +554,8 @@ applicable window, and to resume the workflow if the usage is back under the thr
 - **Event.** A `command.ack` sync event with a `result` or an `error` stores that outcome
   too, when the command has none yet; an outcome already stored is not overwritten.
 - **The panel.** The Recheck now button sends this command, and shows the result it reads
-  back. See [Quota waits](quota-wait.md#the-recheck-control).
+  back. See [Quota waits](quota-wait.md#the-recheck-control). The per-harness settings are
+  not on this server: they are seen in the hub's Settings → Quota.
 
 ## Scheduled series
 

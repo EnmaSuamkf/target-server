@@ -55,7 +55,10 @@ const wait = (over = {}) => ({
 	...over,
 });
 
-/** The same wait in the S6 camelCase shape. */
+/**
+ * The same wait in the S6 camelCase shape. The payload of `wait()` is the shape of a hub that predates the
+ * K3 fields, so its harness and effective threshold are unknown (null).
+ */
 const view = (over = {}) => ({
 	runner: "claude",
 	model: "claude-haiku-5-5",
@@ -63,6 +66,8 @@ const view = (over = {}) => ({
 	operation: { kind: "agent", phase: "exec", manual: false, branch: null },
 	reason: "five_hour 95% used",
 	thresholdPercent: 90,
+	harness: null,
+	effectiveThreshold: null,
 	blockingWindows: [{ kind: "five_hour", scope: "account", usedPercent: 95, resetsAt: "2026-12-20T17:00:00.000Z" }],
 	since: at(60),
 	nextCheckAt: at(-120),
@@ -188,6 +193,8 @@ test("the view maps the payload to S6's camelCase fields, with the window fields
 		operation: { kind: null, phase: null, manual: false, branch: null },
 		reason: null,
 		thresholdPercent: null,
+		harness: null,
+		effectiveThreshold: null,
 		blockingWindows: [{ kind: "weekly", scope: null, usedPercent: null, resetsAt: null }],
 		since: null,
 		nextCheckAt: null,

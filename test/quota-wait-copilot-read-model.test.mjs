@@ -27,10 +27,12 @@ const at = (secondsAgo) => new Date(NOW - secondsAgo * 1000).toISOString();
 const ADA = { id: "dev-copilot-ada", ownerUserId: "owner-copilot-ada" };
 const INSTANCE = "inst-copilot";
 
-/** The fields of contract row S6 (the dashboard's camelCase shape), and nothing else. */
+/** The fields of contract row S6 plus K3's harness and effectiveThreshold (the dashboard's camelCase shape), and nothing else. */
 const S6_KEYS = [
 	"blockingWindows",
 	"checks",
+	"effectiveThreshold",
+	"harness",
 	"lastCheckAt",
 	"model",
 	"nextCheckAt",
@@ -73,7 +75,10 @@ const copilotWait = (over = {}) => ({
 	...over,
 });
 
-/** The same copilot wait in the S6 camelCase shape, with overrides. */
+/**
+ * The same copilot wait in the S6 camelCase shape, with overrides. `copilotWait()` is the shape of a hub that
+ * predates the K3 fields, so its harness and effective threshold are unknown (null).
+ */
 const copilotView = (over = {}) => ({
 	runner: "copilot",
 	model: "copilot-fixture-model",
@@ -81,6 +86,8 @@ const copilotView = (over = {}) => ({
 	operation: { kind: "agent", phase: "exec", manual: false, branch: null },
 	reason: "premium_requests 96% used",
 	thresholdPercent: 90,
+	harness: null,
+	effectiveThreshold: null,
 	blockingWindows: [{ kind: "premium_requests", scope: "account", usedPercent: 96, resetsAt: "2027-01-01T00:00:00.000Z" }],
 	since: at(60),
 	nextCheckAt: at(-240),

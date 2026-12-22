@@ -1,0 +1,278 @@
+{
+  "runId": "mxyo3ypi734c",
+  "startedAt": "2026-12-22T12:16:12.918Z",
+  "finishedAt": "2026-12-22T12:16:16.774Z",
+  "server": "http://127.0.0.1:8990",
+  "hub": "http://127.0.0.1:8993",
+  "summary": {
+    "planned": 16,
+    "passed": 16,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "id": "C1.1",
+      "title": "claude wait: its harness is claude and its effective threshold is 90 (the default), on the workflow",
+      "ok": true,
+      "detail": "harness claude; effective threshold 90; threshold 90; runner claude"
+    },
+    {
+      "id": "C1.2",
+      "title": "codex wait: its harness is codex and its effective threshold is 90 (the default), on the workflow",
+      "ok": true,
+      "detail": "harness codex; effective threshold 90; threshold 90; runner codex"
+    },
+    {
+      "id": "C1.3",
+      "title": "copilot wait: its harness is copilot and its effective threshold is 90 (the default), on the workflow",
+      "ok": true,
+      "detail": "harness copilot; effective threshold 90; threshold 90; runner copilot"
+    },
+    {
+      "id": "C1.4",
+      "title": "no secret appears in any answer the wait reads gave",
+      "ok": true,
+      "detail": "3 wait answers checked: no secret"
+    },
+    {
+      "id": "C2.1",
+      "title": "copilot wait created at the default 90: harness copilot, effective threshold 90",
+      "ok": true,
+      "detail": "harness copilot; effective threshold 90 at the default"
+    },
+    {
+      "id": "C2.2",
+      "title": "after the hub's copilot threshold is set to 80 and the next sync reports the wait: effective threshold 80, the old 90 is gone",
+      "ok": true,
+      "detail": "hub copilot threshold 80 (checked on the hub); the server shows effective 80 and checks 2"
+    },
+    {
+      "id": "C3.1",
+      "title": "claude override 85: a claude wait at 86% shows effective threshold 85",
+      "ok": true,
+      "detail": "claude override 85 (checked on the hub): a claude wait at 86% shows effective 85"
+    },
+    {
+      "id": "C3.2",
+      "title": "codex inherits the global 90: a codex wait at 91% shows effective threshold 90",
+      "ok": true,
+      "detail": "codex inherits 90 (checked on the hub): a codex wait at 91% shows effective 90"
+    },
+    {
+      "id": "C4.1",
+      "title": "Recheck now on a copilot remote wait: queued with the resume payload, claimed by the hub, and its still-waiting answer updates harness and effective threshold",
+      "ok": true,
+      "detail": "queued with step_keys; claimed by the hub; answered still waiting: harness copilot, effective 90, checks 2"
+    },
+    {
+      "id": "C4.2",
+      "title": "a hub that does not advertise workflow.quota_recheck: the recheck is refused with 409 capability_unsupported and nothing is queued",
+      "ok": true,
+      "detail": "409 capability_unsupported; nothing queued for the hub without workflow.quota_recheck"
+    },
+    {
+      "id": "C4.3",
+      "title": "a manually paused copilot workflow: paused, the recheck keeps it paused, and no run command is queued",
+      "ok": true,
+      "detail": "paused before and after the recheck; no run command queued"
+    },
+    {
+      "id": "C5.1",
+      "title": "older hub's wait (no harness, no effective threshold): accepted, harness and effective threshold unknown (null), runner and threshold shown",
+      "ok": true,
+      "detail": "accepted; harness and effective threshold null; runner claude and threshold 90 shown"
+    },
+    {
+      "id": "C5.2",
+      "title": "older hub's plan snapshot wait: the same unknown values; the workflow list answers and carries the wait",
+      "ok": true,
+      "detail": "a plan with an older hub's wait: harness and effective null; the list answers and carries the wait"
+    },
+    {
+      "id": "C6.1",
+      "title": "a wait stored in the pre-milestone shape reads back on the workflow detail with every field unchanged and the two K3 fields null",
+      "ok": true,
+      "detail": "every pre-milestone field unchanged; harness and effective threshold null"
+    },
+    {
+      "id": "C6.2",
+      "title": "the same stored wait reads unchanged on the workflow list and on the Target detail",
+      "ok": true,
+      "detail": "the workflow detail, the workflow list and the Target detail show the same stored wait, with the K3 fields null"
+    },
+    {
+      "id": "R1",
+      "title": "the throwaway hub's settings are back to their values from before the run (when QA changed them)",
+      "ok": true,
+      "detail": "the hub's settings are back to their values from before the run (2 change(s) restored)"
+    }
+  ],
+  "hubSettings": {
+    "baseline": {
+      "enabled": true,
+      "threshold": 90,
+      "harnesses": {
+        "claude": {
+          "enabled": null,
+          "threshold": null
+        },
+        "codex": {
+          "enabled": null,
+          "threshold": null
+        },
+        "copilot": {
+          "enabled": null,
+          "threshold": null
+        }
+      }
+    },
+    "set": [
+      {
+        "label": "copilot threshold 80",
+        "body": {
+          "harnesses": {
+            "copilot": {
+              "threshold": 80
+            }
+          }
+        }
+      },
+      {
+        "label": "global 90, claude 85, codex inherits",
+        "body": {
+          "threshold": 90,
+          "harnesses": {
+            "claude": {
+              "threshold": 85
+            },
+            "codex": {
+              "threshold": null
+            }
+          }
+        }
+      }
+    ],
+    "restored": true,
+    "after": {
+      "enabled": true,
+      "threshold": 90,
+      "harnesses": {
+        "claude": {
+          "enabled": null,
+          "threshold": null
+        },
+        "codex": {
+          "enabled": null,
+          "threshold": null
+        },
+        "copilot": {
+          "enabled": null,
+          "threshold": null
+        }
+      }
+    }
+  },
+  "created": [
+    {
+      "what": "sync client (fixture)",
+      "name": "QA-client-C4-mxyo3ypi734c",
+      "id": "d6cec6ff-dec0-49bb-ae35-3ee4083c20ac"
+    },
+    {
+      "what": "remote workflow (fixture)",
+      "name": "QA-C4-copilot-mxyo3ypi734c",
+      "id": "515091e1-db0d-4db3-8789-f9e5e9ab179f",
+      "clientId": "d6cec6ff-dec0-49bb-ae35-3ee4083c20ac"
+    },
+    {
+      "what": "sync client (fixture)",
+      "name": "QA-client-C4-no-recheck-mxyo3ypi734c",
+      "id": "f0aafc20-c8de-4084-9fc8-0ddccc732d4a"
+    },
+    {
+      "what": "remote workflow (fixture)",
+      "name": "QA-C4-no-recheck-mxyo3ypi734c",
+      "id": "819b9427-df33-4473-9738-54200aa59c65",
+      "clientId": "f0aafc20-c8de-4084-9fc8-0ddccc732d4a"
+    },
+    {
+      "what": "remote workflow (fixture)",
+      "name": "QA-C4-paused-mxyo3ypi734c",
+      "id": "88ef887d-14c3-4adc-b17d-eb6af5458ca2",
+      "clientId": "d6cec6ff-dec0-49bb-ae35-3ee4083c20ac"
+    }
+  ],
+  "linking": {
+    "hub": {
+      "url": "http://127.0.0.1:8993",
+      "settingsStatus": 200
+    }
+  },
+  "cleanup": {
+    "before": {
+      "when": "before",
+      "remotes": [],
+      "targets": [],
+      "hubTargets": [],
+      "ingested": {
+        "skipped": false,
+        "deleted": {
+          "commands": 0,
+          "sync_events": 0,
+          "remote_workflow_steps": 0,
+          "remote_workflows": 0,
+          "clients": 0,
+          "events": 0,
+          "instances": 0
+        }
+      }
+    },
+    "after": {
+      "when": "after",
+      "remotes": [
+        {
+          "name": "QA-C4-paused-mxyo3ypi734c",
+          "delete": 200,
+          "removed": true,
+          "ownClient": true
+        },
+        {
+          "name": "QA-C4-no-recheck-mxyo3ypi734c",
+          "delete": 200,
+          "removed": true,
+          "ownClient": true
+        },
+        {
+          "name": "QA-C4-copilot-mxyo3ypi734c",
+          "delete": 200,
+          "removed": true,
+          "ownClient": true
+        }
+      ],
+      "targets": [
+        {
+          "name": "QA-T-C6-mxyo3ypi734c",
+          "removed": true
+        }
+      ],
+      "hubTargets": [],
+      "ingested": {
+        "skipped": false,
+        "deleted": {
+          "commands": 11,
+          "sync_events": 0,
+          "remote_workflow_steps": 0,
+          "remote_workflows": 0,
+          "clients": 2,
+          "events": 33,
+          "instances": 1
+        }
+      }
+    }
+  },
+  "notes": [
+    "The wait events of C1–C6 are the fixture's reports, as the hub sends them (through /ingest and the sync API): the server shows the values the hub reports. No Claude, Codex or Copilot account is read, and no agent run is started.",
+    "C4 uses a fixture hub (a sync client of this run): it claims the recheck, acks it as the hub does, and reports the paused wait. Nothing is launched.",
+    "the ingested QA- data (workflows, events, instances, fixture clients) was purged from the throwaway database (QA_SERVER_DB)"
+  ]
+}
