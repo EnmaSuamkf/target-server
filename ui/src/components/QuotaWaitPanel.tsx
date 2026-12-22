@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { QuotaWait } from "../api/types.ts";
-import { quotaWaitPanelVisible, quotaWaitView } from "../lib/quotaWait.ts";
+import { QUOTA_NOT_REPORTED, quotaWaitPanelVisible, quotaWaitView } from "../lib/quotaWait.ts";
 
 /** The relative times tick this often while the panel is shown, so they update without a reload. */
 const TICK_MS = 1000;
@@ -30,6 +30,10 @@ export function QuotaWaitPanel({ wait, children }: { wait: QuotaWait | null | un
 			<dl className="quota-wait__grid">
 				<dt>Runner</dt>
 				<dd>{view.runner}</dd>
+				<dt>Harness</dt>
+				<dd className={view.harness === QUOTA_NOT_REPORTED ? "hint" : undefined} data-harness>
+					{view.harness}
+				</dd>
 				<dt>Model</dt>
 				<dd className="mono">{view.model}</dd>
 				<dt>Reason</dt>
@@ -53,6 +57,10 @@ export function QuotaWaitPanel({ wait, children }: { wait: QuotaWait | null | un
 				</dd>
 				<dt>Threshold</dt>
 				<dd>{view.threshold}</dd>
+				<dt>Effective threshold</dt>
+				<dd className={view.effectiveThreshold === QUOTA_NOT_REPORTED ? "hint" : undefined} data-effective-threshold>
+					{view.effectiveThreshold}
+				</dd>
 				<dt>Since</dt>
 				<dd>{view.since}</dd>
 				<dt>Last check</dt>

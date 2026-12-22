@@ -13,6 +13,24 @@ type BlockingWindow = QuotaWait["blockingWindows"][number];
 /** Shown where a value is not known. */
 const UNKNOWN = "—";
 
+/** The harnesses a wait can come from (contract row K3), in the words the panel shows. */
+const QUOTA_HARNESS_LABELS = new Map<string, string>([
+	["claude", "Claude"],
+	["codex", "Codex"],
+	["copilot", "GitHub Copilot"],
+]);
+
+/**
+ * Shown in place of a value an older hub does not send (the harness, the effective threshold): the
+ * panel says so, and never shows a guessed value in its place.
+ */
+export const QUOTA_NOT_REPORTED = "Not reported by this hub";
+
+/** The harness in words, or null when the hub did not send one. It is never read from the runner. */
+export function quotaHarnessLabel(harness: string | null | undefined): string | null {
+	return harness ? (QUOTA_HARNESS_LABELS.get(harness) ?? null) : null;
+}
+
 /**
  * The hub's window kind in words; a kind it does not name is shown as sent. The GitHub Copilot kinds
  * (`premium_requests`, the monthly premium-request allowance, and `ai_credits`) read as their own words,
@@ -83,10 +101,15 @@ function windowView(w: BlockingWindow): QuotaWindowView {
 
 export interface QuotaWaitView {
 	runner: string;
+	/** The harness in words (`Claude`, `Codex`, `GitHub Copilot`), or `QUOTA_NOT_REPORTED`. */
+	harness: string;
 	model: string;
 	reason: string;
 	windows: QuotaWindowView[];
+	/** The threshold the hub sent (`threshold_percent`), as before, or a dash. */
 	threshold: string;
+	/** The effective threshold of the wait (`effectiveThreshold`), or `QUOTA_NOT_REPORTED` for an older hub. */
+	effectiveThreshold: string;
 	since: string;
 	lastCheck: string;
 	/** The next check: its local time, and how far it is from `nowMs`. Null when the hub has not set one. */
@@ -100,10 +123,12 @@ export function quotaWaitView(wait: QuotaWait, nowMs: number): QuotaWaitView {
 	const nextAbsolute = formatLocalTime(wait.nextCheckAt);
 	return {
 		runner: wait.runner || UNKNOWN,
+		harness: quotaHarnessLabel(wait.harness) ?? QUOTA_NOT_REPORTED,
 		model: wait.model || UNKNOWN,
 		reason: wait.reason || UNKNOWN,
 		windows: wait.blockingWindows.map(windowView),
 		threshold: wait.thresholdPercent == null ? UNKNOWN : `${wait.thresholdPercent}%`,
+		effectiveThreshold: wait.effectiveThreshold == null ? QUOTA_NOT_REPORTED : `${wait.effectiveThreshold}%`,
 		since: formatLocalTime(wait.since) ?? UNKNOWN,
 		lastCheck: formatLocalTime(wait.lastCheckAt) ?? UNKNOWN,
 		nextCheck: nextAbsolute ? { absolute: nextAbsolute, relative: relativeToNow(wait.nextCheckAt, nowMs) ?? UNKNOWN } : null,
