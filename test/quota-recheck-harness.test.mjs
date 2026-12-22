@@ -248,17 +248,25 @@ test("a manually paused workflow stays paused after a recheck, and the recheck r
 	assert.deepEqual(await queuedTypes(id), ["workflow.create", RECHECK].sort(), "the server queued no resume");
 });
 
-test("a resumed result clears the wait; the server queues nothing after it and does not resume on its own", async () => {
+test("a resumed answer does not clear the wait by itself: the hub's cleared report does, and the server queues nothing", async () => {
 	const { id, localId } = await linkedRemote("Resumed by recheck");
 	storeWait(localId, waitOf("copilot"));
 	assert.equal((await rowOf(id)).status, "quota_wait");
 	const cmd = (await queueRecheck(id)).body.command;
 	assert.equal((await ackOf(cmd.id, { status: "applied", result: { resumed: true, quota_wait: null } })).status, 200);
 
-	const row = await rowOf(id);
-	assert.equal(row.quotaWait, null, "the hub has resumed the workflow: no wait is shown");
-	assert.equal(row.status, "pending", "the stored status again; the hub reports its own status change");
+	// The answer carries no hub time, and the server's ack time is not the hub's clock: the wait stands for now.
+	let row = await rowOf(id);
+	assert.ok(row.quotaWait, "the wait still shows: a resumed answer is not a clear");
+	assert.equal(row.status, "quota_wait");
 	assert.deepEqual(await queuedTypes(id), ["workflow.create", RECHECK].sort(), "nothing was queued after the recheck");
+
+	// The hub reports the clear, as it does for every change of a wait.
+	storeWait(localId, { ...waitOf("copilot"), state: "cleared", outcome: "resumed" });
+	row = await rowOf(id);
+	assert.equal(row.quotaWait, null, "the hub's cleared report clears the wait");
+	assert.equal(row.status, "pending", "the stored status again; the hub reports its own status change");
+	assert.deepEqual(await queuedTypes(id), ["workflow.create", RECHECK].sort(), "still nothing queued by the server");
 });
 
 test("a settings change on the hub shows its new effective threshold after the next sync, and the server queues nothing", async () => {

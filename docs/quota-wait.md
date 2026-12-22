@@ -65,8 +65,9 @@ The hub reports the wait in three ways, and the server reads all three:
   wait holding the workflow when the plan was taken, or `null`. A plan from a hub that
   predates the key has no key and says nothing about a wait.
 - the answer to a recheck (`workflow.quota_recheck`, contract row K2): the `quota_wait` in
-  the command's `result`, the wait as it stood when the hub answered, or `null` once it
-  had cleared. An answer whose result has no `quota_wait` key says nothing about the wait.
+  the command's `result` when the hub answered that the wait is still there, with its own
+  check time (`last_check_at`). A resumed answer (`null`) says nothing by itself: the hub
+  reports the clear as its own `workflow.quota_wait` event, or as a plan with `null`.
 
 The statuses of a local workflow come from `workflow.status_changed` events and from the
 plan, as before. A remote workflow's stored status is described in the next section.
@@ -160,14 +161,14 @@ workflows and planner in the Target detail. The derivation is in `db.mjs`
   `reason`, `thresholdPercent`, `harness`, `effectiveThreshold`, `blockingWindows` (`kind`,
   `scope`, `usedPercent`, `resetsAt`), `since`, `nextCheckAt`, `lastCheckAt`, `checks`,
   `pausedByOperator`.
-- a recheck answer is read like an event, with its own time and scope. Its time is the
-  hub's `last_check_at` in its `quota_wait` (the hub's clock), or, when there is none (a
-  `null` wait, or a wait without a check time), the time the answer was acked (or queued,
-  when it has no ack time). A still-waiting answer therefore updates the wait the panel
-  shows: its harness, effective threshold, checks and next check. A `null` wait says the
-  wait has cleared, from that time. A newer event or plan still wins. The client that
-  sent the answer must belong to the owner, and for a list filtered to one instance it
-  must be on that instance's device.
+- a recheck answer counts only when it is still waiting and carries the hub's own check
+  time (`last_check_at` in its `quota_wait`, the hub's clock). Its time is that check
+  time, so a still-waiting answer updates the wait the panel shows: its harness, effective
+  threshold, checks and next check. An answer with a `null` wait, a cleared wait, or no
+  check time is not a source: the server's own ack time is not the hub's clock, so it
+  could outrank a newer hub event. A newer event or plan still wins over an answer. The
+  client that sent the answer must belong to the owner, and for a list filtered to one
+  instance it must be on that instance's device.
 - a remote workflow's wait is read through its hub workflow id (`local_id`) in the
   scope of its client's owner (`clients.owner_user_id`). A client with no owner reads
   only the rows that have no owner.

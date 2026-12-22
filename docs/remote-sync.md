@@ -540,8 +540,10 @@ applicable window, and to resume the workflow if the usage is back under the thr
   - a recheck that ran sends `{"status": "applied", "result": {"resumed": <bool>, "quota_wait": <wait or null>}}`.
     `quota_wait` is the hub's wait in its wire shape (snake_case, the S1 data, with the K3
     fields `harness` and `effective_threshold`), or `null` when the wait has cleared. A
-    still-waiting result is also a source of the wait the server shows: it updates the wait's
-    harness, effective threshold and checks (see [How `quotaWait` is derived](quota-wait.md#how-quotawait-is-derived)).
+    still-waiting result that carries the hub's check time (`last_check_at`) is also a source
+    of the wait the server shows: it updates the wait's harness, effective threshold and
+    checks. A resumed result is not: the hub reports the clear as its own event (see [How
+    `quotaWait` is derived](quota-wait.md#how-quotawait-is-derived)).
   - a recheck with no wait to recheck sends `{"status": "failed", "error": {"code": "no_quota_wait", "message": "..."}}`.
   The server stores the result or the error with the command's status, on the first ack
   only, and an ack for a command of another client is refused.

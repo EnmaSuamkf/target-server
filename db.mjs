@@ -3513,11 +3513,11 @@ function parseStoredJson(text) {
  * A per-workflow reader of the quota wait (contract row S6). It is the NEWER of three
  * things: the latest `workflow.quota_wait` event (S1), the latest `workflow.plan` whose
  * payload has a `quota_wait` key (S2), and the newest `workflow.quota_recheck` answer of
- * the workflow (K2, its `result.quota_wait`: the wait as it stood when the hub answered,
- * or null once it had cleared). A plan from a hub that predates the field has no key and
- * does not count, and an answer with no `quota_wait` key says nothing about the wait.
- * Rows with the same time go by rowid, so the later one wins. Owner scope as in the other
- * readers; the answer's client is the one of the owner.
+ * the workflow that still holds a wait (K2: its `result.quota_wait`, a waiting wait with the
+ * hub's own check time; see the answer's query below). A plan from a hub that predates the
+ * field has no key and does not count. A clear is the hub's own event or a plan with
+ * `null`, never a recheck answer. Rows with the same time go by rowid, so the later one
+ * wins. Owner scope as in the other readers; the answer's client is the one of the owner.
  *
  * Each side is one indexed lookup on (workflow_id, kind, received_at). The plan side
  * tests the key in SQL (json_type) and returns only that field, so no plan is parsed
@@ -3548,20 +3548,25 @@ function quotaWaitReader(d, ownerUserId, { unowned = false } = {}) {
 		   AND (? IS NULL OR p.instance_id = ?)
 		 ORDER BY COALESCE(p.created_at, p.received_at) DESC, p.rowid DESC LIMIT 1`,
 	);
-	// The newest recheck answer (K2) of the workflow: a command of a client of the owner, whose remote
-	// workflow is linked to the hub workflow id (`local_id`). Its time is the hub's last check in its
-	// `quota_wait` (the hub's clock), or when the answer came when the wait is null or has no check time.
-	// When an instance is given, only a client on that instance's device counts (the same rule as the events).
+	// The newest recheck answer (K2) of the workflow that still holds a wait: a command of a client of the owner,
+	// whose remote workflow is linked to the hub workflow id (`local_id`), and whose `result.quota_wait` is a wait
+	// that is not cleared AND carries the hub's own check time (`last_check_at`, the hub's clock). Only that counts.
+	// A resumed answer (`quota_wait: null`) and an answer with no check time carry no hub time, and the server's
+	// ack time is its own clock, so neither may outrank the hub's events and plans: the hub reports a clear as
+	// its own event, and a plan with `null`. When an instance is given, only a client on its device counts.
 	const newestRecheck = d.prepare(
 		`SELECT c.result_json AS result,
-		        COALESCE(json_extract(c.result_json, '$.quota_wait.last_check_at'), c.acked_at, c.created_at) AS at,
+		        json_extract(c.result_json, '$.quota_wait.last_check_at') AS at,
 		        c.rowid AS rid
 		 FROM commands c
 		 JOIN remote_workflows rw ON rw.id = c.remote_id
 		 JOIN clients cl ON cl.id = c.client_id
 		 WHERE rw.local_id = ? AND c.type = 'workflow.quota_recheck' AND c.result_json IS NOT NULL${cl.and}
+		   AND json_type(c.result_json, '$.quota_wait') = 'object'
+		   AND json_type(c.result_json, '$.quota_wait.last_check_at') = 'text'
+		   AND json_extract(c.result_json, '$.quota_wait.state') IS NOT 'cleared'
 		   AND (? IS NULL OR cl.device_id = (SELECT i.device_id FROM instances i WHERE i.instance_id = ?))
-		 ORDER BY COALESCE(json_extract(c.result_json, '$.quota_wait.last_check_at'), c.acked_at, c.created_at) DESC, c.rowid DESC
+		 ORDER BY json_extract(c.result_json, '$.quota_wait.last_check_at') DESC, c.rowid DESC
 		 LIMIT 1`,
 	);
 	return (workflowId, instanceId = null) => {
@@ -3579,10 +3584,10 @@ function quotaWaitReader(d, ownerUserId, { unowned = false } = {}) {
 		}
 		const answer = newestRecheck.get(workflowId, ...cl.params, instanceId, instanceId);
 		if (answer) {
+			// The query keeps only a waiting `quota_wait` with the hub's check time, timed by that check time.
 			const outcome = parseStoredJson(answer.result);
-			// An answer with no `quota_wait` key says nothing about the wait; `null` says it has cleared.
-			if (outcome && typeof outcome === "object" && outcome.quota_wait !== undefined) {
-				candidates.push({ at: answer.at, rid: answer.rid, data: outcome.quota_wait ?? null });
+			if (outcome && typeof outcome.quota_wait === "object" && outcome.quota_wait !== null) {
+				candidates.push({ at: answer.at, rid: answer.rid, data: outcome.quota_wait });
 			}
 		}
 		let newest = null;

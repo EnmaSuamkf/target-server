@@ -121,6 +121,47 @@ test("the answer is read only for the instance whose device is the answer's clie
 	assert.equal(ofB.quotaWait, null, "instance B's device is client B, which has no answer: client A's answer is not its wait");
 });
 
+test("a cleared answer is not a source: the server's ack time never outranks the hub's newer wait", () => {
+	// The hub reports a wait at 10 s ago, on the hub's clock. The server acks a resumed answer at 5 s ago, on its
+	// own clock, with no wait. The answer carries no hub time, so it says nothing: the hub's wait stands.
+	const W_RACE = "wf-answer-clear-race";
+	// A remote of its own: an answer attaches to a remote through its current local id, so no other test's remote is re-linked.
+	db.createRemoteWorkflow({ id: "rw-answer-race", clientId: "cl-answer-b", name: "race", sandbox: "docker" });
+	db.updateRemoteWorkflowLocalId({ remoteId: "rw-answer-race", clientId: "cl-answer-b", localId: W_RACE });
+	const remote = db.getRemoteWorkflowById("rw-answer-race");
+	store("workflow.quota_wait", wait({ harness: "claude", effective_threshold: 90, threshold_percent: 90, last_check_at: at(10) }), {
+		instanceId: "inst-answer-b",
+		device: { id: "dev-answer-b", ownerUserId: OWNER },
+		secondsAgo: 10,
+		workflowId: W_RACE,
+	});
+	answer("cl-answer-b", "rw-answer-race", null, 5);
+	const shown = db.remoteQuotaWaits([remote]).get("rw-answer-race");
+	assert.ok(shown, "the hub's wait still shows after a later-acked clear answer");
+	assert.equal(shown.harness, "claude");
+	assert.equal(shown.effectiveThreshold, 90);
+});
+
+test("a still-waiting answer without the hub's check time is not timed by the server's clock", () => {
+	const W_NOTIME = "wf-answer-no-check-time";
+	db.createRemoteWorkflow({ id: "rw-answer-notime", clientId: "cl-answer-b", name: "notime", sandbox: "docker" });
+	db.updateRemoteWorkflowLocalId({ remoteId: "rw-answer-notime", clientId: "cl-answer-b", localId: W_NOTIME });
+	const remote = db.getRemoteWorkflowById("rw-answer-notime");
+	store("workflow.quota_wait", wait({ harness: "claude", effective_threshold: 90, threshold_percent: 90, last_check_at: at(30) }), {
+		instanceId: "inst-answer-b",
+		device: { id: "dev-answer-b", ownerUserId: OWNER },
+		secondsAgo: 30,
+		workflowId: W_NOTIME,
+	});
+	// The answer says the wait is still there, with a new harness, but no check time: the server must not time it by
+	// its own ack, which is later than the hub's event.
+	const { last_check_at: _omitted, ...noCheckTime } = wait({ harness: "copilot", effective_threshold: 80, threshold_percent: 80 });
+	answer("cl-answer-b", "rw-answer-notime", noCheckTime, 5);
+	const shown = db.remoteQuotaWaits([remote]).get("rw-answer-notime");
+	assert.equal(shown.harness, "claude", "the hub's event stands; the answer without a check time does not count");
+	assert.equal(shown.effectiveThreshold, 90);
+});
+
 test("a newer event outranks an older answer, and a newer answer outranks an older event", () => {
 	// Client B's remote is linked to a workflow of its own, so only its events and answers count for it.
 	const W_B = "wf-answer-b-only";
