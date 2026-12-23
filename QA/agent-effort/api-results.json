@@ -1,0 +1,310 @@
+{
+  "runId": "my0m1tbfbc3f",
+  "startedAt": "2026-12-23T20:54:05.739Z",
+  "finishedAt": "2026-12-23T20:56:33.765Z",
+  "server": "http://127.0.0.1:8990",
+  "hub": "http://127.0.0.1:8993",
+  "summary": {
+    "planned": 6,
+    "passed": 6,
+    "failed": 0,
+    "cleanupOk": true
+  },
+  "cases": [
+    {
+      "id": "C1",
+      "title": "remote create: the recovery effort and a standalone step's effort reach the hub, and the answer and storage show them",
+      "ok": true,
+      "detail": "the hub's workflow 98931b2c-1942-44e7-a0ee-81ab75c614d6 holds recovery effort high and the standalone step xhigh",
+      "checks": [
+        "the answer and the queued commands carry both efforts",
+        "the storage holds both efforts",
+        "the hub holds recovery_effort high and the step's effort xhigh"
+      ]
+    },
+    {
+      "id": "C2",
+      "title": "remote step: add with an effort, change it, clear it, set it again, and an edit that omits it keeps it: the hub shows the same each time",
+      "ok": true,
+      "detail": "add, change, clear, set again and an omitting edit: the hub and the server agree at each step",
+      "checks": [
+        "add: the command, the hub and the server hold high",
+        "change: the hub and the server hold low",
+        "clear: the hub and the server hold null (inherited)",
+        "set again: the hub and the server hold max",
+        "an edit that omits the effort: the hub and the server still hold max"
+      ]
+    },
+    {
+      "id": "C3",
+      "title": "templates: standaloneEffort survives create, edit, export, import, steps from a template, and the template sent to the hub",
+      "ok": true,
+      "detail": "create, edit, export, import, the hub's import, steps from a template and the template sent to the hub all keep max",
+      "checks": [
+        "create and read keep high and the inherited null",
+        "edit changes it to max",
+        "export carries max",
+        "import keeps max",
+        "the hub's own import holds max",
+        "steps from the template: the step.add commands carry max and null",
+        "the hub holds the template's steps with max and null",
+        "the catalog a linked hub pulls carries max and null",
+        "the hub holds the pulled catalog's template with max and null"
+      ]
+    },
+    {
+      "id": "C4",
+      "title": "read model: the hub's own workflow reports its recovery and standalone efforts, follows a change, and a hub that sends none reads null",
+      "ok": true,
+      "detail": "the hub's own workflow: recovery effort and the standalone step's effort shown, changes followed, a hub without efforts reads null",
+      "checks": [
+        "the hub created its workflow 16994ed8-9e17-4997-b41e-6aabbf963774 with recovery effort high",
+        "the detail shows recovery effort high and the standalone step's max",
+        "a change of the recovery effort to xhigh is followed",
+        "a null on the hub reads as null (the CLI default) on the server",
+        "the workflow detail shows the standalone step's effort the hub reports, and follows a change of it",
+        "a hub that sends no effort reads null for both"
+      ]
+    },
+    {
+      "id": "C5",
+      "title": "validation: an unknown level, a level the agent does not have, any level for cursor, and an effort on a step that is not standalone are 400 and store nothing",
+      "ok": true,
+      "detail": "every refusal is a 400 with the reason, on the server and on the hub (3 refusals with 400 and nothing stored); nothing is stored or queued",
+      "checks": [
+        "the create refuses 5 cases with 400 and stores none",
+        "the step commands refuse 4 cases with 400 and queue nothing",
+        "the template saves refuse 4 cases with 400 and store none",
+        "the hub refuses the same mistakes with 400, and stores nothing"
+      ]
+    },
+    {
+      "id": "C6",
+      "title": "upgrade: a database written by the code of main opens with this code, keeps its data, and reads null efforts",
+      "ok": true,
+      "detail": "the database of main opens with this code (its data is kept, its efforts read null); the hub's own database from main opens with this hub's code (1 step kept); the running hub reads null (recovery effort null, standalone effort null)",
+      "checks": [
+        "a database written by the code of main",
+        "the copy of this code starts on the old database and signs in",
+        "the old workflow keeps its name, recovery model and step settings; both efforts read null",
+        "the hub's database written by main opens with this hub's code: its workflow and step are kept, and their efforts read null",
+        "the running hub reads null for a workflow and a standalone step without efforts"
+      ]
+    }
+  ],
+  "link": {
+    "baseline": {
+      "report": {
+        "enabled": false,
+        "url": "",
+        "tokenConfigured": false,
+        "intervalMs": 30000,
+        "includeConversations": "digest",
+        "updatedAt": null,
+        "envConfigured": true
+      },
+      "sync": {
+        "url": null,
+        "hasToken": false
+      },
+      "syncSettings": {
+        "enabled": true,
+        "updatedAt": null
+      }
+    },
+    "report": {
+      "enabled": true,
+      "url": "http://127.0.0.1:8990/ingest"
+    },
+    "sync": {
+      "enabled": true,
+      "reusedToken": false
+    },
+    "hubClient": {
+      "id": "b6d5e09e-a632-4a11-8c22-2c386a188290",
+      "name": "QA-hub-my0m1tbfbc3f",
+      "stepKinds": [
+        "task",
+        "command",
+        "standalone"
+      ]
+    }
+  },
+  "created": [
+    {
+      "what": "sync client (hub link)",
+      "name": "QA-hub-my0m1tbfbc3f",
+      "id": "b6d5e09e-a632-4a11-8c22-2c386a188290"
+    },
+    {
+      "what": "remote workflow",
+      "name": "QA-c1-my0m1tbfbc3f",
+      "id": "24c0c37c-710a-4c19-8ee6-54176a0dacd8"
+    },
+    {
+      "what": "hub workflow",
+      "name": "QA-c4-my0m1tbfbc3f",
+      "id": "16994ed8-9e17-4997-b41e-6aabbf963774"
+    },
+    {
+      "what": "remote workflow",
+      "name": "QA-c2-my0m1tbfbc3f",
+      "id": "86c66618-2072-4497-86cc-9cc0471629fe"
+    },
+    {
+      "what": "template",
+      "name": "QA-c3-tpl-my0m1tbfbc3f",
+      "id": "bcae984a-1ed6-4dc9-a8b3-3bb31c10763e"
+    },
+    {
+      "what": "remote workflow",
+      "name": "QA-c5-holder-my0m1tbfbc3f",
+      "id": "81103be5-156b-4d1d-95b7-106653eb4bdc"
+    },
+    {
+      "what": "remote workflow",
+      "name": "QA-c3-apply-my0m1tbfbc3f",
+      "id": "c5a011f2-d9b3-46fc-9c05-1a95ea85f456"
+    },
+    {
+      "what": "linked device (hub stand-in)",
+      "name": "QA-c3-device-my0m1tbfbc3f",
+      "id": "dev_C4BlCLOIWIkb0V8K31bh_SCSzevcwtRzbzxux5W9nKo"
+    },
+    {
+      "what": "remote workflow",
+      "name": "QA-c4-remote-my0m1tbfbc3f",
+      "id": "17bce69d-d8dc-4dc2-8364-4fa61cfbad73"
+    },
+    {
+      "what": "fixture workflow (a hub before efforts)",
+      "name": "QA-c4-old-my0m1tbfbc3f",
+      "id": "QA-c4-old-my0m1tbfbc3f"
+    }
+  ],
+  "cleanup": {
+    "kept": false,
+    "cleanupOk": true,
+    "remotes": [
+      {
+        "name": "QA-c4-remote-my0m1tbfbc3f",
+        "deleted": true
+      },
+      {
+        "name": "QA-c3-apply-my0m1tbfbc3f",
+        "deleted": true
+      },
+      {
+        "name": "QA-c5-holder-my0m1tbfbc3f",
+        "deleted": true
+      },
+      {
+        "name": "QA-c2-my0m1tbfbc3f",
+        "deleted": true
+      },
+      {
+        "name": "QA-c1-my0m1tbfbc3f",
+        "deleted": true
+      }
+    ],
+    "hubWorkflows": [
+      {
+        "name": "QA-c4-remote-my0m1tbfbc3f",
+        "deleted": false
+      },
+      {
+        "name": "QA-c3-apply-my0m1tbfbc3f",
+        "deleted": false
+      },
+      {
+        "name": "QA-c5-holder-my0m1tbfbc3f",
+        "deleted": false
+      },
+      {
+        "name": "QA-c2-my0m1tbfbc3f",
+        "deleted": false
+      },
+      {
+        "name": "QA-c1-my0m1tbfbc3f",
+        "deleted": false
+      },
+      {
+        "name": "QA-c6-my0m1tbfbc3f-hub-null",
+        "deleted": true
+      },
+      {
+        "name": "QA-c5-my0m1tbfbc3f-hub-holder",
+        "deleted": true
+      },
+      {
+        "name": "QA-c4-my0m1tbfbc3f",
+        "deleted": true
+      }
+    ],
+    "templates": [
+      {
+        "name": "QA-c3-copy-my0m1tbfbc3f",
+        "deleted": true
+      },
+      {
+        "name": "QA-c3-tpl-my0m1tbfbc3f",
+        "deleted": true
+      }
+    ],
+    "hubTemplates": [
+      {
+        "name": "QA-c3-catalog-my0m1tbfbc3f",
+        "deleted": true
+      },
+      {
+        "name": "QA-c3-hub-import-my0m1tbfbc3f",
+        "deleted": true
+      }
+    ],
+    "db": {
+      "commands": 22,
+      "sync_events": 27,
+      "remote_resources": 0,
+      "remote_workflow_steps": 0,
+      "remote_workflows": 0,
+      "clients": 2,
+      "events": 32,
+      "instances": 1,
+      "device_request_nonces": 0,
+      "device_audit": 4,
+      "device_credentials": 1,
+      "device_link_requests": 1,
+      "linked_devices": 1
+    },
+    "hub": {
+      "env": "removed (there was none)",
+      "sync": {
+        "enabled": true,
+        "status": 200
+      },
+      "report": {
+        "enabled": false,
+        "status": 200
+      }
+    },
+    "left": {
+      "remoteWorkflows": 0,
+      "templates": 0,
+      "hubWorkflows": 0,
+      "hubTemplates": 0,
+      "clients": 0,
+      "linkedDevices": 0,
+      "events": 0
+    },
+    "devices": [
+      {
+        "name": "QA-c3-device-my0m1tbfbc3f",
+        "revoked": true
+      }
+    ]
+  },
+  "notes": [
+    "The hub is the real throwaway hub: its commands, its templates and its reports. The fixtures are only the reports of a hub from before efforts (C4).",
+    "C6 starts a copy of this code on an old database, on a loopback port of its own, and stops it at the end."
+  ]
+}

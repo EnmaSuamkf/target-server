@@ -63,6 +63,14 @@ export function recoveryModelLabel(model: string | null | undefined): string {
 }
 
 /**
+ * The workflow's recovery effort as the detail shows it: the level as the hub sent it
+ * (an unknown one too, unchanged), or "CLI default" when none is set.
+ */
+export function recoveryEffortLabel(effort: string | null | undefined): string {
+	return typeof effort === "string" && effort.trim() !== "" ? effort.trim() : "CLI default";
+}
+
+/**
  * A note the hub's Failure recovery left on a step: "Recovery: <field>: <before>
  * → <after>" for each plan change, and "Recovery gave up: <reason>". Shown with
  * the recovery violet so the before → after reads as the recovery's own record.

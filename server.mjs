@@ -254,6 +254,7 @@ import { OTEL_EXPORT_KINDS, createOtelWorker } from "./otel-worker.mjs";
 import { allowPrivateEndpoints, noRedirectFetch, validateOtelEndpoint } from "./otel-endpoint.mjs";
 import { buildTestPayloads } from "./otel-test-payload.mjs";
 import { initDevKey, secretsAvailable } from "./secrets.mjs";
+import { effortProblem } from "./efforts.mjs";
 import { STANDALONE_FIELDS, standaloneSettingsToWire } from "./standalone.mjs";
 
 const PORT = Number.parseInt(process.env.PORT ?? "8900", 10);
@@ -1990,6 +1991,7 @@ function remoteWorkflowToApi(rwf, quotaWait = remoteQuotaWaits([rwf]).get(rwf.id
 		steps_pending_sync: rwf.stepsPendingSync ?? 0,
 		agent: rwf.agent ?? null,
 		recovery_model: rwf.recoveryModel ?? null,
+		recovery_effort: rwf.recoveryEffort ?? null,
 		tcp_selections: rwf.tcpSelections ?? [],
 		resource_selections: rwf.resourceSelections ?? [],
 		series_id: rwf.seriesId ?? null,
@@ -2156,6 +2158,72 @@ function commandCarriesStandalone(type, payload, remoteId) {
 	if (type === "workflow.apply_template") return (getTemplate(payload.template_id)?.steps ?? []).some(isStandaloneStep);
 	if (type === "template.upsert") return resourceHasStandaloneStep(payload.resource);
 	return false;
+}
+
+/**
+ * A step.edit that sets an effort, or changes the runner or kind that the stored effort depends on, judged on the STORED
+ * step where the edit leaves something out: the step must be standalone, and the level one of its runner's. A named
+ * effort is checked on its own. An edit that keeps the stored effort but names another runner is checked on that
+ * level: the effort is kept (absent keeps), so a level the new agent lacks would be stored, and is refused instead.
+ * Null when there is nothing to refuse. The step key is trimmed, as the command's is.
+ */
+function storedStepEffortError(remoteId, type, payload) {
+	if (type !== "step.edit") return null;
+	const stepKey = typeof payload.step_key === "string" ? payload.step_key.trim() : payload.step_key;
+	const stored = listRemoteSteps(remoteId).find((step) => step.stepKey === stepKey);
+	if (!stored) return null;
+	const hasEffortKey = Object.hasOwn(payload, "standalone_effort");
+	const namedEffort = typeof payload.standalone_effort === "string" && payload.standalone_effort.trim() !== "";
+	let effort;
+	if (hasEffortKey) {
+		// An explicit null (or blank) clears the effort: nothing to judge.
+		if (!namedEffort) return null;
+		effort = payload.standalone_effort.trim();
+	} else {
+		// The stored effort is kept: judge it only when the edit changes what it depends on.
+		effort = stored.standaloneEffort ?? null;
+		if (effort === null) return null;
+		if (!Object.hasOwn(payload, "standalone_runner") && payload.kind == null) return null;
+	}
+	const kind = payload.kind ?? stored.kind;
+	if (kind !== "standalone") {
+		// A kind change to another kind clears the step's own settings, as the hub does: only a named effort is refused.
+		return hasEffortKey && namedEffort ? { field: "standalone_effort", code: "effort", message: "only a standalone step has this setting" } : null;
+	}
+	const runner = Object.hasOwn(payload, "standalone_runner") ? payload.standalone_runner : stored.standaloneRunner;
+	const problem = effortProblem(typeof runner === "string" ? runner.trim() : null, effort);
+	if (problem === null) return null;
+	const message = hasEffortKey
+		? problem
+		: `${problem}; the stored effort is kept unless standalone_effort is sent (send the level for the new agent, or null)`;
+	return { field: "standalone_effort", code: "effort", message };
+}
+
+/**
+ * The effort errors of a template resource a client pushes (sync/v2 `template.upsert`, or one of a bundle): each step's
+ * level checked as a template save checks it (efforts.mjs), and no effort on a step that is not standalone. Field paths
+ * start with `prefix` (`resources.<n>.` in a bundle). Empty when there is nothing wrong.
+ */
+function templateResourceEffortErrors(resource, prefix = "") {
+	const steps = Array.isArray(resource?.data?.steps) ? resource.data.steps : [];
+	const errors = [];
+	steps.forEach((step, index) => {
+		const effort = step?.standaloneEffort;
+		if (effort === undefined || effort === null || effort === "") return;
+		const field = `${prefix}data.steps.${index}.standaloneEffort`;
+		if (step.kind !== "standalone") {
+			errors.push({ field, code: "effort", message: "only a standalone step has this setting" });
+			return;
+		}
+		if (typeof effort !== "string") {
+			errors.push({ field, code: "effort", message: "effort must be text" });
+			return;
+		}
+		const runner = typeof step.standaloneRunner === "string" ? step.standaloneRunner.trim() : null;
+		const problem = effortProblem(runner, effort.trim());
+		if (problem !== null) errors.push({ field, code: "effort", message: problem });
+	});
+	return errors;
 }
 
 /** The same for a remote resource: only a template has steps. */
@@ -2813,6 +2881,10 @@ async function handleOperatorSyncRoute(req, res, pathname, url) {
 				errors: [{ field: "domain", code: "mismatch", message: "Bundle domain must match the import path" }],
 			});
 		}
+		if (pathDomain === "templates") {
+			const effortErrors = v.value.resources.flatMap((resource, index) => templateResourceEffortErrors(resource, `resources.${index}.`));
+			if (effortErrors.length > 0) return sendJson(res, 400, { errors: effortErrors });
+		}
 		if (pathDomain === "templates" && v.value.resources.some(resourceHasStandaloneStep)) {
 			const cap = standaloneCapabilityError(client, commandType);
 			if (cap) return sendJson(res, 409, cap);
@@ -2877,6 +2949,10 @@ async function handleOperatorSyncRoute(req, res, pathname, url) {
 			resource = v.value.resource;
 			if (resourceId && resource.id !== resourceId) {
 				return sendJson(res, 422, { errors: [{ field: "resource.id", code: "mismatch", message: "Resource id must match URL" }] });
+			}
+			if (pathDomain === "templates") {
+				const effortErrors = templateResourceEffortErrors(resource);
+				if (effortErrors.length > 0) return sendJson(res, 400, { errors: effortErrors });
 			}
 			if (pathDomain === "templates" && resourceHasStandaloneStep(resource)) {
 				const cap = standaloneCapabilityError(client, commandType);
@@ -3034,12 +3110,15 @@ async function handleOperatorSyncRoute(req, res, pathname, url) {
 			agent: v.value.agent ?? null,
 			templateId: template?.id ?? null,
 			recoveryModel: v.value.recovery_model?.trim() || null,
+			recoveryEffort: v.value.recovery_effort ?? null,
 		});
 		const payload = { name: v.value.name, sandbox: "docker" };
 		if (v.value.agent) payload.agent = v.value.agent;
 		// Failure recovery's model rides on workflow.create only when given: the
 		// hub refuses a model its runner has not enabled, and none = the CLI default.
 		if (v.value.recovery_model?.trim()) payload.recovery_model = v.value.recovery_model.trim();
+		// The same for its effort (efforts.mjs): given, or the CLI's own default.
+		if (v.value.recovery_effort) payload.recovery_effort = v.value.recovery_effort;
 		let command;
 		let contextCommand = null;
 		let stepCommands = [];
@@ -3145,6 +3224,8 @@ async function handleOperatorSyncRoute(req, res, pathname, url) {
 				errors: [{ field: "payload.step_keys", code: "required", message: "Select at least one step to run" }],
 			});
 		}
+		const effortError = storedStepEffortError(remoteWorkflow.id, v.value.type, payload);
+		if (effortError) return sendJson(res, 400, { errors: [effortError] });
 		if (commandCarriesStandalone(v.value.type, payload, remoteWorkflow.id)) {
 			const cap = standaloneCapabilityError(getClientById(remoteWorkflow.clientId), v.value.type);
 			if (cap) return sendJson(res, 409, cap);
@@ -3864,6 +3945,15 @@ function catalogAttachment(filename) {
 	return { "content-disposition": `attachment; filename="${filename}"` };
 }
 
+/**
+ * The status of a template catalog request whose body is invalid: 422 as for any
+ * invalid field, but 400 when every error is an effort's (efforts.mjs), which the
+ * remote requests refuse with 400 too.
+ */
+function catalogValidationStatus(errors) {
+	return errors.length > 0 && errors.every((e) => e.code === "effort") ? 400 : 422;
+}
+
 function sendCatalogMutationError(res, err) {
 	if (err.statusCode === 422) {
 		sendJson(res, 422, {
@@ -4134,7 +4224,7 @@ async function handleCatalogRoute(req, res, pathname) {
 			if (v.errors.some((e) => e.code === "unsupported_schema_version")) {
 				return sendJson(res, 400, { error: "unsupported_schema_version" });
 			}
-			return sendJson(res, 422, { errors: v.errors });
+			return sendJson(res, catalogValidationStatus(v.errors), { errors: v.errors });
 		}
 		if (spec.importBundle) return sendBundleImport(res, spec, v.value);
 		const created = spec.importItems(v.value);
@@ -4161,7 +4251,7 @@ async function handleCatalogRoute(req, res, pathname) {
 			const body = await readJson(req, res);
 			if (!body) return true;
 			const v = validate(spec.validateUpdate, body);
-			if (!v.ok) return sendJson(res, 422, { errors: v.errors });
+			if (!v.ok) return sendJson(res, catalogValidationStatus(v.errors), { errors: v.errors });
 			try {
 				const item = spec.update(part, v.value);
 				if (!item) return sendJson(res, 404, { error: "not_found" });
@@ -4189,7 +4279,7 @@ async function handleCatalogRoute(req, res, pathname) {
 			const body = await readJson(req, res);
 			if (!body) return true;
 			const v = validate(spec.validateCreate, body);
-			if (!v.ok) return sendJson(res, 422, { errors: v.errors });
+			if (!v.ok) return sendJson(res, catalogValidationStatus(v.errors), { errors: v.errors });
 			try {
 				return sendJson(res, 201, { [spec.itemKey]: spec.create(v.value) });
 			} catch (err) {

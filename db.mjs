@@ -690,6 +690,10 @@ function migrateSyncSchema(database) {
 	addColumn("remote_workflow_steps", "standalone_model", "TEXT");
 	addColumn("remote_workflow_steps", "standalone_permission_mode", "TEXT");
 	addColumn("remote_workflow_steps", "standalone_sandbox", "TEXT");
+	// The effort (efforts.mjs) of a standalone step, and the recovery effort a
+	// server-created workflow was created with. Rows from before have none (null).
+	addColumn("remote_workflow_steps", "standalone_effort", "TEXT");
+	addColumn("remote_workflows", "recovery_effort", "TEXT");
 	// The recovery model a server-created workflow was created with (null = none sent).
 	addColumn("remote_workflows", "recovery_model", "TEXT");
 	// Scheduled series (D21). created_by DEFAULT 'server': every pre-existing
@@ -2914,6 +2918,11 @@ function readRecoveryModel(value) {
 	return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
 }
 
+/** A reported recovery effort: a non-blank string, else null (the CLI default, or a hub from before efforts). */
+function readRecoveryEffort(value) {
+	return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
+}
+
 /** A plan's task steps — the context step is real, but it is not one of the N. */
 function planTaskSteps(plan) {
 	return plan ? plan.steps.filter((s) => s && s.kind !== "context") : null;
@@ -3417,6 +3426,7 @@ function workflowMetadataReader(d, ownerUserId) {
 	define("statusTo", "s", "json_extract(s.data, '$.to')", `s.kind = 'workflow.status_changed' AND json_extract(s.data, '$.to') IS NOT NULL`);
 	define("instanceId", "l", "l.instance_id");
 	define("recoveryModel", "m", "json_extract(m.data, '$.recovery_model')", `m.kind IN ${CREATED_KINDS} AND json_type(m.data, '$.recovery_model') IS NOT NULL`);
+	define("recoveryEffort", "e", "json_extract(e.data, '$.recovery_effort')", `e.kind IN ${CREATED_KINDS} AND json_type(e.data, '$.recovery_effort') IS NOT NULL`);
 	// The Target link, in one lookup: the hub sends target_id and milestone_id together.
 	// json_type, like recovery_model: the newest event that carries the key wins even
 	// when it says null, which is how a hub reports an unlinked workflow.
@@ -3735,6 +3745,7 @@ function workflowAggregates({
 		statusTo: read.statusTo(r.workflowId),
 		instanceId: read.instanceId(r.workflowId),
 		recoveryModel: read.recoveryModel(r.workflowId),
+		recoveryEffort: read.recoveryEffort(r.workflowId),
 		...(withTargets ? read.targetLink(r.workflowId) : { targetId: null, milestoneId: null }),
 	}));
 
@@ -3861,6 +3872,8 @@ function workflowAggregates({
 			// from before it). The snapshot is the present tense; else the latest
 			// workflow.created / workflow.updated that carried the key.
 			recoveryModel: readRecoveryModel(plan && "recovery_model" in plan ? plan.recovery_model : r.recoveryModel),
+			// The same for the effort: the snapshot's when it has the key, else the newest event's.
+			recoveryEffort: readRecoveryEffort(plan && "recovery_effort" in plan ? plan.recovery_effort : r.recoveryEffort),
 			// The Target milestone the workflow is in, as its hub last said (null = none, or
 			// a hub from before Targets), and how to name it. `target` is null when this
 			// server holds no snapshot of it (removed, or not reported yet).
@@ -4633,6 +4646,7 @@ function rowToRemoteWorkflow(r) {
 		agent: r.agent ?? null,
 		templateId: r.template_id ?? null,
 		recoveryModel: r.recovery_model ?? null,
+		recoveryEffort: r.recovery_effort ?? null,
 		tcpSelections: normalizeCatalogTcpSelections(parseRemoteSelectionJson(r.tcp_selections)),
 		resourceSelections: normalizeCatalogResourceSelections(parseRemoteSelectionJson(r.resource_selections)),
 		seriesId: r.series_id ?? null,
@@ -5030,16 +5044,17 @@ export function createRemoteWorkflow({
 	agent = null,
 	templateId = null,
 	recoveryModel = null,
+	recoveryEffort = null,
 	createdAt = null,
 }) {
 	const remoteId = id ?? randomUUID();
 	const now = createdAt ?? new Date().toISOString();
 	open()
 		.prepare(
-			`INSERT INTO remote_workflows (id, client_id, name, status, local_id, conversation_context, sandbox, agent, template_id, recovery_model, created_at)
-			 VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO remote_workflows (id, client_id, name, status, local_id, conversation_context, sandbox, agent, template_id, recovery_model, recovery_effort, created_at)
+			 VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`,
 		)
-		.run(remoteId, clientId, name, status, conversationContext, sandbox, agent, templateId, recoveryModel, now);
+		.run(remoteId, clientId, name, status, conversationContext, sandbox, agent, templateId, recoveryModel, recoveryEffort, now);
 	return getRemoteWorkflowById(remoteId);
 }
 
@@ -5262,14 +5277,15 @@ export function upsertRemoteStep({
 	open()
 		.prepare(
 			`INSERT INTO remote_workflow_steps
-			 (id, remote_id, step_key, kind, standalone_runner, standalone_model, standalone_permission_mode, standalone_sandbox, order_index, description, acceptance_criteria, manual_review, use_subagent, max_retries, retry_interval_seconds, recover_on_failure, max_recoveries, status)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			 (id, remote_id, step_key, kind, standalone_runner, standalone_model, standalone_permission_mode, standalone_sandbox, standalone_effort, order_index, description, acceptance_criteria, manual_review, use_subagent, max_retries, retry_interval_seconds, recover_on_failure, max_recoveries, status)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			 ON CONFLICT(remote_id, step_key) DO UPDATE SET
 			   kind = excluded.kind,
 			   standalone_runner = excluded.standalone_runner,
 			   standalone_model = excluded.standalone_model,
 			   standalone_permission_mode = excluded.standalone_permission_mode,
 			   standalone_sandbox = excluded.standalone_sandbox,
+			   standalone_effort = excluded.standalone_effort,
 			   order_index = excluded.order_index,
 			   description = excluded.description,
 			   acceptance_criteria = excluded.acceptance_criteria,
@@ -5290,6 +5306,7 @@ export function upsertRemoteStep({
 			settings.standalone_model,
 			settings.standalone_permission_mode,
 			settings.standalone_sandbox,
+			settings.standalone_effort,
 			orderIndex,
 			description,
 			acceptanceCriteria,

@@ -1187,8 +1187,9 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 	color: var(--standalone-700); font-size: var(--text-xs); font-weight: 600;
 }
 .wf-card-standalone svg { flex: none; }
+/* Five settings (agent, model, effort, permissions, sandbox) in two rows of three: the card keeps its fixed height. */
 .wf-card-facts {
-	display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-2);
+	display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--space-2);
 	color: var(--text); font-size: 0.6875rem; line-height: 1.35;
 }
 .wf-card-fact { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1835,6 +1836,10 @@ tbody tr.wf-row--selected, tbody tr.wf-row--selected:hover { background: var(--a
 .standalone-fields__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); align-items: start; }
 .standalone-fields__kept { color: var(--warn-700); }
 .standalone-fields .select { text-overflow: ellipsis; }
+/* Agent, model and effort share a row from the tablet breakpoint up; the rest follow in pairs. */
+@media (min-width: 900px) {
+	.standalone-fields__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 @media (max-width: 640px) {
 	.standalone-fields__grid { grid-template-columns: minmax(0, 1fr); }
 	.standalone-fields { padding: var(--space-3) var(--space-2); }
