@@ -1,7 +1,7 @@
 {
-  "runId": "my0k3ewpbab7",
-  "startedAt": "2026-12-23T19:59:21.145Z",
-  "finishedAt": "2026-12-23T20:00:48.394Z",
+  "runId": "my0m1tbfbc3f",
+  "startedAt": "2026-12-23T20:54:05.739Z",
+  "finishedAt": "2026-12-23T20:56:33.765Z",
   "server": "http://127.0.0.1:8990",
   "hub": "http://127.0.0.1:8993",
   "summary": {
@@ -15,7 +15,7 @@
       "id": "C1",
       "title": "remote create: the recovery effort and a standalone step's effort reach the hub, and the answer and storage show them",
       "ok": true,
-      "detail": "the hub's workflow ee902f27-0e78-4a91-ae4f-414a74d78d5d holds recovery effort high and the standalone step xhigh",
+      "detail": "the hub's workflow 98931b2c-1942-44e7-a0ee-81ab75c614d6 holds recovery effort high and the standalone step xhigh",
       "checks": [
         "the answer and the queued commands carry both efforts",
         "the storage holds both efforts",
@@ -58,10 +58,11 @@
       "ok": true,
       "detail": "the hub's own workflow: recovery effort and the standalone step's effort shown, changes followed, a hub without efforts reads null",
       "checks": [
-        "the hub created its workflow 291a6655-8391-48ca-ac4c-fcc7c60ec98f with recovery effort high",
+        "the hub created its workflow 16994ed8-9e17-4997-b41e-6aabbf963774 with recovery effort high",
         "the detail shows recovery effort high and the standalone step's max",
         "a change of the recovery effort to xhigh is followed",
         "a null on the hub reads as null (the CLI default) on the server",
+        "the workflow detail shows the standalone step's effort the hub reports, and follows a change of it",
         "a hub that sends no effort reads null for both"
       ]
     },
@@ -72,7 +73,7 @@
       "detail": "every refusal is a 400 with the reason, on the server and on the hub (3 refusals with 400 and nothing stored); nothing is stored or queued",
       "checks": [
         "the create refuses 5 cases with 400 and stores none",
-        "the step commands refuse 3 cases with 400 and queue nothing",
+        "the step commands refuse 4 cases with 400 and queue nothing",
         "the template saves refuse 4 cases with 400 and store none",
         "the hub refuses the same mistakes with 400, and stores nothing"
       ]
@@ -96,11 +97,11 @@
       "report": {
         "enabled": false,
         "url": "",
-        "tokenConfigured": true,
+        "tokenConfigured": false,
         "intervalMs": 30000,
         "includeConversations": "digest",
-        "updatedAt": "2026-12-23T19:56:25.842Z",
-        "envConfigured": false
+        "updatedAt": null,
+        "envConfigured": true
       },
       "sync": {
         "url": null,
@@ -108,7 +109,7 @@
       },
       "syncSettings": {
         "enabled": true,
-        "updatedAt": "2026-12-23T19:56:25.839Z"
+        "updatedAt": null
       }
     },
     "report": {
@@ -120,8 +121,8 @@
       "reusedToken": false
     },
     "hubClient": {
-      "id": "2d1f6907-5371-4672-a326-5f2557491e5f",
-      "name": "QA-hub-my0k3ewpbab7",
+      "id": "b6d5e09e-a632-4a11-8c22-2c386a188290",
+      "name": "QA-hub-my0m1tbfbc3f",
       "stepKinds": [
         "task",
         "command",
@@ -132,48 +133,53 @@
   "created": [
     {
       "what": "sync client (hub link)",
-      "name": "QA-hub-my0k3ewpbab7",
-      "id": "2d1f6907-5371-4672-a326-5f2557491e5f"
+      "name": "QA-hub-my0m1tbfbc3f",
+      "id": "b6d5e09e-a632-4a11-8c22-2c386a188290"
     },
     {
       "what": "remote workflow",
-      "name": "QA-c1-my0k3ewpbab7",
-      "id": "6a7be532-2eec-4c30-8900-4355a96d7092"
+      "name": "QA-c1-my0m1tbfbc3f",
+      "id": "24c0c37c-710a-4c19-8ee6-54176a0dacd8"
     },
     {
       "what": "hub workflow",
-      "name": "QA-c4-my0k3ewpbab7",
-      "id": "291a6655-8391-48ca-ac4c-fcc7c60ec98f"
+      "name": "QA-c4-my0m1tbfbc3f",
+      "id": "16994ed8-9e17-4997-b41e-6aabbf963774"
     },
     {
       "what": "remote workflow",
-      "name": "QA-c2-my0k3ewpbab7",
-      "id": "effe03c3-87b6-46f6-a630-233f9bffd508"
+      "name": "QA-c2-my0m1tbfbc3f",
+      "id": "86c66618-2072-4497-86cc-9cc0471629fe"
     },
     {
       "what": "template",
-      "name": "QA-c3-tpl-my0k3ewpbab7",
-      "id": "c09932ae-3294-4016-8f05-2c8be5ce141c"
+      "name": "QA-c3-tpl-my0m1tbfbc3f",
+      "id": "bcae984a-1ed6-4dc9-a8b3-3bb31c10763e"
     },
     {
       "what": "remote workflow",
-      "name": "QA-c5-holder-my0k3ewpbab7",
-      "id": "91be5259-cbd1-4839-871f-9148189a8fa8"
+      "name": "QA-c5-holder-my0m1tbfbc3f",
+      "id": "81103be5-156b-4d1d-95b7-106653eb4bdc"
     },
     {
       "what": "remote workflow",
-      "name": "QA-c3-apply-my0k3ewpbab7",
-      "id": "4fc1f7f4-88da-4667-9674-d58110dfb8a8"
+      "name": "QA-c3-apply-my0m1tbfbc3f",
+      "id": "c5a011f2-d9b3-46fc-9c05-1a95ea85f456"
     },
     {
       "what": "linked device (hub stand-in)",
-      "name": "QA-c3-device-my0k3ewpbab7",
-      "id": "dev_V-qEF4kN8j_ngFpxl_esF7_R4E-P76DxbzVCctHqM7g"
+      "name": "QA-c3-device-my0m1tbfbc3f",
+      "id": "dev_C4BlCLOIWIkb0V8K31bh_SCSzevcwtRzbzxux5W9nKo"
+    },
+    {
+      "what": "remote workflow",
+      "name": "QA-c4-remote-my0m1tbfbc3f",
+      "id": "17bce69d-d8dc-4dc2-8364-4fa61cfbad73"
     },
     {
       "what": "fixture workflow (a hub before efforts)",
-      "name": "QA-c4-old-my0k3ewpbab7",
-      "id": "QA-c4-old-my0k3ewpbab7"
+      "name": "QA-c4-old-my0m1tbfbc3f",
+      "id": "QA-c4-old-my0m1tbfbc3f"
     }
   ],
   "cleanup": {
@@ -181,80 +187,88 @@
     "cleanupOk": true,
     "remotes": [
       {
-        "name": "QA-c3-apply-my0k3ewpbab7",
+        "name": "QA-c4-remote-my0m1tbfbc3f",
         "deleted": true
       },
       {
-        "name": "QA-c5-holder-my0k3ewpbab7",
+        "name": "QA-c3-apply-my0m1tbfbc3f",
         "deleted": true
       },
       {
-        "name": "QA-c2-my0k3ewpbab7",
+        "name": "QA-c5-holder-my0m1tbfbc3f",
         "deleted": true
       },
       {
-        "name": "QA-c1-my0k3ewpbab7",
+        "name": "QA-c2-my0m1tbfbc3f",
+        "deleted": true
+      },
+      {
+        "name": "QA-c1-my0m1tbfbc3f",
         "deleted": true
       }
     ],
     "hubWorkflows": [
       {
-        "name": "QA-c3-apply-my0k3ewpbab7",
+        "name": "QA-c4-remote-my0m1tbfbc3f",
         "deleted": false
       },
       {
-        "name": "QA-c5-holder-my0k3ewpbab7",
+        "name": "QA-c3-apply-my0m1tbfbc3f",
         "deleted": false
       },
       {
-        "name": "QA-c2-my0k3ewpbab7",
+        "name": "QA-c5-holder-my0m1tbfbc3f",
         "deleted": false
       },
       {
-        "name": "QA-c1-my0k3ewpbab7",
+        "name": "QA-c2-my0m1tbfbc3f",
         "deleted": false
       },
       {
-        "name": "QA-c6-my0k3ewpbab7-hub-null",
+        "name": "QA-c1-my0m1tbfbc3f",
+        "deleted": false
+      },
+      {
+        "name": "QA-c6-my0m1tbfbc3f-hub-null",
         "deleted": true
       },
       {
-        "name": "QA-c5-my0k3ewpbab7-hub-holder",
+        "name": "QA-c5-my0m1tbfbc3f-hub-holder",
         "deleted": true
       },
       {
-        "name": "QA-c4-my0k3ewpbab7",
+        "name": "QA-c4-my0m1tbfbc3f",
         "deleted": true
       }
     ],
     "templates": [
       {
-        "name": "QA-c3-copy-my0k3ewpbab7",
+        "name": "QA-c3-copy-my0m1tbfbc3f",
         "deleted": true
       },
       {
-        "name": "QA-c3-tpl-my0k3ewpbab7",
+        "name": "QA-c3-tpl-my0m1tbfbc3f",
         "deleted": true
       }
     ],
     "hubTemplates": [
       {
-        "name": "QA-c3-catalog-my0k3ewpbab7",
+        "name": "QA-c3-catalog-my0m1tbfbc3f",
         "deleted": true
       },
       {
-        "name": "QA-c3-hub-import-my0k3ewpbab7",
+        "name": "QA-c3-hub-import-my0m1tbfbc3f",
         "deleted": true
       }
     ],
     "db": {
-      "commands": 18,
-      "sync_events": 22,
+      "commands": 22,
+      "sync_events": 27,
       "remote_resources": 0,
       "remote_workflow_steps": 0,
       "remote_workflows": 0,
       "clients": 2,
-      "events": 29,
+      "events": 32,
       "instances": 1,
       "device_request_nonces": 0,
       "device_audit": 4,
@@ -284,7 +298,7 @@
     },
     "devices": [
       {
-        "name": "QA-c3-device-my0k3ewpbab7",
+        "name": "QA-c3-device-my0m1tbfbc3f",
         "revoked": true
       }
     ]

@@ -44,8 +44,8 @@
  *            the hub and the server agree at each step
  *        C3  templates: create, edit, export, import, steps from a template onto a remote; the catalog a hub pulls
  *            (catalog-sync/v1, by a device-linked hub of this run) and the hub's import of it
- *        C4  read model: the hub's own workflow reports its efforts; a change of the recovery effort is followed; a null
- *            clears it; a hub that sends no effort reads null
+ *        C4  read model: the hub's own workflow reports its efforts; a change of the recovery effort and of a standalone
+ *            step's effort is followed; a null clears it; a hub that sends no effort reads null
  *        C5  validation: the refusals (400 with the reason, nothing stored): on the server (creates, step commands,
  *            templates) and on the hub (its workflow create and its steps)
  *        C6  upgrade: a database written by the code of main opens with this code, keeps its data and reads null efforts;
@@ -764,6 +764,29 @@ async function caseC4(rec) {
 	expect(reset, "the server does not show null after the hub cleared the recovery effort");
 	rec.checks.push("a null on the hub reads as null (the CLI default) on the server");
 
+	// A standalone step's effort, changed through the server, is reported by the hub: the workflow detail follows it.
+	const stepLabel = qa("c4-step");
+	const linked = await createRemote(qa("c4-remote"), {
+		agent: "claude",
+		steps: [{ kind: "standalone", description: stepLabel, standalone_runner: "claude", standalone_effort: "low" }],
+	});
+	const linkedId = linked.remote_workflow.id;
+	const linkedLocal = await waitLocalId(linkedId, "C4 standalone change");
+	const linkedStepKey = linked.step_commands[0].payload.step_key;
+	await expectHub(linkedLocal, (d) => hubStepNamed(d, stepLabel)?.standaloneEffort === "low", "C4 the hub's standalone step low");
+	const detailShows = (level) =>
+		waitFor(async () => {
+			const res = await server("GET", `/api/workflows/${encodeURIComponent(linkedLocal)}`);
+			const found = res.json?.steps?.find((st) => st.description === stepLabel);
+			return res.status === 200 && found && found.standaloneEffort === level ? res.json : null;
+		}, HUB_WAIT_MS);
+	expect(await detailShows("low"), "the workflow detail does not show the standalone step's low, as the hub reports it");
+	const changedStep = await enqueue(linkedId, "step.edit", { step_key: linkedStepKey, standalone_effort: "max" });
+	expect(changedStep.status === 201, `change the standalone step's effort to max: HTTP ${changedStep.status} ${json(changedStep.json)}`);
+	await expectHub(linkedLocal, (d) => hubStepNamed(d, stepLabel)?.standaloneEffort === "max", "C4 the hub's standalone step max");
+	expect(await detailShows("max"), "the workflow detail does not follow the change of the standalone step to max");
+	rec.checks.push("the workflow detail shows the standalone step's effort the hub reports, and follows a change of it");
+
 	// A hub from before efforts sends none of the fields: the server reads null, not a guess.
 	const oldName = qa("c4-old");
 	const oldStep = `${oldName} standalone step`;
@@ -840,6 +863,7 @@ async function caseC5(rec) {
 		["step.add with cursor and a level", { step_key: "c5-cursor", kind: "standalone", description: "x", standalone_runner: "cursor", standalone_effort: "high" }, /cursor takes no effort level/],
 		["step.add with an effort and no standalone kind", { step_key: "c5-task", description: "x", standalone_effort: "high" }, /only a standalone step has this setting/],
 		["step.edit of a stored agent step with an effort", { step_key: "c5-agent", standalone_effort: "high" }, /only a standalone step has this setting/],
+		["step.add with an effort on a command step", { step_key: "c5-command", kind: "command", pipeline_id: "QA-no-such-pipeline", description: "x", standalone_effort: "high" }, /only a standalone step has this setting/],
 	];
 	for (const [label, payload, pattern] of queued) {
 		const res = await enqueue(holderId, label.startsWith("step.edit") ? "step.edit" : "step.add", payload);
@@ -849,7 +873,7 @@ async function caseC5(rec) {
 	}
 	const after = await remoteDetail(holderId);
 	expect((after?.pending_commands ?? []).length === queuedBefore && (after?.steps ?? []).length === stepsBefore, "a refused command was queued or stored a step");
-	rec.checks.push("the step commands refuse 3 cases with 400 and queue nothing");
+	rec.checks.push(`the step commands refuse ${queued.length} cases with 400 and queue nothing`);
 
 	// Templates: a command step, an agent step, a level the agent lacks, and cursor.
 	const templatesCases = [
@@ -1236,7 +1260,8 @@ async function main() {
 	const runOne = async ([id]) => {
 		const rec = results.cases.find((c) => c.id === id);
 		try {
-			expect(!linkError || id === "C5" || id === "C6", `the hub is not linked: ${linkError}`);
+			// C5 builds its refusals on the linked sync client (LINK.client), so only C6, which needs no link, runs unlinked.
+			expect(!linkError || id === "C6", `the hub is not linked: ${linkError}`);
 			const runner = { C1: caseC1, C2: caseC2, C3: caseC3, C4: caseC4, C5: caseC5, C6: caseC6 }[id];
 			const detail = await runner(rec);
 			rec.ok = true;
