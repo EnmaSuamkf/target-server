@@ -5,7 +5,6 @@
  * the refusals, the read model, and a database that the code of main wrote.
  */
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import fs from "node:fs";
@@ -18,31 +17,13 @@ import { authed, DEFAULT_ADMIN_EMAIL, login } from "./helpers.mjs";
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "target-agent-effort-"));
 
-// The upgrade check: a database written by the code of main (its last commit, before
-// efforts), by its own db.mjs, in a copy of main's sources. This file then runs on it.
-const OLD_WRITER = `
-const db = await import("./db.mjs");
-db.open(process.env.TARGET_SERVER_DB);
-db.createRemoteWorkflow({ id: "wf-old", clientId: "hub-old", name: "Written by main", agent: "claude", recoveryModel: "sonnet", createdAt: "2026-12-01T10:00:00.000Z" });
-db.upsertRemoteStep({ remoteId: "wf-old", stepKey: "step-1", kind: "standalone", standalone: { standaloneRunner: "claude", standaloneModel: "opus" }, orderIndex: 0, description: "Written by main", useSubagent: false });
-db.upsertRemoteStep({ remoteId: "wf-old", stepKey: "step-2", kind: "task", orderIndex: 1, description: "An agent step" });
-`;
-function writeMainDatabase(dbFile) {
-	const tree = path.join(tmpRoot, "main");
-	const tar = path.join(tmpRoot, "main.tar");
-	execFileSync("git", ["-C", REPO, "archive", "--output", tar, "main"]);
-	fs.mkdirSync(tree);
-	execFileSync("tar", ["-xf", tar, "-C", tree]);
-	fs.symlinkSync(path.join(REPO, "node_modules"), path.join(tree, "node_modules"), "dir");
-	execFileSync(process.execPath, ["--input-type=module", "--eval", OLD_WRITER], {
-		cwd: tree,
-		env: { ...process.env, TARGET_SERVER_DB: dbFile, TARGET_CONTROL_DB: path.join(path.dirname(dbFile), "control.db") },
-		stdio: "pipe",
-	});
-}
+// The upgrade check: a database that the code of main wrote (commit cddff59, before efforts). It is committed as a
+// fixture, so the test needs no branch: test/fixtures/agent-effort/main-written.db. Main's db.mjs made it with
+// createRemoteWorkflow and upsertRemoteStep (the workflow `wf-old` and its two steps), and it has no effort columns.
+// This file then runs on a copy of it.
 const dbPath = path.join(tmpRoot, "main-written", "t.db");
 fs.mkdirSync(path.dirname(dbPath));
-writeMainDatabase(dbPath);
+fs.copyFileSync(path.join(REPO, "test", "fixtures", "agent-effort", "main-written.db"), dbPath);
 
 process.env.TARGET_SERVER_DB = dbPath;
 process.env.TARGET_DEVICE_LINKING_MODE = "optional";

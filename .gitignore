@@ -1,6 +1,8 @@
 node_modules/
 *.db
 *.db-*
+# The old-hub database fixture of test/agent-effort.test.mjs (written by the code of main; committed on purpose).
+!test/fixtures/agent-effort/main-written.db
 *.sqlite
 *.log
 .env
