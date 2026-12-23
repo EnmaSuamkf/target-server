@@ -2161,22 +2161,69 @@ function commandCarriesStandalone(type, payload, remoteId) {
 }
 
 /**
- * A step.edit that sets an effort, judged on the STORED step where the edit leaves its
- * kind or runner out (the schema sees only what the edit names): the step must be
- * standalone, and the level one of its runner's. Null when there is nothing to refuse.
+ * A step.edit that sets an effort, or changes the runner or kind that the stored effort depends on, judged on the STORED
+ * step where the edit leaves something out: the step must be standalone, and the level one of its runner's. A named
+ * effort is checked on its own. An edit that keeps the stored effort but names another runner is checked on that
+ * level: the effort is kept (absent keeps), so a level the new agent lacks would be stored, and is refused instead.
+ * Null when there is nothing to refuse. The step key is trimmed, as the command's is.
  */
 function storedStepEffortError(remoteId, type, payload) {
-	const effort = payload.standalone_effort;
-	if (type !== "step.edit" || typeof effort !== "string" || effort.trim() === "") return null;
-	const stored = listRemoteSteps(remoteId).find((step) => step.stepKey === payload.step_key);
+	if (type !== "step.edit") return null;
+	const stepKey = typeof payload.step_key === "string" ? payload.step_key.trim() : payload.step_key;
+	const stored = listRemoteSteps(remoteId).find((step) => step.stepKey === stepKey);
 	if (!stored) return null;
+	const hasEffortKey = Object.hasOwn(payload, "standalone_effort");
+	const namedEffort = typeof payload.standalone_effort === "string" && payload.standalone_effort.trim() !== "";
+	let effort;
+	if (hasEffortKey) {
+		// An explicit null (or blank) clears the effort: nothing to judge.
+		if (!namedEffort) return null;
+		effort = payload.standalone_effort.trim();
+	} else {
+		// The stored effort is kept: judge it only when the edit changes what it depends on.
+		effort = stored.standaloneEffort ?? null;
+		if (effort === null) return null;
+		if (!Object.hasOwn(payload, "standalone_runner") && payload.kind == null) return null;
+	}
 	const kind = payload.kind ?? stored.kind;
 	if (kind !== "standalone") {
-		return { field: "standalone_effort", code: "effort", message: "only a standalone step has this setting" };
+		// A kind change to another kind clears the step's own settings, as the hub does: only a named effort is refused.
+		return hasEffortKey && namedEffort ? { field: "standalone_effort", code: "effort", message: "only a standalone step has this setting" } : null;
 	}
 	const runner = Object.hasOwn(payload, "standalone_runner") ? payload.standalone_runner : stored.standaloneRunner;
-	const problem = effortProblem(typeof runner === "string" ? runner.trim() : null, effort.trim());
-	return problem === null ? null : { field: "standalone_effort", code: "effort", message: problem };
+	const problem = effortProblem(typeof runner === "string" ? runner.trim() : null, effort);
+	if (problem === null) return null;
+	const message = hasEffortKey
+		? problem
+		: `${problem}; the stored effort is kept unless standalone_effort is sent (send the level for the new agent, or null)`;
+	return { field: "standalone_effort", code: "effort", message };
+}
+
+/**
+ * The effort errors of a template resource a client pushes (sync/v2 `template.upsert`, or one of a bundle): each step's
+ * level checked as a template save checks it (efforts.mjs), and no effort on a step that is not standalone. Field paths
+ * start with `prefix` (`resources.<n>.` in a bundle). Empty when there is nothing wrong.
+ */
+function templateResourceEffortErrors(resource, prefix = "") {
+	const steps = Array.isArray(resource?.data?.steps) ? resource.data.steps : [];
+	const errors = [];
+	steps.forEach((step, index) => {
+		const effort = step?.standaloneEffort;
+		if (effort === undefined || effort === null || effort === "") return;
+		const field = `${prefix}data.steps.${index}.standaloneEffort`;
+		if (step.kind !== "standalone") {
+			errors.push({ field, code: "effort", message: "only a standalone step has this setting" });
+			return;
+		}
+		if (typeof effort !== "string") {
+			errors.push({ field, code: "effort", message: "effort must be text" });
+			return;
+		}
+		const runner = typeof step.standaloneRunner === "string" ? step.standaloneRunner.trim() : null;
+		const problem = effortProblem(runner, effort.trim());
+		if (problem !== null) errors.push({ field, code: "effort", message: problem });
+	});
+	return errors;
 }
 
 /** The same for a remote resource: only a template has steps. */
@@ -2834,6 +2881,10 @@ async function handleOperatorSyncRoute(req, res, pathname, url) {
 				errors: [{ field: "domain", code: "mismatch", message: "Bundle domain must match the import path" }],
 			});
 		}
+		if (pathDomain === "templates") {
+			const effortErrors = v.value.resources.flatMap((resource, index) => templateResourceEffortErrors(resource, `resources.${index}.`));
+			if (effortErrors.length > 0) return sendJson(res, 400, { errors: effortErrors });
+		}
 		if (pathDomain === "templates" && v.value.resources.some(resourceHasStandaloneStep)) {
 			const cap = standaloneCapabilityError(client, commandType);
 			if (cap) return sendJson(res, 409, cap);
@@ -2898,6 +2949,10 @@ async function handleOperatorSyncRoute(req, res, pathname, url) {
 			resource = v.value.resource;
 			if (resourceId && resource.id !== resourceId) {
 				return sendJson(res, 422, { errors: [{ field: "resource.id", code: "mismatch", message: "Resource id must match URL" }] });
+			}
+			if (pathDomain === "templates") {
+				const effortErrors = templateResourceEffortErrors(resource);
+				if (effortErrors.length > 0) return sendJson(res, 400, { errors: effortErrors });
 			}
 			if (pathDomain === "templates" && resourceHasStandaloneStep(resource)) {
 				const cap = standaloneCapabilityError(client, commandType);

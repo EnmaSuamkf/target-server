@@ -230,3 +230,9 @@ test("the five fields stack on a phone, take three columns from the tablet break
 	// The effort hint wraps with its picker; the header chip wraps on a phone, as the model's does.
 	assert.match(css, /\.wf-recovery-model \{ flex-wrap: wrap; white-space: normal; \}/);
 });
+
+test("the canvas card's five settings take two rows of three, so the fixed-height card keeps its height", () => {
+	const css = read("../ui/src/styles/global.css");
+	assert.match(css, /\.wf-card-facts \{\s*display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
+	assert.doesNotMatch(css, /\.wf-card-facts \{[^}]*repeat\(2,/);
+});

@@ -477,3 +477,81 @@ test("a template a hub reports keeps its standalone efforts in the mirror, and i
 	const exported = await operator(`/api/sync/clients/${own.id}/templates/export`);
 	assert.deepEqual(exported.body.resources.find((r) => r.id === "hub-effort-tpl").data, data);
 });
+
+// ---- Code review of the pull request (R1): the cases the review named --------------------
+
+test("a runner change that keeps a level the new agent lacks is refused, and nothing is queued or stored", async () => {
+	const remoteId = (await createRemote({ name: "QA-effort runner change", agent: "claude" })).body.remote_workflow.id;
+	await sent(remoteId, "step.add", { step_key: "rc1", kind: "standalone", description: "Runner change", standalone_runner: "copilot", standalone_effort: "minimal" });
+	const before = await remote(remoteId);
+	const queuedBefore = before.pending_commands.length;
+
+	// The stored effort is kept by an edit that omits it, so a copilot level must not reach claude.
+	const refused = await enqueue(remoteId, "step.edit", { step_key: "rc1", standalone_runner: "claude" });
+	assertRefused(refused, "standalone_effort", /^effort level "minimal" is not a level of claude/, "a runner change that keeps minimal");
+	assert.match(refused.body.errors[0].message, /the stored effort is kept unless standalone_effort is sent/);
+	const after = await remote(remoteId);
+	assert.equal(after.pending_commands.length, queuedBefore, "nothing was queued");
+	const step = after.steps.find((s) => s.step_key === "rc1");
+	assert.deepEqual([step.standalone_runner, step.standalone_effort], ["copilot", "minimal"], "the stored step is unchanged");
+
+	// The same change with the level for the new agent, or with null, is accepted.
+	await sent(remoteId, "step.edit", { step_key: "rc1", standalone_runner: "claude", standalone_effort: "high" });
+	const changed = (await remote(remoteId)).steps.find((s) => s.step_key === "rc1");
+	assert.deepEqual([changed.standalone_runner, changed.standalone_effort], ["claude", "high"]);
+	await sent(remoteId, "step.edit", { step_key: "rc1", standalone_runner: "copilot", standalone_effort: null });
+});
+
+test("a step key with spaces is judged on the step it names", async () => {
+	const remoteId = (await createRemote({ name: "QA-effort padded key", agent: "claude" })).body.remote_workflow.id;
+	await sent(remoteId, "step.add", { step_key: "pad1", kind: "standalone", description: "Padded", standalone_runner: "claude", standalone_effort: "high" });
+	assertRefused(
+		await enqueue(remoteId, "step.edit", { step_key: " pad1 ", standalone_effort: "minimal" }),
+		"standalone_effort",
+		/^effort level "minimal" is not a level of claude/,
+		"a padded step key",
+	);
+	const step = (await remote(remoteId)).steps.find((s) => s.step_key === "pad1");
+	assert.equal(step.standalone_effort, "high", "the stored step is unchanged");
+});
+
+test("a template a client pushes is checked for its efforts, and a refused one is neither queued nor stored", async () => {
+	const pushed = (id, steps) => operator(`/api/sync/clients/${encodeURIComponent(hub.id)}/templates`, {
+		method: "POST",
+		body: { resource: { id, name: `QA-effort pushed ${id}`, data: { tags: [], steps } } },
+	});
+	const cursor = await pushed("qa-push-cursor", [{ kind: "standalone", description: "x", standaloneRunner: "cursor", standaloneEffort: "high" }]);
+	assert.equal(cursor.status, 400, JSON.stringify(cursor.body));
+	assert.equal(cursor.body.errors[0].field, "data.steps.0.standaloneEffort");
+	assert.match(cursor.body.errors[0].message, /cursor takes no effort level/);
+
+	const agent = await pushed("qa-push-agent", [{ description: "x", standaloneEffort: "high" }]);
+	assert.equal(agent.status, 400, JSON.stringify(agent.body));
+	assert.match(agent.body.errors[0].message, /only a standalone step has this setting/);
+
+	const good = await pushed("qa-push-good", [{ kind: "standalone", description: "x", standaloneRunner: "claude", standaloneEffort: "high" }]);
+	assert.equal(good.status, 201, JSON.stringify(good.body));
+	assert.equal(good.body.command.payload.resource.data.steps[0].standaloneEffort, "high", "the valid level is queued as sent");
+
+	const listed = (await operator(`/api/sync/clients/${encodeURIComponent(hub.id)}/templates`)).body.resources.map((r) => r.id);
+	assert.ok(!listed.includes("qa-push-cursor") && !listed.includes("qa-push-agent"), "a refused template is not stored");
+	assert.ok(listed.includes("qa-push-good"));
+});
+
+test("a bundle of templates a client pushes is refused as a whole when one of them has a level it cannot take", async () => {
+	const res = await operator(`/api/sync/clients/${encodeURIComponent(hub.id)}/templates/import`, {
+		method: "POST",
+		body: {
+			domain: "templates",
+			resources: [
+				{ id: "qa-bundle-ok", name: "QA-effort bundle ok", data: { steps: [{ kind: "standalone", description: "ok", standaloneRunner: "claude", standaloneEffort: "high" }] } },
+				{ id: "qa-bundle-bad", name: "QA-effort bundle bad", data: { steps: [{ kind: "standalone", description: "bad", standaloneRunner: "claude", standaloneEffort: "minimal" }] } },
+			],
+		},
+	});
+	assert.equal(res.status, 400, JSON.stringify(res.body));
+	assert.equal(res.body.errors[0].field, "resources.1.data.steps.0.standaloneEffort");
+	assert.match(res.body.errors[0].message, /effort level "minimal" is not a level of claude/);
+	const listed = (await operator(`/api/sync/clients/${encodeURIComponent(hub.id)}/templates`)).body.resources.map((r) => r.id);
+	assert.ok(!listed.includes("qa-bundle-ok") && !listed.includes("qa-bundle-bad"), "nothing of the bundle is stored");
+});
