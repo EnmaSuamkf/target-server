@@ -21,14 +21,16 @@ export function unknownStepKindMessage(kind) {
 }
 
 /**
- * The four settings: the name in templates and in the dashboard API, and the name
- * on the wire (the plan, the remote commands, the events and the database).
+ * The standalone step's settings: the name in templates and in the dashboard API,
+ * and the name on the wire (the plan, the remote commands, the events and the
+ * database). The effort (efforts.mjs) is the last of them.
  */
 export const STANDALONE_FIELDS = Object.freeze([
 	["standaloneRunner", "standalone_runner"],
 	["standaloneModel", "standalone_model"],
 	["standalonePermissionMode", "standalone_permission_mode"],
 	["standaloneSandbox", "standalone_sandbox"],
+	["standaloneEffort", "standalone_effort"],
 ]);
 
 /** Anything but a non-blank string is null: inherited. */

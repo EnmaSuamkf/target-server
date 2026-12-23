@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { WorkflowDetailResponse } from "../api/types.ts";
 import { compactNumber, formatUsd, shortId } from "../lib/format.ts";
-import { recoveryModelLabel } from "../lib/recovery.ts";
+import { recoveryEffortLabel, recoveryModelLabel } from "../lib/recovery.ts";
 import { sessionTotals, standaloneSessionStep } from "../lib/standalone.ts";
 import { AgentBadge, SandboxBadge, StatusBadge } from "./Badges.tsx";
 import { EventFeed } from "./EventFeed.tsx";
@@ -75,6 +75,14 @@ export function WorkflowDetail({ detail, error, onClose, embedded = false, onOpe
 				>
 					<span className="wf-recovery-model__label">Recovery model</span>
 					<span className={`mono${w.recoveryModel ? "" : " wf-recovery-model__default"}`}>{recoveryModelLabel(w.recoveryModel)}</span>
+				</span>
+				<span
+					className="wf-recovery-model"
+					data-recovery-effort
+					title="The effort (how much it reasons) a Failure recovery agent runs with. CLI default = the agent CLI's own default level."
+				>
+					<span className="wf-recovery-model__label">Recovery effort</span>
+					<span className={`mono${w.recoveryEffort ? "" : " wf-recovery-model__default"}`}>{recoveryEffortLabel(w.recoveryEffort)}</span>
 				</span>
 				{embedded ? null : (
 					<button type="button" className="btn btn--ghost wf-close" onClick={onClose}>

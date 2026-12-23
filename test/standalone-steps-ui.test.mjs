@@ -35,30 +35,34 @@ const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
 const OWN = {
 	standaloneRunner: "claude",
 	standaloneModel: "sonnet",
+	standaloneEffort: "high",
 	standalonePermissionMode: "readOnly",
 	standaloneSandbox: "host",
 };
 const WIRE = {
 	standalone_runner: "claude",
 	standalone_model: "sonnet",
+	standalone_effort: "high",
 	standalone_permission_mode: "readOnly",
 	standalone_sandbox: "host",
 };
 const NOTHING_ON_WIRE = {
 	standalone_runner: null,
 	standalone_model: null,
+	standalone_effort: null,
 	standalone_permission_mode: null,
 	standalone_sandbox: null,
 };
 
 // ---- What a standalone step says about itself ----------------------------------
 
-test("the facts are the agent, the model, the permissions and the sandbox", () => {
+test("the facts are the agent, the model, the effort, the permissions and the sandbox", () => {
 	assert.deepEqual(
 		standaloneFacts({ kind: "standalone", ...OWN }).map((f) => [f.label, f.value, f.own]),
 		[
 			["Agent", "Claude", true],
 			["Model", "sonnet", true],
+			["Effort", "High", true],
 			["Permissions", "Read-only", true],
 			["Sandbox", "Local (host)", true],
 		],
@@ -69,12 +73,12 @@ test("a setting the step does not have reads `inherited`, whether it is null or 
 	for (const step of [{ kind: "standalone", ...INHERIT_ALL }, { kind: "standalone" }]) {
 		assert.deepEqual(
 			standaloneFacts(step).map((f) => [f.value, f.own]),
-			[["inherited", false], ["inherited", false], ["inherited", false], ["inherited", false]],
+			[["inherited", false], ["inherited", false], ["inherited", false], ["inherited", false], ["inherited", false]],
 		);
 	}
 	assert.equal(
 		standaloneFactsLine(standaloneFacts({ kind: "standalone", standaloneModel: "opus" })),
-		"Agent: inherited · Model: opus · Permissions: inherited · Sandbox: inherited",
+		"Agent: inherited · Model: opus · Effort: inherited · Permissions: inherited · Sandbox: inherited",
 	);
 });
 
@@ -82,10 +86,11 @@ test("a value this dashboard has no words for is shown as it came", () => {
 	const facts = standaloneFacts({
 		kind: "standalone",
 		standaloneRunner: "new-agent",
+		standaloneEffort: "turbo",
 		standalonePermissionMode: "bypassPermissions",
 		standaloneSandbox: "vm",
 	});
-	assert.deepEqual(facts.map((f) => f.value), ["new-agent", "inherited", "bypassPermissions", "vm"]);
+	assert.deepEqual(facts.map((f) => f.value), ["new-agent", "inherited", "turbo", "bypassPermissions", "vm"]);
 });
 
 test("no other kind of step has standalone facts", () => {
@@ -284,7 +289,12 @@ test("a blank setting is inherited, and changing the agent puts the model back t
 	assert.deepEqual(withStandaloneSetting(OWN, "standaloneSandbox", ""), { ...OWN, standaloneSandbox: null });
 	assert.deepEqual(withStandaloneSetting(OWN, "standaloneModel", "  "), { ...OWN, standaloneModel: null });
 	assert.deepEqual(withStandaloneSetting(OWN, "standaloneModel", " opus "), { ...OWN, standaloneModel: "opus" });
-	assert.deepEqual(withStandaloneSetting(OWN, "standaloneRunner", "cursor"), { ...OWN, standaloneRunner: "cursor", standaloneModel: null });
+	assert.deepEqual(withStandaloneSetting(OWN, "standaloneRunner", "cursor"), {
+		...OWN,
+		standaloneRunner: "cursor",
+		standaloneModel: null,
+		standaloneEffort: null,
+	});
 	assert.deepEqual(withStandaloneSetting(OWN, "standaloneRunner", "claude"), OWN, "the same agent keeps it");
 });
 

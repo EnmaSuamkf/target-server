@@ -13,6 +13,7 @@ import type {
 	SyncRemoteStepRow,
 	TemplateStep,
 } from "../api/types.ts";
+import { effortInModelId, effortLabel, effortLevels } from "./efforts.ts";
 
 /** What a standalone step does, for whoever is about to create or edit one. */
 export const STANDALONE_HELP =
@@ -26,6 +27,7 @@ export const STANDALONE_TITLE =
 export const INHERIT_ALL: StandaloneSettings = {
 	standaloneRunner: null,
 	standaloneModel: null,
+	standaloneEffort: null,
 	standalonePermissionMode: null,
 	standaloneSandbox: null,
 };
@@ -34,6 +36,7 @@ export const INHERIT_ALL: StandaloneSettings = {
 const FIELDS = [
 	["standaloneRunner", "standalone_runner"],
 	["standaloneModel", "standalone_model"],
+	["standaloneEffort", "standalone_effort"],
 	["standalonePermissionMode", "standalone_permission_mode"],
 	["standaloneSandbox", "standalone_sandbox"],
 ] as const satisfies readonly (readonly [keyof StandaloneSettings, keyof StandaloneWireSettings])[];
@@ -107,6 +110,7 @@ export function standaloneFacts(step: { kind?: string | undefined } & Partial<St
 	return [
 		fact("Agent", "Agent", own.standaloneRunner, runnerLabel),
 		fact("Model", "Model", own.standaloneModel, (model) => model),
+		fact("Effort", "Effort", own.standaloneEffort, effortLabel),
 		fact("Permissions", "Perms", own.standalonePermissionMode, permissionLabel),
 		fact("Sandbox", "Sandbox", own.standaloneSandbox, sandboxLabel),
 	];
@@ -155,6 +159,25 @@ export function sandboxChoices(stored: string | null): StandaloneChoice[] {
 	return choices(SAFE_SANDBOXES, stored, sandboxLabel);
 }
 
+/** The levels an effort picker offers for `runner` (every level when none is chosen), with a stored one kept. */
+export function effortChoices(runner: string | null, stored: string | null): StandaloneChoice[] {
+	return choices(effortLevels(runner), stored, effortLabel);
+}
+
+/**
+ * The hint under the effort picker, one line. An agent with no levels names where its
+ * effort goes; with no agent chosen, it says what the hub checks.
+ */
+export function effortHint(runner: string | null): string {
+	if (runner === null) {
+		return "No agent chosen: every level any agent takes is offered, and the hub checks it against the agent the step runs with.";
+	}
+	if (effortInModelId(runner)) {
+		return `${runnerLabel(runner)} has no effort levels: the effort goes in the model id, e.g. claude-opus-4-8[effort=high] (add it as a custom model).`;
+	}
+	return "Blank = inherited.";
+}
+
 /**
  * The models worth suggesting for a hub. It reports no list of them, so these
  * are the ones it is known to run: whatever its steps name and its sessions ran on.
@@ -171,7 +194,8 @@ export function hasHubOnlySettings(settings: StandaloneSettings): boolean {
 
 /**
  * `settings` after one of them changed; blank = inherited. A model id belongs to
- * one agent, so changing the agent puts the model back to inherited.
+ * one agent, so changing the agent puts the model back to inherited; an effort level
+ * the new agent does not have is cleared too.
  */
 export function withStandaloneSetting(
 	settings: StandaloneSettings,
@@ -179,7 +203,13 @@ export function withStandaloneSetting(
 	value: string,
 ): StandaloneSettings {
 	const next: StandaloneSettings = { ...settings, [field]: value.trim() === "" ? null : value.trim() };
-	if (field === "standaloneRunner" && next.standaloneRunner !== settings.standaloneRunner) next.standaloneModel = null;
+	if (field === "standaloneRunner" && next.standaloneRunner !== settings.standaloneRunner) {
+		next.standaloneModel = null;
+		// A level the new agent does not have is cleared; one it does have stays.
+		if (next.standaloneEffort !== null && !effortLevels(next.standaloneRunner).includes(next.standaloneEffort)) {
+			next.standaloneEffort = null;
+		}
+	}
 	return next;
 }
 

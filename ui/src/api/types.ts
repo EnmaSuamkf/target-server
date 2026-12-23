@@ -130,6 +130,11 @@ export interface WorkflowRow {
 	 * the CLI default, which is also what a hub from before the feature reads as.
 	 */
 	recoveryModel?: string | null;
+	/**
+	 * The effort Failure recovery runs with (the hub's `recovery_effort`). Null = the
+	 * CLI default, which is also what a hub from before efforts reads as.
+	 */
+	recoveryEffort?: string | null;
 	/** The Target and milestone the workflow is in, as its hub reported; null = none. Optional: an older server sends none. */
 	targetId?: string | null;
 	milestoneId?: string | null;
@@ -242,14 +247,17 @@ export interface TargetDetailResponse {
 export interface StandaloneSettings {
 	standaloneRunner: string | null;
 	standaloneModel: string | null;
+	/** How much the step reasons (efforts.mjs). Null = the step's own default. */
+	standaloneEffort: string | null;
 	standalonePermissionMode: string | null;
 	standaloneSandbox: string | null;
 }
 
-/** The same four on the wire: remote steps and the commands that write them. */
+/** The same settings on the wire: remote steps and the commands that write them. */
 export interface StandaloneWireSettings {
 	standalone_runner: string | null;
 	standalone_model: string | null;
+	standalone_effort: string | null;
 	standalone_permission_mode: string | null;
 	standalone_sandbox: string | null;
 }
@@ -608,6 +616,8 @@ export interface SyncRemoteWorkflowRow {
 	agent: string | null;
 	/** The recovery model sent on `workflow.create`; null = none (the CLI default). */
 	recovery_model?: string | null;
+	/** The recovery effort sent on `workflow.create`; null = none (the CLI default). Absent from an older server. */
+	recovery_effort?: string | null;
 	conversation_context: string | null;
 	step_count: number;
 	steps_pending_sync: number;

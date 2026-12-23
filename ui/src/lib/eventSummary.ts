@@ -87,6 +87,7 @@ const LABELS: Record<string, string> = {
 	max_recoveries: "Max recoveries",
 	recover_on_failure: "Recover on failure",
 	recovery_count: "Recoveries used",
+	recovery_effort: "Recovery effort",
 	recovery_id: "Recovery id",
 	recovery_model: "Recovery model",
 	failure_kind: "Failure kind",
@@ -104,6 +105,7 @@ const LABELS: Record<string, string> = {
 	selected: "Selected",
 	session_id: "Session",
 	standalone: "Standalone step",
+	standalone_effort: "Standalone effort",
 	status_manual: "Status set by hand",
 	step_id: "Step id",
 	turns: "Turns",
@@ -129,8 +131,10 @@ const MONO_KEYS = new Set([
 	"pipeline_id",
 	"model",
 	"agent_name",
+	"recovery_effort",
 	"recovery_id",
 	"recovery_model",
+	"standalone_effort",
 	"target_id",
 	"milestone_id",
 	"planner_workflow_id",
@@ -230,8 +234,12 @@ function planBlock(raw: unknown): PlanBlock | null {
 		const notes: string[] = [];
 		if (entry.manual_review === true) notes.push("reviewed");
 		if (entry.manual_run === true) notes.push("manual run");
-		if (entry.kind === "standalone") notes.push("standalone");
-		else if (entry.use_subagent === true) notes.push("subagent");
+		if (entry.kind === "standalone") {
+			notes.push("standalone");
+			// Only an effort the step sets is named: inherited is the default, and not news.
+			const effort = asStr(entry.standalone_effort);
+			if (effort) notes.push(`effort ${effort}`);
+		} else if (entry.use_subagent === true) notes.push("subagent");
 		const retries = asNum(entry.retry_count);
 		if (retries && retries > 0) notes.push(`${retries} ${retries === 1 ? "retry" : "retries"}`);
 		if (entry.recover_on_failure === true || (asNum(entry.recovery_count) ?? 0) > 0) {
@@ -365,6 +373,11 @@ export function summarizeEvent(kind: string, data: Record<string, unknown> | nul
 			headline = name ? `${verb} "${name}"` : verb;
 			tone = kind === "workflow.removed" ? "warn" : "info";
 			take("name");
+			// A hub that sends the key with null has said the CLI default: say so, as the detail does.
+			if ("recovery_effort" in data && data.recovery_effort == null) {
+				take("recovery_effort");
+				extra.push({ label: "Recovery effort", value: "CLI default" });
+			}
 			break;
 		}
 		case "workflow.status_changed": {

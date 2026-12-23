@@ -26,6 +26,7 @@
         "hasPlan": true,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -55,6 +56,7 @@
         "hasPlan": false,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -91,6 +93,7 @@
         "hasPlan": false,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -120,6 +123,7 @@
         "hasPlan": false,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -156,6 +160,7 @@
         "hasPlan": true,
         "quotaWait": null,
         "recoveryModel": "claude-opus-5-5",
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -185,6 +190,7 @@
         "hasPlan": true,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -221,6 +227,7 @@
         "hasPlan": true,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -250,6 +257,7 @@
         "hasPlan": true,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -286,6 +294,7 @@
         "hasPlan": true,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -315,6 +324,7 @@
         "hasPlan": false,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -344,6 +354,7 @@
         "hasPlan": false,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -373,6 +384,7 @@
         "hasPlan": false,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -402,6 +414,7 @@
         "hasPlan": true,
         "quotaWait": null,
         "recoveryModel": "claude-opus-5-5",
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -431,6 +444,7 @@
         "hasPlan": true,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -460,6 +474,7 @@
         "hasPlan": true,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -489,6 +504,7 @@
         "hasPlan": true,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -525,6 +541,7 @@
         "hasPlan": false,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -554,6 +571,7 @@
         "hasPlan": false,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -590,6 +608,7 @@
         "hasPlan": false,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -619,6 +638,7 @@
         "hasPlan": false,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -655,6 +675,7 @@
         "hasPlan": true,
         "quotaWait": null,
         "recoveryModel": "claude-opus-5-5",
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -684,6 +705,7 @@
         "hasPlan": true,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -720,6 +742,7 @@
         "hasPlan": false,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -749,6 +772,7 @@
         "hasPlan": false,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -778,6 +802,7 @@
         "hasPlan": false,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -814,6 +839,7 @@
         "hasPlan": true,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -843,6 +869,7 @@
         "hasPlan": false,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -879,6 +906,7 @@
         "hasPlan": false,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -908,6 +936,7 @@
         "hasPlan": false,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -937,6 +966,7 @@
         "hasPlan": true,
         "quotaWait": null,
         "recoveryModel": "claude-opus-5-5",
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null
@@ -966,6 +996,7 @@
         "hasPlan": true,
         "quotaWait": null,
         "recoveryModel": null,
+        "recoveryEffort": null,
         "targetId": null,
         "milestoneId": null,
         "target": null

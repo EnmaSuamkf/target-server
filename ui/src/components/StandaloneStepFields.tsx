@@ -1,6 +1,8 @@
 import { useId } from "react";
 import type { StandaloneSettings } from "../api/types.ts";
 import {
+	effortChoices,
+	effortHint,
 	hasHubOnlySettings,
 	permissionChoices,
 	runnerChoices,
@@ -13,8 +15,10 @@ import { Field } from "./Field.tsx";
 
 /**
  * The settings only a standalone step has: which agent runs it, on which model,
- * with which permissions and where. Shared by the remote workflow step editor
- * and the template step editor, so the two can't drift.
+ * with which effort, with which permissions and where. Shared by the remote
+ * workflow step editor and the template step editor, so the two can't drift.
+ * The effort's levels follow the agent chosen; lib/standalone.ts clears one the
+ * new agent does not have.
  *
  * Every setting starts as inherited from the workflow: one word, "Inherited",
  * so that it fits its picker on a phone. Permissions and sandbox only offer the
@@ -97,6 +101,7 @@ export function StandaloneStepFields({
 						</>
 					)}
 				</Field>
+				{picker("standaloneEffort", "Effort", effortChoices(value.standaloneRunner, value.standaloneEffort), effortHint(value.standaloneRunner))}
 				{picker("standalonePermissionMode", "Permissions", permissionChoices(value.standalonePermissionMode))}
 				{picker("standaloneSandbox", "Sandbox", sandboxChoices(value.standaloneSandbox))}
 			</div>

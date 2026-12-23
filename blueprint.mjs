@@ -2,6 +2,7 @@
  * Request validation — single source of truth (joi on the server only).
  */
 import Joi from "joi";
+import { effortProblem } from "./efforts.mjs";
 import { isUnknownStepKind, STEP_KINDS, unknownStepKindMessage } from "./standalone.mjs";
 
 const EMAIL = Joi.string()
@@ -46,7 +47,34 @@ const MAX_RECOVERIES = Joi.number().integer().min(0).strict();
 // The model a workflow's Failure recovery runs with; blank or null = none.
 const RECOVERY_MODEL = Joi.string().trim().max(200).allow("", null);
 
-// Standalone steps (standalone.mjs): the four settings a step may have of its
+// An effort level (efforts.mjs): blank or null = the CLI's own default. The level is
+// checked against the runner the same object names under `runnerKey`, when it names
+// one; without it, any level that some runner has passes. Blank becomes null, so
+// an edit that clears the effort and one that leaves it alone are never confused.
+// Every effort error is code `effort` with its own message, so a route can tell it
+// from the other errors of its body (the template catalog answers it with 400).
+const EFFORT_MAX_LENGTH = 40;
+const EFFORT_MESSAGES = { effort: "{#message}" };
+const effortValue = (runnerKey) =>
+	Joi.any()
+		.messages(EFFORT_MESSAGES)
+		.custom((value, helpers) => {
+			if (value === null) return null;
+			if (typeof value !== "string") return helpers.error("effort", { message: "effort must be text" });
+			const level = value.trim();
+			if (level === "") return null;
+			if (level.length > EFFORT_MAX_LENGTH) {
+				return helpers.error("effort", { message: `effort must be at most ${EFFORT_MAX_LENGTH} characters` });
+			}
+			const runner = helpers.state.ancestors[0]?.[runnerKey];
+			const problem = effortProblem(typeof runner === "string" ? runner.trim() : null, level);
+			return problem === null ? level : helpers.error("effort", { message: problem });
+		});
+// Failure recovery's effort: the workflow's own, so it is checked against the agent the
+// request names. A standalone step's effort is checked against its own runner.
+const RECOVERY_EFFORT = effortValue("agent");
+
+// Standalone steps (standalone.mjs): the settings a step may have of its
 // own. Null = inherited from the workflow. The hub has the last word on each of
 // them: these lists only answer a value that could never be right at once.
 const STANDALONE_RUNNER = Joi.string().valid("claude", "free-code", "cursor", "copilot", "codex").allow(null);
@@ -57,6 +85,12 @@ const STANDALONE_PERMISSION_MODE = Joi.string()
 const STANDALONE_SANDBOX = Joi.string().valid("host", "docker").allow(null);
 // The hub refuses one of the four on a step of any other kind.
 const NOT_STANDALONE = Joi.valid(null).messages({ "any.only": "only a standalone step has this setting" });
+// The effort is refused on a step of any other kind too, but blank is no effort at all.
+const NOT_STANDALONE_EFFORT = Joi.any()
+	.messages(EFFORT_MESSAGES)
+	.custom((value, helpers) =>
+		value === null || value === "" ? null : helpers.error("effort", { message: "only a standalone step has this setting" }),
+	);
 // A step's kind, refused by name when this server does not have it.
 const STEP_KIND = Joi.any()
 	.custom((kind, helpers) => (isUnknownStepKind(kind) ? helpers.error("unknown_step_kind") : kind))
@@ -80,6 +114,7 @@ const ADDED_STANDALONE_SETTINGS = {
 	standalone_model: ofStandaloneStep(STANDALONE_MODEL),
 	standalone_permission_mode: ofStandaloneStep(STANDALONE_PERMISSION_MODE),
 	standalone_sandbox: ofStandaloneStep(STANDALONE_SANDBOX),
+	standalone_effort: Joi.when("kind", { is: "standalone", then: effortValue("standalone_runner"), otherwise: NOT_STANDALONE_EFFORT }),
 };
 /** The same for an EDIT, where leaving `kind` out keeps the step's own, which may be standalone. */
 const unlessOtherKind = (schema) =>
@@ -89,6 +124,11 @@ const EDITED_STANDALONE_SETTINGS = {
 	standalone_model: unlessOtherKind(STANDALONE_MODEL),
 	standalone_permission_mode: unlessOtherKind(STANDALONE_PERMISSION_MODE),
 	standalone_sandbox: unlessOtherKind(STANDALONE_SANDBOX),
+	standalone_effort: Joi.when("kind", {
+		is: Joi.valid("task", "command").required(),
+		then: NOT_STANDALONE_EFFORT,
+		otherwise: effortValue("standalone_runner"),
+	}),
 };
 
 const STEP_DEF = Joi.object({
@@ -307,6 +347,7 @@ const COMMAND_PAYLOADS = {
 		agent: OPTIONAL_STRING.optional(),
 		sandbox: OPTIONAL_STRING.optional(),
 		recovery_model: RECOVERY_MODEL.optional(),
+		recovery_effort: RECOVERY_EFFORT.optional(),
 	}),
 	"command.workflow.delete": Joi.object({
 		force: Joi.boolean().optional(),
@@ -532,6 +573,8 @@ const TEMPLATE_STEP_COMMAND = Joi.object({
 	onFailureTask: Joi.string().allow("", null).optional(),
 	recoverOnFailure: RECOVER_ON_FAILURE.optional(),
 	maxRecoveries: MAX_RECOVERIES.optional(),
+	// Refused, not stripped: a command step has no effort (blank is none).
+	standaloneEffort: NOT_STANDALONE_EFFORT.optional(),
 });
 const TEMPLATE_STEP_AGENT = Joi.object({
 	kind: STEP_KIND.optional(),
@@ -544,6 +587,8 @@ const TEMPLATE_STEP_AGENT = Joi.object({
 	recoverOnFailure: RECOVER_ON_FAILURE.optional(),
 	maxRecoveries: MAX_RECOVERIES.optional(),
 	notes: Joi.array().items(TEMPLATE_STEP_NOTE).optional(),
+	// Refused on an agent step, as on a command step.
+	standaloneEffort: NOT_STANDALONE_EFFORT.optional(),
 });
 // An agent step with four settings of its own, and no subagent: `useSubagent` may
 // come along in a bundle, and the save makes it false.
@@ -553,6 +598,7 @@ const TEMPLATE_STEP_STANDALONE = TEMPLATE_STEP_AGENT.keys({
 	standaloneModel: STANDALONE_MODEL.optional(),
 	standalonePermissionMode: STANDALONE_PERMISSION_MODE.optional(),
 	standaloneSandbox: STANDALONE_SANDBOX.optional(),
+	standaloneEffort: effortValue("standaloneRunner").optional(),
 });
 const templateStep = (command) =>
 	Joi.alternatives().conditional(Joi.ref(".kind"), {
@@ -652,6 +698,23 @@ function unknownKindInBundle(input) {
 	}
 	return null;
 }
+/**
+ * The details of every template of a bundle, when one of them has an effort error. The
+ * template schema judges each one, since the bundle's alternatives report only that none
+ * matched. Empty when none has one.
+ */
+function effortDetailsInBundle(input, options) {
+	const enveloped = Array.isArray(input?.templates);
+	const templates = enveloped ? input.templates : Array.isArray(input) ? input : [input];
+	const details = [];
+	for (const [i, template] of templates.entries()) {
+		const { error } = TEMPLATE_IMPORT_CREATE.validate(template, options);
+		const prefix = enveloped ? ["templates", i] : Array.isArray(input) ? [i] : [];
+		for (const detail of error?.details ?? []) details.push({ ...detail, path: [...prefix, ...detail.path] });
+	}
+	return details.some((detail) => detail.type === "effort") ? details : [];
+}
+
 // The import blueprint. A bundle from a NEWER version is refused by name, before its
 // shape is read, with the hub's code (`unsupported_schema_version`), and so is a step
 // of a kind this server does not have (`unknown_step_kind`). Joi answers both with a
@@ -676,7 +739,10 @@ const TEMPLATE_IMPORT = {
 		}
 		const unknown = unknownKindInBundle(input);
 		if (unknown) return { value: input, error: { details: [{ ...unknown, type: "unknown_step_kind" }] } };
-		return TEMPLATE_IMPORT_SHAPE.validate(input, options);
+		const shaped = TEMPLATE_IMPORT_SHAPE.validate(input, options);
+		if (!shaped.error) return shaped;
+		const effort = effortDetailsInBundle(input, options);
+		return effort.length > 0 ? { value: input, error: { details: effort } } : shaped;
 	},
 };
 
@@ -941,6 +1007,8 @@ export const BLUEPRINTS = {
 		// only when given, and steps queued as step.add after it, each with its
 		// recover_on_failure / max_recoveries.
 		recovery_model: RECOVERY_MODEL.optional(),
+		// Failure recovery's effort (the same rule as its model; checked against `agent`).
+		recovery_effort: RECOVERY_EFFORT.optional(),
 		steps: Joi.array().items(REMOTE_CREATE_STEP).optional(),
 	}),
 	"sync.remote_workflow.schedule": REMOTE_SCHEDULE,

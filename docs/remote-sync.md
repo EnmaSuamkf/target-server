@@ -200,7 +200,7 @@ stored or mirrored:
 This covers every way a standalone step can reach a hub:
 
 - one step: `step.add`, and a `step.edit` that names the kind, gives one of the
-  four settings, or addresses a step that is already standalone;
+  settings (the effort included), or addresses a step that is already standalone;
 - a create: `steps` on `POST /api/sync/remote-workflows`, and
   `workflow.create_with_steps`;
 - a template: `template_id` on a create, `steps/from-template`,
@@ -388,6 +388,9 @@ never on the workflow command:
 - `recovery_model` (string or null) on the same create rides on
   `workflow.create` only when given. The hub refuses a model its runner has not
   enabled.
+- `recovery_effort` (a level of the workflow's agent, or null) on the same create
+  rides on `workflow.create` only when given. A level the agent does not have is
+  `400`. See [Efforts](#efforts).
 - A server template step's `recoverOnFailure` / `maxRecoveries` become
   `recover_on_failure` / `max_recoveries` on its `step.add`. A template stored
   before them sends the defaults: `false` / `1`.
@@ -412,7 +415,8 @@ Unknown `template_id` is `404 { "error": "unknown_template" }`.
 
 A standalone step (the hub's `docs/standalone-steps.md`) runs outside its
 workflow's conversation, in a session of its own. It is a step of kind
-`standalone` with four settings, each a string or `null`. `null` means inherited
+`standalone` with four settings and an [effort](#efforts), each a string or
+`null`. `null` means inherited
 from the workflow:
 
 | On the wire | In templates | Values |
@@ -421,17 +425,18 @@ from the workflow:
 | `standalone_model` | `standaloneModel` | any model of that agent |
 | `standalone_permission_mode` | `standalonePermissionMode` | `readOnly`, `acceptEdits`, `auto`, `manual`, `dontAsk`, `plan`, `bypassPermissions` |
 | `standalone_sandbox` | `standaloneSandbox` | `host`, `docker` |
+| `standalone_effort` | `standaloneEffort` | a level of the step's agent, see [Efforts](#efforts) |
 
 Only a hub that [advertises the kind](#step-kinds-capability) is sent one.
 
 - `step.add`, each step of `workflow.create_with_steps`, and each of the `steps`
   of `POST /api/sync/remote-workflows` accept `kind: "standalone"` and the four
-  settings. One that is left out is inherited.
+  settings and the effort. One that is left out is inherited.
 - A `step.edit` that omits a setting does not send it, so the hub keeps the step's
   stored value (the server's mirrored plan keeps it too). An explicit `null` makes
   it inherited.
 - The kind changes only when the `step.edit` names one. To make a standalone step
-  an agent step, send `kind: "task"` and leave the four settings out. A non-null
+  an agent step, send `kind: "task"` and leave the settings out. A non-null
   setting on a step of any other kind is `400`, like a value that is not in the
   table and a kind this server does not know.
 - `use_subagent` is always `false` on a standalone step, whatever the caller sends.
@@ -439,19 +444,23 @@ Only a hub that [advertises the kind](#step-kinds-capability) is sent one.
   its workflow has, and any edit of a step that already has more. The command then
   ends as `failed`, and the hub's message is in the `error.message` of its
   `command.ack` event (`GET /api/sync/events?remote_id=…`).
-- Remote steps (`GET /api/sync/remote-workflows/:id`) return `kind`, and the four
-  settings on a standalone step only.
+- Remote steps (`GET /api/sync/remote-workflows/:id`) return `kind`, and the
+  settings (the effort included) on a standalone step only.
 - Server templates, their export and import, and the [catalog
-  pull](#catalog-pull-catalog-syncv1) keep the kind and the four settings under
-  their template names. A template or a bundle with a step of a kind this server
+  pull](#catalog-pull-catalog-syncv1) keep the kind and the settings, the effort
+  included (`standaloneEffort`), under their template names. A template or a bundle with a step of a kind this server
   does not know is refused with `422` (`unknown step kind "…"`); it never becomes
   an agent step.
 
 What the hub reports through `POST /ingest`:
 
-- The `workflow.plan` snapshot carries the kind and the four settings. Each step of
-  `GET /api/workflows/:id` returns `kind`, and the four under their template names
-  on a standalone step only.
+- The `workflow.plan` snapshot carries the kind, the four settings and the effort
+  (`standalone_effort`, null when inherited). Each step of `GET /api/workflows/:id`
+  returns `kind`, and the settings under their template names on a standalone step
+  only (`standaloneEffort` included).
+- `workflow.created`, `workflow.updated` and the `workflow.plan` snapshot carry
+  `recovery_effort` (null = the CLI default). `GET /api/workflows/:id` returns it as
+  `recoveryEffort`. See [Efforts](#efforts).
 - `usage.snapshot` and `conversation.snapshot` of a standalone step carry
   `data.standalone: true` and `data.step_id`, with the step's own session id. That
   session is never the workflow's own conversation: in `GET /api/workflows/:id`,
@@ -461,6 +470,49 @@ What the hub reports through `POST /ingest`:
   is never shown as the workflow's.
 
 See `test/standalone-steps.test.mjs`.
+
+### Efforts
+
+How much an agent reasons. A standalone step has one (`standalone_effort`), and a
+workflow's Failure recovery has one (`recovery_effort`, on the create and on
+`workflow.create`). Each is a level of an agent, or `null`.
+
+Levels per agent (the same table as the hub's `effort.ts`):
+
+| Agent | Levels |
+| --- | --- |
+| `claude`, `codex` | `low`, `medium`, `high`, `xhigh`, `max` |
+| `copilot` | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` |
+| `cursor`, `free-code` | none: their effort goes in the model id, for example `claude-opus-4-8[effort=high]`, and the operator adds that id as a custom model |
+
+Absent and `null`:
+
+- On a create or an add, a key left out means no effort: a standalone step
+  inherits, and Failure recovery runs with the CLI default.
+- On a `step.edit`, a key left out keeps the stored effort. An explicit `null`
+  (or a blank string) clears it: back to inherited, or to the CLI default.
+- `null` is the default, never a guessed level. Recovery never inherits the
+  workflow's own effort. This server does not send the workflow's own `effort`:
+  the hub sets it itself.
+
+Refused, with `400` and `errors[]` (each one with `field`, `code` `effort` and a
+message that says why). Nothing is stored or sent:
+
+- a level the named agent does not have (`minimal` with `claude`), and any level
+  with `cursor` or `free-code`;
+- a level no agent has (`turbo`);
+- an effort on a step that is not standalone: an agent step or a command step, and
+  an edit of a stored agent step.
+
+A `step.edit` that leaves its kind or runner out is judged on the stored step. A
+standalone step with no runner of its own is only checked for a level some agent
+has, because the hub checks it against the agent it runs. Template saves answer
+`400` when every error is an effort error, and `422` for any other invalid body.
+
+Older hubs: a hub from before efforts sends none of these fields, so its plan and
+events read as `null`, and the dashboard shows the CLI default (or "inherited"),
+never a guessed level. It also does not read the efforts it is sent: an unknown
+key is ignored, so a level sent to it is not applied. Upgrade the hub to use them.
 
 ### Server catalog TCP / RCI on remote workflows
 
@@ -661,7 +713,7 @@ The server then creates the remote workflow (`created_by: "hub"`, `local_id`
 pending, `schedule_state: "armed"`), its steps under the given `step_key`s
 (already on the client) and its TCP/RCI selections, and marks the previous
 instance `fired`. A standalone step of `steps[]` carries `kind: "standalone"` and
-its four `standalone_*` settings, which the server keeps; no other step carries a
+its `standalone_*` settings (the four and the effort), which the server keeps; no other step carries a
 `kind`. A resend of an accepted announcement is idempotent: the
 event id comes back in `duplicates`. Otherwise it is rejected with one of these
 reasons and nothing is written:
