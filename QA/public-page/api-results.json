@@ -1,0 +1,59 @@
+{
+  "runId": "fa77c6f7",
+  "startedAt": "2026-12-29T16:30:23.157Z",
+  "finishedAt": "2026-12-29T16:30:28.605Z",
+  "server": "127.0.0.1:8990",
+  "cases": [
+    {
+      "id": "C1",
+      "title": "Page for visitors",
+      "ok": true,
+      "detail": "32 local files answered with their content types; both languages; no-store",
+      "ms": 170
+    },
+    {
+      "id": "C2",
+      "title": "Root and sign-in",
+      "ok": true,
+      "detail": "dashboard with a session, page with no, broken or signed-out cookies, auth entries and sign-in routes as stated; /health, the API and the Google file as before",
+      "ms": 445
+    },
+    {
+      "id": "C3",
+      "title": "A valid request",
+      "ok": true,
+      "detail": "one mail for each of two visitors, to qa-inbox@example.com, with the visitor's address as Reply-To and every field",
+      "ms": 545
+    },
+    {
+      "id": "C4",
+      "title": "Wrong requests",
+      "ok": true,
+      "detail": "17 field codes, the line breaks, a body that is not JSON and one over 16 KB: each answered as stated, no mail",
+      "ms": 2641
+    },
+    {
+      "id": "C5",
+      "title": "Robots and other sites",
+      "ok": true,
+      "detail": "a filled website answered 200 and wrote nothing; requests from another site were answered 403 and wrote nothing",
+      "ms": 282
+    },
+    {
+      "id": "C6",
+      "title": "Limit per visitor",
+      "ok": true,
+      "detail": "three requests of one visitor sent one mail each; the fourth: 429 visitor_limit and no mail; another visitor: 200 and one mail",
+      "ms": 1108
+    }
+  ],
+  "cleanup": {
+    "removed": 6,
+    "left": 0
+  },
+  "summary": {
+    "planned": 6,
+    "passed": 6,
+    "failed": 0
+  }
+}

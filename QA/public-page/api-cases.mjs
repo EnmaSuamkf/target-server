@@ -261,6 +261,12 @@ async function c1() {
 		if (ext === ".css") cssText.push(r.text);
 		fetched.push(file);
 	}
+	for (const css of cssText) {
+		expect(!/@import/.test(css), "a stylesheet imports another file: nothing may be loaded that way");
+		for (const [, target] of css.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)) {
+			expect(!/^(https?:)?\/\//.test(target) && !/^[a-z]+:/i.test(target), `a stylesheet loads ${target} from another host`);
+		}
+	}
 	const fonts = [...cssText.join("\n").matchAll(/url\((?:'|")?([^'")]+\.woff2)/g)].map((m) => `/landing/assets/fonts/${m[1]}`);
 	for (const font of new Set(fonts)) {
 		const r = await call("GET", font);
@@ -270,7 +276,18 @@ async function c1() {
 	// Five files: the three weights of IBM Plex Mono and Bricolage Grotesque, and IBM Plex Sans (its 500 and 600 use the 400 file).
 	expect(new Set(fonts).size === 5, `the stylesheet names ${new Set(fonts).size} font files, not 5`);
 	const script = await call("GET", "/landing/assets/page.js");
+	expect(script.status === 200, `the browser script answered ${script.status}`);
 	expect(!/https?:\/\//.test(script.text), "the browser script names another host");
+	// The modules the browser script imports are files the page names too: each one answers 200 as a script.
+	const imports = [...script.text.matchAll(/^import\s[^'"]*from\s+'(\.[^']+)'/gm)].map((m) => m[1]);
+	expect(imports.length > 0, "the browser script imports no local module");
+	for (const spec of imports) {
+		const file = `/landing/assets/${spec.replace(/^\.\//, "")}`;
+		const r = await call("GET", file);
+		expect(r.status === 200 && String(r.headers["content-type"]).startsWith("text/javascript"), `${file}, imported by the browser script, is not a script of 200`);
+		expect(r.bytes.length <= MAX_ASSET_BYTES, `${file} is over 200 KB`);
+		fetched.push(file);
+	}
 	return `${fetched.length} local files answered with their content types; both languages; no-store`;
 }
 
@@ -303,7 +320,17 @@ async function c2() {
 	expect(google !== undefined, "the repository has no Google verification file");
 	const verification = await call("GET", `/${google}`);
 	expect(verification.status === 200, `the Google verification file answered ${verification.status}`);
-	return "dashboard with a session, page with no or broken cookies, auth entries and sign-in routes as stated; /health, the API and the Google file as before";
+	// Last, because a sign-out ends every session of the administrator: a second sign-in is signed out at /.
+	const second = await call("POST", "/api/auth/login", { body: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD } });
+	const signedIn = cookieOf(second);
+	expect(signedIn !== null, "the second sign-in gave no session");
+	const before = await call("GET", "/", { headers: { cookie: signedIn } });
+	expect(before.text.includes(DASHBOARD_TITLE), "the second session is not the dashboard before the sign-out");
+	const out = await call("POST", "/api/auth/logout", { headers: { cookie: signedIn } });
+	expect(out.status === 204, `the sign-out answered ${out.status}, not 204`);
+	const after = await call("GET", "/", { headers: { cookie: signedIn } });
+	expect(after.text.includes('id="landing-data"'), "after the sign-out, / with the old cookie is not the page");
+	return "dashboard with a session, page with no, broken or signed-out cookies, auth entries and sign-in routes as stated; /health, the API and the Google file as before";
 }
 
 /** C3: a valid request sends exactly one mail, with the visitor's address as Reply-To, for two visitors. */
@@ -400,6 +427,7 @@ async function c6() {
 		const body = validRequest(`C6-X${i}`);
 		const r = await call("POST", "/api/access-requests", { body, headers: { "cf-connecting-ip": visitor } });
 		expect(r.status === 200, `request ${i} of the visitor answered ${r.status}, not 200`);
+		expect(mailsFor(body.business).length === 1, `request ${i} of the visitor wrote ${mailsFor(body.business).length} mails, not 1`);
 	}
 	const fourth = validRequest("C6-X4");
 	const refused = await call("POST", "/api/access-requests", { body: fourth, headers: { "cf-connecting-ip": visitor } });
@@ -409,7 +437,8 @@ async function c6() {
 	const another = validRequest("C6-Y");
 	const allowed = await call("POST", "/api/access-requests", { body: another, headers: { "cf-connecting-ip": newVisitor() } });
 	expect(allowed.status === 200, `another visitor answered ${allowed.status}, not 200`);
-	return "the fourth request of one visitor: 429 visitor_limit and no mail; another visitor: 200";
+	expect(mailsFor(another.business).length === 1, "another visitor's request wrote no single mail");
+	return "three requests of one visitor sent one mail each; the fourth: 429 visitor_limit and no mail; another visitor: 200 and one mail";
 }
 
 const RUNNERS = { C1: c1, C2: c2, C3: c3, C4: c4, C5: c5, C6: c6 };

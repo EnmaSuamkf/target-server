@@ -389,3 +389,18 @@ test("the phone rule takes the shapes that the message allows: the sign + may st
     assert.equal(checkAccessRequest({ ...base, phone }).errors.phone, "invalid", phone);
   }
 });
+
+test("the text colours of the page meet WCAG AA on white: the labels that failed the QA contrast check now pass", () => {
+	const css = fs.readFileSync(path.join(ASSETS, "page.css"), "utf8");
+	const luminance = (hex) => {
+		const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+		return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+	};
+	const ratio = (hex) => (1.05) / (luminance(hex) + 0.05);
+	const ctx = css.match(/\.node\[data-kind="ctx"\]\{--k:(#[0-9a-f]{6})\}/i);
+	const dial = css.match(/\.dial-ends > span:last-child\{color:(#[0-9a-f]{6})\}/i);
+	assert.ok(ctx, "the context label has its colour in the stylesheet");
+	assert.ok(dial, "the dial label has its colour in the stylesheet");
+	assert.ok(ratio(ctx[1]) >= 4.5, `the context label is ${ratio(ctx[1]).toFixed(2)}:1 on white`);
+	assert.ok(ratio(dial[1]) >= 4.5, `the dial label is ${ratio(dial[1]).toFixed(2)}:1 on white`);
+});
