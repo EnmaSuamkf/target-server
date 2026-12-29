@@ -185,7 +185,8 @@ test('the form: fields, limits and labels match the shared rules', () => {
     assert.ok(input.includes(`maxlength="${rule.max}"`), `${name} field has maxlength ${rule.max}`);
     assert.ok(html.includes(`<label for="f-${name}">`), `${name} has a label`);
   }
-  assert.match(html, /<form class="form" id="access-form" novalidate>/);
+  assert.match(html, /<form class="form" id="access-form" novalidate method="post" action="\/api\/access-requests">/, "the form has its method and action: a submit before the script never puts the data in the URL");
+  assert.match(html, /<button class="btn" type="submit" disabled>/, "the submit button waits for the script");
   assert.match(html, /<input id="f-website" name="website" type="text" tabindex="-1" autocomplete="off">/, 'the hidden website field is there');
   assert.match(html, /<div class="trap" aria-hidden="true">/);
 });
@@ -376,4 +377,15 @@ test('the shared access rules: required, limits, line breaks, formats, language 
 
   assert.equal(checkAccessRequest(null).ok, false);
   assert.equal(ACCESS_BODY_LIMIT_BYTES, 16 * 1024);
+});
+
+test("the phone rule takes the shapes that the message allows: the sign + may stand anywhere", async () => {
+  const { checkAccessRequest } = await import("../landing/assets/access-rules.mjs");
+  const base = { name: "QA", business: "QA", email: "qa@example.com", use: "QA", language: "es" };
+  for (const phone of ["(+34) 600 123 456", "(+1) 415-555-0100", "+34 600 123 456", "+44 (0)20 7946 0958"]) {
+    assert.equal(checkAccessRequest({ ...base, phone }).ok, true, phone);
+  }
+  for (const phone of ["llama-me", "12345", "+-()", "(+)"]) {
+    assert.equal(checkAccessRequest({ ...base, phone }).errors.phone, "invalid", phone);
+  }
 });

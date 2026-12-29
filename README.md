@@ -91,6 +91,12 @@ to `CONTACT_TO_EMAIL` (or `TARGET_SUPERUSER_EMAIL`), with the visitor's address 
 Reply-To. It stores nothing in the database; only a keyed hash of the visitor's
 address is kept in memory, for an hour.
 
+The limit per visitor counts the address that Cloudflare writes in `CF-Connecting-IP`
+(on Render every request reaches the server through Cloudflare, and a visitor cannot
+write that header). Turn the page on (`TARGET_LANDING=1`) only on a server that is
+behind Cloudflare: on any other, a client could send its own `CF-Connecting-IP` and
+get a new allowance each time, and use up the twenty requests of the day.
+
 To change the page's texts, see [`landing/README.md`](landing/README.md): every text
 is in one place in `landing/page.mjs`, and the browser's rules are in
 `landing/assets/access-rules.mjs`.

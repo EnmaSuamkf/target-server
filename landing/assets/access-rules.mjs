@@ -28,8 +28,9 @@ const CONTROL_MULTI_LINE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f
 // no comma, no angle brackets, no quotes, no spaces. The local part is at most 64 characters long.
 const EMAIL =
   /^(?!.{65,}@)[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])$/i;
-// Digits, spaces and + ( ) . - only, with at least six digits.
-const PHONE = /^\+?(?=(?:[^0-9]*[0-9]){6})[0-9 ()./-]+$/;
+// Digits, spaces and the signs + ( ) . - only, with at least six digits. The sign + may stand anywhere, as the
+// message the page shows for a wrong phone says: (+34) 600 123 456 is a phone.
+const PHONE = /^(?=(?:[^0-9]*[0-9]){6})[0-9+ ()./-]+$/;
 
 const lengthOf = (text) => Array.from(text).length;
 

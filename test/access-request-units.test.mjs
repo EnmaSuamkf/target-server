@@ -151,11 +151,64 @@ test("the form's handler imports no database and no organization code, and the s
 	const fs = await import("node:fs");
 	const source = fs.readFileSync(new URL("../landing/access-request.mjs", import.meta.url), "utf8");
 	const imports = [...source.matchAll(/^import .* from "([^"]+)";/gm)].map((m) => m[1]);
-	assert.deepEqual(imports.sort(), ["../mailer.mjs", "./assets/access-rules.mjs", "node:crypto", "node:net"].sort());
+	assert.deepEqual(imports.sort(), ["../boot-guards.mjs", "../mailer.mjs", "./assets/access-rules.mjs", "node:crypto", "node:net"].sort());
 	const server = fs.readFileSync(new URL("../server.mjs", import.meta.url), "utf8");
 	const route = server.indexOf('if (pathname === "/api/access-requests")');
 	const resolve = server.indexOf("const orgId = await resolveRequestOrg(req, res, pathname);");
 	const bump = server.indexOf("activityCache.bumpDataVersion(orgId);");
 	assert.ok(route > 0 && resolve > route, "the form is answered before the organization is resolved");
 	assert.ok(bump > resolve, "the activity cache is bumped only later, for the other routes");
+});
+
+test("a browser that says same-origin is the site's own page, whatever Host and Origin the proxy left", () => {
+	const host = "127.0.0.1:8900";
+	assert.equal(isFromAnotherSite({ host, origin: "https://www.example.org", "sec-fetch-site": "same-origin" }), false, "nginx rewrote Host: the page is still the site's own");
+	assert.equal(isFromAnotherSite({ host, origin: "https://www.example.org" }), true, "without the browser's statement Origin must match Host");
+});
+
+test("the configured public origin is the site's own, behind a proxy that rewrites Host", () => {
+	const host = "127.0.0.1:8900";
+	assert.equal(isFromAnotherSite({ host, origin: "https://targetworkflows.com" }, "https://targetworkflows.com"), false);
+	assert.equal(isFromAnotherSite({ host, origin: "https://evil.example" }, "https://targetworkflows.com"), true);
+	assert.equal(isFromAnotherSite({ host, origin: "http://targetworkflows.com" }, "https://targetworkflows.com"), true, "another scheme is another origin");
+});
+
+test("the file outbox is refused on a public bind: the answer is 503 and nothing is sent", async () => {
+	const http = await import("node:http");
+	const { createAccessRequestHandler } = await import("../landing/access-request.mjs");
+	const sent = [];
+	const handle = createAccessRequestHandler({
+		send: async (mail) => sent.push(mail),
+		recipients: () => ({ contact: "qa-inbox@example.com", superuser: "" }),
+		canDeliver: () => false,
+	});
+	const server = http.createServer(handle);
+	await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+	const port = server.address().port;
+	try {
+		const body = JSON.stringify({ name: "QA-Ana", business: "QA-Bazar", email: "qa-ana@example.com", phone: "", use: "QA-Vendo.", language: "es", website: "" });
+		const call = () =>
+			new Promise((resolve, reject) => {
+				const req = http.request({ host: "127.0.0.1", port, path: "/", method: "POST", headers: { "content-type": "application/json", "content-length": Buffer.byteLength(body) } }, (res) => {
+					let text = "";
+					res.setEncoding("utf8");
+					res.on("data", (chunk) => (text += chunk));
+					res.on("end", () => resolve({ status: res.statusCode, text }));
+				});
+				req.on("error", reject);
+				req.end(body);
+			});
+		const refused = await call();
+		assert.equal(refused.status, 503);
+		assert.deepEqual(JSON.parse(refused.text), { code: "unavailable" });
+		assert.equal(sent.length, 0, "no mail was sent");
+		const allowed = createAccessRequestHandler({ send: async (mail) => sent.push(mail), recipients: () => ({ contact: "qa-inbox@example.com", superuser: "" }), canDeliver: () => true });
+		server.removeAllListeners("request");
+		server.on("request", allowed);
+		assert.equal((await call()).status, 200, "with a delivering transport the request is accepted");
+		assert.equal(sent.length, 1, "and one mail is sent");
+		assert.equal(sent[0].replyTo, "qa-ana@example.com");
+	} finally {
+		server.close();
+	}
 });

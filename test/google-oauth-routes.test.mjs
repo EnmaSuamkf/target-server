@@ -162,7 +162,8 @@ test("callback activates invited pending user without password", async () => {
 		{ cookie: `${OAUTH_STATE_COOKIE}=${encodeURIComponent(state)}` },
 	);
 	assert.equal(cb.status, 302);
-	assert.equal(cb.headers.location, "http://127.0.0.1:8900/");
+	// The sign-in route, not "/": the public page is never shown to a session that a Google navigation sent.
+	assert.equal(cb.headers.location, "http://127.0.0.1:8900/login");
 	const setCookie = cb.headers["set-cookie"] ?? [];
 	const sessionParts = (Array.isArray(setCookie) ? setCookie : [setCookie]).map((c) => c.split(";")[0]);
 	const session = sessionParts.find((c) => c.startsWith("target_auth=")) ?? "";

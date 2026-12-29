@@ -34,7 +34,10 @@ export function AuthGate() {
 
 	const probe = useCallback(async () => {
 		try {
-			applySession(await fetchMe());
+			const session = await fetchMe();
+			applySession(session);
+			// The Google return lands on /login: with the session found there, the address becomes "/".
+			if (session && location.pathname === "/login") history.replaceState(null, "", "/");
 		} catch {
 			applySession(null);
 		}

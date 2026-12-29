@@ -1049,7 +1049,7 @@ npm start</pre>
 
       <div class="form-panel">
         <noscript><p class="form-foot">${T('Para enviar esta solicitud necesitas JavaScript. Sin él, el formulario no se muestra.', 'To send this request you need JavaScript. Without it, the form is not shown.')}</p></noscript>
-        <form class="form" id="access-form" novalidate>
+        <form class="form" id="access-form" novalidate method="post" action="/api/access-requests">
           <div class="field">
             <label for="f-name">${T('Nombre', 'Name')}</label>
             <input id="f-name" name="name" type="text" maxlength="${ACCESS_FIELDS.name.max}" autocomplete="name" required aria-describedby="err-name">
@@ -1079,7 +1079,7 @@ npm start</pre>
             <label for="f-website">${honeypotLabel}</label>
             <input id="f-website" name="${HONEYPOT_FIELD}" type="text" tabindex="-1" autocomplete="off">
           </div>
-          <button class="btn" type="submit">${T('Enviar solicitud', 'Send request')}</button>
+          <button class="btn" type="submit" disabled>${T('Enviar solicitud', 'Send request')}</button>
           <p class="form-status" id="form-status" role="status" aria-live="polite"></p>
           <p class="privacy">${privacy}</p>
           <p class="form-foot">${T('Te respondemos por correo.', 'We reply by email.')}</p>

@@ -29,3 +29,16 @@ test("signing out reloads / so the public page answers a visitor without a sessi
 	assert.match(source, /onSignOut=\{\(\) => \{ location\.replace\("\/"\); \}\}/);
 	assert.doesNotMatch(source, /onSignOut=\{\(\) => \{ applySession\(null\); \}\}/);
 });
+
+test("the dashboard's sign-in probe moves a session found at /login to /", () => {
+	const probe = source.match(/const probe = useCallback\([\s\S]*?\}, \[applySession\]\);/)?.[0];
+	assert.ok(probe, "the probe is there");
+	assert.match(probe, /if \(session && location\.pathname === "\/login"\) history\.replaceState\(null, "", "\/"\);/);
+});
+
+test("the public page sends a visitor who has a session to the dashboard, and enables its form only when its handler is attached", () => {
+	const pageJs = fs.readFileSync(new URL("../landing/assets/page.js", import.meta.url), "utf8");
+	assert.match(pageJs, /fetch\('\/api\/auth\/me', \{ credentials: 'same-origin', cache: 'no-store' \}\)/);
+	assert.match(pageJs, /if \(response\.ok\) location\.replace\('\/'\);/, "only a success moves the visitor");
+	assert.match(pageJs, /submit\.disabled = false;\s*\n\s*form\.addEventListener\('submit'/);
+});

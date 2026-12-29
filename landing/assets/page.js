@@ -5,6 +5,15 @@ import { checkAccessRequest, ACCESS_FIELDS } from './access-rules.mjs';
 
 const data = JSON.parse(document.getElementById('landing-data').textContent);
 
+// 0. A visitor who is signed in and came here from outside the site (a link in mail or chat) gets the dashboard.
+//    The browser sends the session with this same-site request, so the server answers the dashboard at "/". Only a
+//    success moves the visitor: a visitor without a session stays on the page.
+fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' })
+  .then((response) => {
+    if (response.ok) location.replace('/');
+  })
+  .catch(() => {});
+
 // 1. The language selector is a link that reloads the page in that language.
 //    The cookie keeps the choice for the next visit (the server reads it).
 document.querySelectorAll('[data-lang-choice]').forEach((link) => {
@@ -73,6 +82,9 @@ if (form) {
     doneBox.hidden = false;
     doneBox.focus();
   };
+
+  // The button is rendered disabled: it is enabled only now, when this handler is attached.
+  submit.disabled = false;
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();

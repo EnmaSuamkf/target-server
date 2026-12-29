@@ -1168,7 +1168,10 @@ async function handleAuthRoute(req, res, pathname, url) {
 				const active = getAuthUserByEmail(profile.email);
 				recordLogin(active.id);
 				signInUser(active, res);
-				return sendRedirect(res, `${authOrigin()}/`);
+				// The return lands on the sign-in route, which the dashboard app serves to everyone: the browser
+				// sent the new session with the response, and a navigation from Google does not carry a SameSite=Strict
+				// cookie to "/", where the public page would be shown to a signed-in user.
+				return sendRedirect(res, `${authOrigin()}/login`);
 			});
 		}
 		const issued = issueSelectOrgToken(profile.email);

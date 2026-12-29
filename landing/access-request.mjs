@@ -5,7 +5,8 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 import { checkAccessRequest, ACCESS_BODY_LIMIT_BYTES } from "./assets/access-rules.mjs";
-import { sendMail as mailerSendMail } from "../mailer.mjs";
+import { isDeliveringTransport, sendMail as mailerSendMail } from "../mailer.mjs";
+import { isLoopbackHost } from "../boot-guards.mjs";
 
 /** The limits of L7. */
 export const ACCESS_LIMITS = Object.freeze({ perVisitorPerHour: 3, perServerPerDay: 20, visitorWindowMs: 60 * 60 * 1000 });
@@ -67,9 +68,12 @@ export function visitorOf(headers, socketAddress) {
  * Whether another site sent the request. A browser always says so in Origin or in
  * Sec-Fetch-Site and a page cannot change them. A request with neither is not from a page.
  */
-export function isFromAnotherSite(headers) {
+export function isFromAnotherSite(headers, publicOrigin = null) {
   const fetchSite = headers["sec-fetch-site"];
   if (fetchSite === "cross-site" || fetchSite === "same-site") return true;
+  // A browser that says the request is same-origin means the page is the site's own, whatever Host the proxy
+  // gave the server (nginx's default proxy_pass rewrites it to the upstream address).
+  if (fetchSite === "same-origin" || fetchSite === "none") return false;
   const origin = headers.origin;
   if (origin === undefined) return false;
   let url;
@@ -78,6 +82,8 @@ export function isFromAnotherSite(headers) {
   } catch {
     return true;
   }
+  // The public address of the server is its own site too, behind a proxy that rewrites Host.
+  if (publicOrigin && url.origin === publicOrigin) return false;
   const host = String(headers.host ?? "").toLowerCase();
   // Behind Render the protocol the visitor used is in X-Forwarded-Proto: the same host without encryption is another site.
   const secure = String(headers["x-forwarded-proto"] ?? "").split(",")[0].trim() === "https";
@@ -229,6 +235,11 @@ export function createAccessRequestHandler({
     contact: String(process.env.CONTACT_TO_EMAIL ?? "").trim(),
     superuser: String(process.env.TARGET_SUPERUSER_EMAIL ?? "").trim(),
   }),
+  // Whether a mail transport that really delivers is in place. On a public bind a file or no-op transport
+  // would take the request and deliver nothing, so the answer is 503 then (see the server's instance below).
+  canDeliver = () => true,
+  // The public address of the server, as an origin: a page of that origin is the site's own.
+  publicOrigin = () => null,
   limits = {},
   secret = randomBytes(32),
 } = {}) {
@@ -254,7 +265,7 @@ export function createAccessRequestHandler({
 
   async function handle(req, res) {
     try {
-      if (isFromAnotherSite(req.headers)) return answer(res, 403, { error: "forbidden" });
+      if (isFromAnotherSite(req.headers, publicOrigin())) return answer(res, 403, { error: "forbidden" });
       const text = await readBodyLimited(req);
       if (text === null) return answer(res, 413, { error: "too_large" });
       const data = parseObject(text);
@@ -269,6 +280,10 @@ export function createAccessRequestHandler({
       const to = contact || superuser;
       if (!to) {
         log("access request: not sent (no recipient configured)");
+        return answer(res, 503, { code: "unavailable" });
+      }
+      if (!canDeliver()) {
+        log("access request: not sent (no mail transport that delivers)");
         return answer(res, 503, { code: "unavailable" });
       }
 
@@ -306,7 +321,20 @@ export function createAccessRequestHandler({
 // The handler of the server. Its clock can be set by the tests; the limits live as long as the process.
 let clock = () => Date.now();
 let current = null;
-const handler = () => (current ??= createAccessRequestHandler({ clock: () => clock() }));
+// On a loopback address (the tests, QA and a developer's machine) the file outbox is accepted; anywhere else the
+// mail must really go out.
+const handler = () =>
+  (current ??= createAccessRequestHandler({
+    clock: () => clock(),
+    canDeliver: () => isDeliveringTransport() || isLoopbackHost(process.env.HOST ?? "127.0.0.1"),
+    publicOrigin: () => {
+      try {
+        return new URL(process.env.TARGET_PUBLIC_URL ?? "").origin;
+      } catch {
+        return null;
+      }
+    },
+  }));
 
 /** Answers POST /api/access-requests for the server. */
 export function handleAccessRequest(req, res) {
