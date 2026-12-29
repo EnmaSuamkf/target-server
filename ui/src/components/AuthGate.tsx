@@ -34,7 +34,10 @@ export function AuthGate() {
 
 	const probe = useCallback(async () => {
 		try {
-			applySession(await fetchMe());
+			const session = await fetchMe();
+			applySession(session);
+			// The Google return lands on /login: with the session found there, the address becomes "/".
+			if (session && location.pathname === "/login") history.replaceState(null, "", "/");
 		} catch {
 			applySession(null);
 		}
@@ -50,7 +53,9 @@ export function AuthGate() {
 
 	const onSignedIn = useCallback((session: AuthSession) => {
 		applySession(session);
-		if (path === "/setup" || path === "/reset") {
+		// Signing in from the sign-in page, the setup or reset link, or a choose-organization
+		// return leaves the dashboard at "/". A device-approval link keeps its own address.
+		if (path === "/setup" || path === "/reset" || path === "/login" || path === "/") {
 			history.replaceState(null, "", "/");
 		}
 	}, [applySession, path]);
@@ -82,7 +87,8 @@ export function AuthGate() {
 
 	return (
 		<UnauthorizedContext.Provider value={onUnauthorized}>
-			<App user={user!} catalog={catalog} onSignOut={() => { applySession(null); }} />
+			{/* A sign-out reloads "/": the public page answers a visitor without a session. */}
+			<App user={user!} catalog={catalog} onSignOut={() => { location.replace("/"); }} />
 		</UnauthorizedContext.Provider>
 	);
 }

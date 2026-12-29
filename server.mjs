@@ -256,6 +256,16 @@ import { buildTestPayloads } from "./otel-test-payload.mjs";
 import { initDevKey, secretsAvailable } from "./secrets.mjs";
 import { effortProblem } from "./efforts.mjs";
 import { STANDALONE_FIELDS, standaloneSettingsToWire } from "./standalone.mjs";
+import { renderLandingPage } from "./landing/page.mjs";
+import { chooseLanguage } from "./landing/lang.mjs";
+import { handleAccessRequest } from "./landing/access-request.mjs";
+import {
+	LANDING_ASSET_PREFIX,
+	isAppEntryQuery,
+	landingAssetFile,
+	landingAssetType,
+	landingEnabled,
+} from "./landing/server-routes.mjs";
 
 const PORT = Number.parseInt(process.env.PORT ?? "8900", 10);
 const HOST = process.env.HOST ?? "127.0.0.1";
@@ -263,6 +273,7 @@ const INGEST_TOKEN = process.env.TARGET_INGEST_TOKEN ?? "";
 const AUTH_DISABLED = process.env.TARGET_AUTH_DISABLED === "1";
 const DEVICE_LINKING_MODE = process.env.TARGET_DEVICE_LINKING_MODE ?? "legacy";
 const PUBLIC_DIR = fileURLToPath(new URL("./public/dist", import.meta.url));
+const LANDING_ASSETS_DIR = fileURLToPath(new URL("./landing/assets", import.meta.url));
 const UI_DIR = fileURLToPath(new URL("./ui", import.meta.url));
 const UI_SOURCES = ["src", "index.html", "vite.config.ts", "package.json"];
 const SKIP_STALE_CHECK = Boolean(process.env.TARGET_SKIP_UI_STALE_CHECK);
@@ -811,7 +822,7 @@ function sendUiNotice(res, { title, lead, commands }) {
 	);
 }
 
-async function serveStatic(res, urlPath) {
+async function serveStatic(res, urlPath, extraHeaders = {}) {
 	const rel = urlPath === "/" ? "index.html" : urlPath.replace(/^\/+/, "");
 	const filePath = path.resolve(PUBLIC_DIR, rel);
 	if (!filePath.startsWith(PUBLIC_DIR)) return sendJson(res, 403, { error: "forbidden" });
@@ -836,7 +847,7 @@ async function serveStatic(res, urlPath) {
 		try {
 			const buf = await readFile(target);
 			const ext = path.extname(target).toLowerCase();
-			res.writeHead(200, { "content-type": STATIC_TYPES[ext] ?? "application/octet-stream" });
+			res.writeHead(200, { "content-type": STATIC_TYPES[ext] ?? "application/octet-stream", ...extraHeaders });
 			res.end(buf);
 			return true;
 		} catch {
@@ -853,6 +864,63 @@ async function serveStatic(res, urlPath) {
 		if (await tryPath(indexPath)) return;
 	}
 	sendJson(res, 404, { error: "not found" });
+}
+
+/** Whether the public page is on; the environment and the public URL are read on each request. */
+function landingOn() {
+	return landingEnabled({ env: process.env, publicUrl: () => publicUrl({ host: HOST, port: PORT }).replace(/\/$/, "") });
+}
+
+/**
+ * The session of a request to `/`: the user GET /api/auth/me would answer for, or null.
+ * Writes no error: an expired, broken, revoked or orphaned cookie is simply no session.
+ */
+async function landingSession(req, res) {
+	const token = readToken(req);
+	if (!token) return null;
+	const payload = verifyJwt(token, getJwtSecret());
+	if (!payload || typeof payload.sub !== "string") return null;
+	const orgId = payload.su !== true && typeof payload.org === "string" && payload.org ? payload.org : DEFAULT_ORG_ID;
+	if (orgId !== DEFAULT_ORG_ID) {
+		const org = getOrganization(orgId);
+		if (!org || org.status === "disabled") return null;
+	}
+	try {
+		return await runWithOrg(orgId, () => authenticate(req, res));
+	} catch {
+		return null;
+	}
+}
+
+/** `/` with the page on: the dashboard for a session or an auth entry query, else the page. Never cacheable. */
+async function serveLandingRoot(req, res, url) {
+	const noStore = { "cache-control": "no-store" };
+	if (isAppEntryQuery(url.searchParams) || (await landingSession(req, res))) return serveStatic(res, "/", noStore);
+	const lang = chooseLanguage({
+		query: url.searchParams.get("lang"),
+		cookieHeader: req.headers.cookie,
+		acceptLanguage: req.headers["accept-language"],
+	});
+	res.writeHead(200, { "content-type": "text/html; charset=utf-8", ...noStore });
+	res.end(renderLandingPage({ lang, baseUrl: publicUrl({ host: HOST, port: PORT }).replace(/\/$/, "") }));
+}
+
+/** A file of the public page (landing/assets). Public: no session and no organization. */
+async function serveLandingAsset(res, urlPath) {
+	const file = landingAssetFile(LANDING_ASSETS_DIR, urlPath);
+	const type = file ? landingAssetType(file) : null;
+	if (!file || !type) return sendJson(res, 404, { error: "not found" });
+	try {
+		const body = await readFile(file);
+		res.writeHead(200, {
+			"content-type": type,
+			"cache-control": "public, max-age=3600",
+			"x-content-type-options": "nosniff",
+		});
+		res.end(body);
+	} catch {
+		sendJson(res, 404, { error: "not found" });
+	}
 }
 
 async function userResponse(user) {
@@ -1100,7 +1168,10 @@ async function handleAuthRoute(req, res, pathname, url) {
 				const active = getAuthUserByEmail(profile.email);
 				recordLogin(active.id);
 				signInUser(active, res);
-				return sendRedirect(res, `${authOrigin()}/`);
+				// The return lands on the sign-in route, which the dashboard app serves to everyone: the browser
+				// sent the new session with the response, and a navigation from Google does not carry a SameSite=Strict
+				// cookie to "/", where the public page would be shown to a signed-in user.
+				return sendRedirect(res, `${authOrigin()}/login`);
 			});
 		}
 		const issued = issueSelectOrgToken(profile.email);
@@ -4454,6 +4525,30 @@ const server = createServer(async (req, res) => {
 	try {
 		const url = new URL(req.url, `http://${req.headers.host ?? HOST}`);
 		const { pathname } = url;
+		// The public page and its files are answered before any organization is resolved,
+		// so no cookie can turn them into a JSON error. With the page off they do not exist.
+		const landing = landingOn();
+		if (pathname.startsWith(LANDING_ASSET_PREFIX)) {
+			if (!landing || req.method !== "GET") return sendJson(res, 404, { error: "not found" });
+			return void (await serveLandingAsset(res, pathname));
+		}
+		if (pathname === "/api/access-requests") {
+			if (!landing) return sendJson(res, 404, { error: "not found" });
+			if (req.method !== "POST") return sendJson(res, 405, { error: "method not allowed" });
+			// The access form (landing/access-request.mjs): no organization, no database, no activity cache.
+			return void (await handleAccessRequest(req, res));
+		}
+		if (req.method === "GET" && pathname === "/") {
+			// "/" is never cacheable: the page's answer and the dashboard's answer alike, with the page on or off.
+			if (landing) return void (await serveLandingRoot(req, res, url));
+			return void (await serveStatic(res, "/", { "cache-control": "no-store" }));
+		}
+		// The dashboard's own files and routes (/, /login, /setup, /reset, /link/device/x, the Google
+		// file) need no organization: a cookie of a removed organization or user must not turn them
+		// into a JSON error. The API and /health keep their checks.
+		if (req.method === "GET" && !pathname.startsWith("/api/") && pathname !== "/health") {
+			return void (await serveStatic(res, pathname));
+		}
 		const orgId = await resolveRequestOrg(req, res, pathname);
 		if (orgId == null) return;
 		await runWithOrg(orgId, async () => {

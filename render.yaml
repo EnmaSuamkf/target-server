@@ -44,6 +44,10 @@ services:
         sync: false
       - key: TARGET_SUPERUSER_EMAIL
         sync: false
+      # Where the access requests of the public page are mailed, with the visitor's address as
+      # Reply-To. Without it they go to TARGET_SUPERUSER_EMAIL. Set in the Render dashboard.
+      - key: CONTACT_TO_EMAIL
+        sync: false
       - key: TARGET_SEED_ADMIN_PASSWORD
         sync: false
       - key: TARGET_AUTH_SECRET

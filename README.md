@@ -6,6 +6,15 @@ hub) and visualises workflows, steps, token usage and errors.
 
 Wire contract it implements: `docs/report-server.es.html` §7 in the target repo.
 
+## Open source
+
+target-server is open source under the [MIT License](LICENSE). Everyone may run
+their own: the steps are in [Run it on your own machine](#run-it-on-your-own-machine),
+and nothing has to be asked of anyone for that. The server deployed at
+https://targetworkflows.com is optional; to ask for access to it, see
+[The public page and the access form](#the-public-page-and-the-access-form).
+Contributions are welcome: see [Contributing](#contributing).
+
 ## Codex workflows
 
 Select a connected client that advertises `codex` as installed. The client
@@ -33,6 +42,64 @@ node --version                  # must show v24.x.x
 
 `npm run start` runs `scripts/check-node.mjs` first and prints these hints when
 the version is too low.
+
+## Run it on your own machine
+
+Clone the repository and start the server (Node 24, see [Requirements](#requirements)):
+
+```bash
+git clone https://github.com/EnmaSuamkf/target-server.git
+cd target-server
+npm ci
+npm run ui:install
+export TARGET_DEVICE_LINKING_MODE=optional
+npm start
+```
+
+The server listens at http://127.0.0.1:8900. Open it in the browser: that is the
+dashboard. Its first administrator account is the one described in [Run](#run).
+On PowerShell, set the variable with `$env:TARGET_DEVICE_LINKING_MODE = "optional"`
+before `npm start`.
+
+To link a Target hub to your server, start the hub (see the
+[hub's instructions](https://github.com/EnmaSuamkf/target#run-it-on-your-machine)),
+then, in the hub, open Settings → **Optional server connection** → **Connect with
+my server**, and enter the address of your server, `http://127.0.0.1:8900`. The hub
+asks you to approve the link in your browser. Linking is described in
+[Optional linked devices](#optional-linked-devices).
+
+Nothing else is needed: the hub and your server work on your machine without any
+access to the deployed server.
+
+## The public page and the access form
+
+At the root of targetworkflows.com a visitor who is not signed in sees the public
+page: what Target and target-server are, how to run them, and an access form for
+the deployed server. The page is in Spanish and in English (the selector at the top
+right; `?lang=es` or `?lang=en` also work). Its **Log in** button goes to
+`/login`, and whoever is signed in sees the dashboard at `/`.
+
+The page is served only when the server decides so: `TARGET_LANDING=1` turns it on
+and `TARGET_LANDING=0` turns it off. Without the variable it is on only when the
+server's public URL is on `targetworkflows.com`. When it is off, `/` is the dashboard
+and the page's files and the form's address answer 404.
+
+The form sends a request to `POST /api/access-requests`. The server checks it with
+the same rules as the browser, sends at most three requests per visitor per hour and
+twenty per UTC day for the whole server, and sends one mail for each accepted request
+to `CONTACT_TO_EMAIL` (or `TARGET_SUPERUSER_EMAIL`), with the visitor's address as
+Reply-To. It stores nothing in the database; only a keyed hash of the visitor's
+address is kept in memory, for an hour.
+
+The limit per visitor counts the address that Cloudflare writes in `CF-Connecting-IP`
+(on Render every request reaches the server through Cloudflare, and a visitor cannot
+write that header). Turn the page on (`TARGET_LANDING=1`) only on a server that is
+behind Cloudflare: on any other, a client could send its own `CF-Connecting-IP` and
+get a new allowance each time, and use up the twenty requests of the day.
+
+To change the page's texts, see [`landing/README.md`](landing/README.md): every text
+is in one place in `landing/page.mjs`, and the browser's rules are in
+`landing/assets/access-rules.mjs`.
 
 ## Run
 
@@ -331,6 +398,8 @@ Full wire contract: [`docs/remote-sync.md`](docs/remote-sync.md).
 | `PORT` | `8900` | HTTP port |
 | `HOST` | `127.0.0.1` | Bind address |
 | `TARGET_SERVER_DB` | `./target-server.db` | SQLite file (clients, commands, events) |
+| `TARGET_LANDING` | on only for `targetworkflows.com` | `1` turns the [public page](#the-public-page-and-the-access-form) on at `/`, `0` turns it off. Without it, the page is on only when the public URL is on `targetworkflows.com` |
+| `CONTACT_TO_EMAIL` | _(empty)_ | Where the access requests of the public page are mailed, with the visitor's address as Reply-To. Without it they go to `TARGET_SUPERUSER_EMAIL`; without either, the form answers 503 |
 
 **Target hub client** — add to `~/.target/.env` on the machine that runs
 workflows (also readable from the repo-root `.env` when the hub starts):
@@ -618,3 +687,17 @@ message), its remaining fields as labelled facts, and — for `workflow.plan` �
 its steps as a list you can open. The raw JSON stays one click away under "Raw
 payload", so nothing the summary leaves out is lost. `lib/eventSummary.ts` owns
 that mapping; kinds it has never seen still get every scalar labelled.
+
+## Contributing
+
+Everyone may try target-server and contribute, with code or without it. The
+commands for the checks before a pull request, the rules for what must never be
+published, and the pull request conventions are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+target-server is released under the [MIT License](LICENSE).
+
+The fonts of the public page keep their own license: Bricolage Grotesque, IBM Plex
+Sans and IBM Plex Mono, under the SIL Open Font License 1.1. Their woff2 files and
+the license texts (`OFL-*.txt`) are in [`landing/assets/fonts/`](landing/assets/fonts/).
