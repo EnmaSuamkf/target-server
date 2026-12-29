@@ -87,7 +87,9 @@ export const KIND_INFO: Record<string, KindInfo> = {
 	},
 	"conversation.snapshot": {
 		label: "Conversation snapshot",
-		tip: "A privacy-safe summary of the ongoing conversation: turn count and mode only - message content is never sent.",
+		// What the hub really sends (../target/hub/workflow.ts, reportUsageSnapshot; remote-config.ts). A linked hub is
+		// forced to the full mode, and a hub that was never linked keeps its own setting, which is off unless switched on.
+		tip: "A summary of the ongoing conversation: its turn count and mode. A hub linked to target-server sends the text of the conversation's prose turns, whatever its own setting says. A hub that was never linked sends nothing, unless its reporting was switched on by hand: then the turn count, or the text in full mode. A hub whose link is pending, paused or revoked sends nothing. Tool calls and hidden reasoning are left out.",
 	},
 	"target.snapshot": {
 		label: "Target snapshot",

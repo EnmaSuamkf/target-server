@@ -491,7 +491,9 @@ export function summarizeEvent(kind: string, data: Record<string, unknown> | nul
 		case "conversation.snapshot": {
 			const turns = asNum(data.turns);
 			const mode = asStr(data.mode);
-			headline = `${data.standalone === true ? "Standalone step · " : ""}${turns ?? 0} ${turns === 1 ? "turn" : "turns"}${mode ? ` · ${mode} mode` : ""} · no message content is ever sent`;
+			// The hub sends the text only in the full mode (a linked hub always uses it); otherwise it sends the turn count.
+			const sent = mode === "full" ? "the text of the prose turns is sent" : "only the turn count is sent";
+			headline = `${data.standalone === true ? "Standalone step · " : ""}${turns ?? 0} ${turns === 1 ? "turn" : "turns"}${mode ? ` · ${mode} mode` : ""} · ${sent}`;
 			take("turns", "mode", "standalone");
 			break;
 		}

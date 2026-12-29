@@ -53,7 +53,7 @@ function pickTransport() {
 	return { name: "file", t: null };
 }
 
-async function sendViaResend({ to, subject, text, html }) {
+async function sendViaResend({ to, subject, text, html, replyTo }) {
 	const res = await fetch("https://api.resend.com/emails", {
 		method: "POST",
 		headers: {
@@ -66,6 +66,7 @@ async function sendViaResend({ to, subject, text, html }) {
 			subject,
 			text,
 			...(html ? { html } : {}),
+			...(replyTo ? { reply_to: replyTo } : {}),
 		}),
 	});
 	const body = await res.json().catch(() => ({}));
@@ -88,25 +89,44 @@ export function mailTransportName() {
 	return transportName;
 }
 
-export async function sendMail({ to, subject, text, html }) {
+/**
+ * Sends one mail. `replyTo`, when given, is the address the answers go to, in every transport;
+ * without it the mail is exactly what it was. `quietRecipient` keeps the recipient out of the log.
+ */
+export async function sendMail({ to, subject, text, html, replyTo = "", quietRecipient = false }) {
 	if (transportName === "noop") {
-		console.log(`[target-server] mail (noop): to=${to} subject=${subject}`);
+		console.log(`[target-server] mail (noop): to=${quietRecipient ? "(hidden)" : to} subject=${subject}`);
 		return { sent: true, transport: "noop" };
 	}
 	if (transportName === "file") {
 		const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 		const path = join(OUTBOX, `${stamp}.eml`);
-		const eml = [`From: ${FROM}`, `To: ${to}`, `Subject: ${subject}`, "MIME-Version: 1.0", 'Content-Type: text/plain; charset=utf-8', "", text].join("\r\n");
+		const headers = [`From: ${FROM}`, `To: ${to}`, ...(replyTo ? [`Reply-To: ${replyTo}`] : []), `Subject: ${subject}`];
+		const eml = [...headers, "MIME-Version: 1.0", 'Content-Type: text/plain; charset=utf-8', "", text].join("\r\n");
 		writeFileSync(path, eml, "utf8");
 		console.log(`[target-server] mail (file): wrote ${path}`);
 		return { sent: true, transport: "file", path };
 	}
 	if (transportName === "resend") {
-		await sendViaResend({ to, subject, text, html });
+		await sendViaResend({ to, subject, text, html, replyTo });
 		return { sent: true, transport: "resend" };
 	}
-	await transport.sendMail({ from: FROM, to, subject, text, html });
+	await transport.sendMail({ from: FROM, to, subject, text, html, ...(replyTo ? { replyTo } : {}) });
 	return { sent: true, transport: "smtp" };
+}
+
+/**
+ * For the tests only: puts another transport in place of the configured one, and returns the one it replaced.
+ * Pass what the returned object held to put it back.
+ */
+export function swapMailTransportForTests(next) {
+	const previous = { name: transportName, transport, resendApiKey };
+	if (next) {
+		transportName = next.name;
+		transport = next.transport ?? null;
+		resendApiKey = next.resendApiKey ?? "";
+	}
+	return previous;
 }
 
 export function outboxDir() {
