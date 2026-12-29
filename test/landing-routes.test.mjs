@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import test, { after, before } from "node:test";
@@ -45,6 +46,23 @@ const googleFileAnswers = (r) =>
 		? r.status === 200 && r.bytes.equals(fs.readFileSync(path.join(ROOT, "ui/public/googledee01a7da108caa3.html")))
 		: r.status === 503;
 const isJsonError = (r, status) => r.status === status && r.type.startsWith("application/json");
+
+/** A request whose path is sent exactly as written: the URL parser of fetch would resolve the dot segments first. */
+function rawGet(rawPath) {
+	return new Promise((resolve, reject) => {
+		const port = new URL(base).port;
+		const req = http.request({ host: "127.0.0.1", port, path: rawPath, method: "GET" }, (res) => {
+			const chunks = [];
+			res.on("data", (chunk) => chunks.push(chunk));
+			res.on("end", () => {
+				const bytes = Buffer.concat(chunks);
+				resolve({ status: res.statusCode, type: res.headers["content-type"] ?? "", cache: res.headers["cache-control"] ?? "", text: bytes.toString("utf8"), bytes });
+			});
+		});
+		req.on("error", reject);
+		req.end();
+	});
+}
 
 async function get(pathname, { cookie, headers = {}, method = "GET", body } = {}) {
 	const init = { method, redirect: "manual", headers: { ...authed(cookie), ...headers } };
@@ -293,9 +311,20 @@ test("with the page on, the page's files answer 200 with their content types, an
 			assert.equal(r.bytes.equals(fs.readFileSync(path.join(ROOT, "landing/assets", file))), true, `${url} is the file`);
 			assert.match(r.cache, /^public, max-age=/);
 		}
-		for (const url of ["/landing/assets/img/missing.webp", "/landing/assets/README.md", "/landing/assets/%2e%2e/%2e%2e/server.mjs", "/landing/assets/fonts/../../../package.json"]) {
+		for (const url of ["/landing/assets/img/missing.webp", "/landing/assets/README.md"]) {
 			assert.ok(isJsonError(await get(url), 404), `${url} is not served`);
 		}
+		// The URL parser resolves "%2e%2e" and "../" before the server sees them, so these two reach the dashboard's
+		// route for /server.mjs and /package.json: its answer is 404 with the bundle built, and the build notice (503)
+		// without it. Either way they are not served as files of the page, and not as the server's source.
+		for (const url of ["/landing/assets/%2e%2e/%2e%2e/server.mjs", "/landing/assets/fonts/../../../package.json"]) {
+			const r = await get(url);
+			assert.equal(r.status, DASHBOARD_BUILT ? 404 : 503, `${url} is not served (${r.status})`);
+			assert.ok(!r.text.includes("createServer") && !r.text.includes('"name": "target-server"'), `${url} is not the server's source`);
+		}
+		// An encoded separator is not resolved by the URL parser: it reaches the page's files, which refuse it.
+		const encoded = await rawGet("/landing/assets/..%2F..%2Fserver.mjs");
+		assert.ok(isJsonError(encoded, 404), "an encoded traversal is refused by the page's files");
 	});
 });
 
