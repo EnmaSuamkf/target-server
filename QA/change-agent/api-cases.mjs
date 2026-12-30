@@ -34,36 +34,42 @@
  *   C1  a real change: a hub workflow goes from claude to codex through the hub's API. The server's list and detail say
  *       codex; the activity has exactly one workflow.agent_changed, with the six fields of contract A2, and the
  *       workflow.updated with the new agent came before it. A change the hub refuses (a runner it does not know, the
- *       current one) reports nothing.
+ *       current one) reports nothing. A second workflow, with two steps pending and a model and an effort in the change,
+ *       reports the first of them as step_id and step_number.
  *   C2  a remote workflow: created from the server with claude, changed on the hub to codex: the server's answers for
  *       remote workflows say codex. Another one that did not change keeps claude, and one the hub has not reported
  *       keeps the agent it was created with.
- *   C3  no way back: after the change, a late usage.snapshot and a late step event of the claude conversation arrive:
+ *   C3  no way back: after the change, late usage.snapshots (one taken before the change, one after it) and late step
+ *       events of the claude conversation arrive, and a batch is repeated:
  *       the agent is still codex; each conversation has the cost of its own agent; the filter by claude and the filter
  *       by codex both find the workflow.
  *   C4  estimates: a completed workflow with two agents in its main conversation is left out of the estimate; one with a
  *       single agent, one whose agent changed before anything ran, and one with a standalone step on another agent are
- *       counted (checked as the sample sizes of the estimate for codex and for claude).
+ *       counted (each is sent alone, and the sample sizes of the estimate for codex and for claude are read after it).
  *   C5  recovery agent: set, changed and cleared on the hub, the API answer follows, with the id and with null; a
- *       workflow whose hub never sent the key has no recoveryAgent in the answer.
+ *       workflow whose hub never sent the key has no recoveryAgent in the answer. The hub's workflow.created,
+ *       workflow.updated and workflow.plan all carry the key.
  *   C6  upgrade and older hubs: a database written by the code of main opens with this code, on a copy: its workflows,
  *       details, remote workflows, estimates and agent filters are the answers of main's code on the same database (the
- *       one difference, the codex filter that finds the workflow with a standalone codex step, is checked as such); the
- *       fixture's golden answers agree; and malformed workflow.agent_changed payloads are stored and break no answer.
+ *       two differences are checked as such: the codex filter that finds the workflow with a standalone codex step, and
+ *       the `agent` each usage session now carries); the fixture's golden answers agree; the same events of an older hub
+ *       give the same on both; a remote workflow that was in the database follows its hub's change; and malformed
+ *       workflow.agent_changed payloads are stored and break no answer.
  *
  * Options:
  *   --cases C1,C3   runs only those cases (the hub is still started and linked)
  *   --seed          prepares the data of C7 and C8 on the server (the events, a remote workflow, the prices), keeps it,
  *                   and prints its ids; no hub, no case
  *   --clean         removes every QA- row of the database (the seeded data and any left by a run); no hub, no case
+ *                   (--seed and --clean only print: they leave api-results.json as the last run wrote it)
  *   --help          this text
  *
  * Output: one line per case, `PASS C<n> <title>` or `FAIL C<n> <title>: <reason>`, a line about the cleanup, and the last
  * line `QA SUMMARY planned=<n> passed=<n> failed=<n>`. The details, with every secret masked, go to api-results.json
  * next to this file. Exit 0 only when failed=0 and the cleanup left nothing behind; 1 otherwise; 2 when it refuses.
  *
- * Plain Node >= 24, built-ins only. It waits for the hub's sync tick (10 s by default), so a full run takes about two
- * minutes on a quiet machine.
+ * Plain Node >= 24, built-ins only. It waits for the hub's sync tick (10 s by default), so a full run takes about half a
+ * minute on a quiet machine.
  */
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -192,6 +198,10 @@ const REQUEST_TIMEOUT_MS = 20_000;
 const HUB_WAIT_MS = 60_000;
 const CASE_WAIT_MS = 60_000;
 const POLL_MS = 1_000;
+/** The longest wait for the server's sign-in limit; a longer one refuses. */
+const SIGN_IN_WAIT_S = 300;
+/** How often the script's hub reports: the shortest interval a hub accepts. */
+const REPORT_INTERVAL_MS = 1_000;
 const T0 = Date.now() - 3_600_000;
 const at = (seconds) => new Date(T0 + seconds * 1000).toISOString();
 
@@ -220,6 +230,8 @@ const SECRET_KEY = /secret|token|password|authorization|cookie|credential/i;
 function maskText(text) {
 	let out = String(text);
 	for (const value of secrets) out = out.split(value).join("***");
+	// The results are committed in a public repository: no path of the machine that ran them.
+	out = out.split(path.dirname(REPO_DIR)).join("..").split(os.homedir()).join("~");
 	return out
 		.replace(/\bsync_[0-9a-f]{16,}/gi, "***")
 		.replace(/\b(Bearer\s+)[\w.~+/=-]{6,}/gi, "$1***")
@@ -239,7 +251,7 @@ const results = {
 	mode: MODE,
 	startedAt: new Date().toISOString(),
 	server: SERVER,
-	hub: { source: HUB_REPO, branch: null, commit: null, started: false, port: null },
+	hub: { source: "../target", branch: null, commit: null, started: false, port: null },
 	cases: [],
 	created: [],
 	cleanup: null,
@@ -314,7 +326,7 @@ async function request(origin, method, route, { body, cookie, bearer } = {}) {
 	} catch {
 		json = null;
 	}
-	return { status: res.status, json, setCookie: res.headers.getSetCookie?.() ?? [] };
+	return { status: res.status, json, setCookie: res.headers.getSetCookie?.() ?? [], retryAfter: Number(res.headers.get("retry-after")) || 0 };
 }
 
 /** Polls `fn` until it returns a truthy value; throws the `what` message on timeout. */
@@ -350,7 +362,14 @@ let COOKIE = null;
 const srv = (method, route, body) => request(SERVER, method, route, { body, cookie: COOKIE });
 
 async function signIn() {
-	const res = await request(SERVER, "POST", "/api/auth/login", { body: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD } });
+	const login = () => request(SERVER, "POST", "/api/auth/login", { body: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD } });
+	let res = await login();
+	if (res.status === 429 && res.retryAfter > 0 && res.retryAfter <= SIGN_IN_WAIT_S) {
+		// Several runs in a row reach the server's sign-in limit: wait what it asks, once.
+		say(`sign-in limit of the server reached: waiting the ${res.retryAfter} s it asks`);
+		await sleep((res.retryAfter + 1) * 1000);
+		res = await login();
+	}
 	if (res.status !== 200) throw new Error(`sign in to the server as the QA admin: HTTP ${res.status}`);
 	const pair = res.setCookie.map((c) => c.split(";")[0]).find((c) => c.startsWith("target_auth="));
 	if (!pair) throw new Error("no session cookie in the sign-in answer");
@@ -466,13 +485,14 @@ async function startHub() {
 	HUB = `http://127.0.0.1:${hubPort}`;
 	results.hub.port = hubPort;
 
-	// The hub's sync client of this run: registered on the server, its token in the hub's .env (read at its start).
+	// The hub's sync client of this run: registered on the server, its token in the hub's .env (read at its start). So
+	// is the report interval: the hub sets its report timer once, when it starts, from this value.
 	const reg = await srv("POST", "/api/sync/register", { name: qa("hub") });
 	if (reg.status !== 201 || !reg.json?.client_token) throw new Error(`register the hub's sync client: HTTP ${reg.status}`);
 	addSecret(reg.json.client_token);
 	HUB_CLIENT = { id: reg.json.client_id, name: qa("hub") };
 	results.created.push({ what: "sync client (hub link)", id: HUB_CLIENT.id });
-	fs.writeFileSync(path.join(HUB_HOME, ".env"), envFile({ TARGET_SYNC_URL: SERVER, TARGET_SYNC_TOKEN: reg.json.client_token }), { mode: 0o600 });
+	fs.writeFileSync(path.join(HUB_HOME, ".env"), envFile({ TARGET_SYNC_URL: SERVER, TARGET_SYNC_TOKEN: reg.json.client_token, TARGET_REPORT_INTERVAL_MS: REPORT_INTERVAL_MS }), { mode: 0o600 });
 
 	const log = fs.openSync(path.join(LOG_DIR, "hub.log"), "w", 0o600);
 	const child = spawn(process.execPath, [path.join(HUB_REPO, "hub", "daemon.ts")], {
@@ -486,7 +506,7 @@ async function startHub() {
 	await waitUntil(async () => (await request(HUB, "GET", "/health")).status === 200, 60_000, "the hub did not start");
 
 	// The hub reports to the server's /ingest, and its remote sync is turned on.
-	const report = await hub("PUT", "/api/settings/report", { enabled: true, url: `${SERVER}/ingest`, token: INGEST_TOKEN, intervalMs: 1000 });
+	const report = await hub("PUT", "/api/settings/report", { enabled: true, url: `${SERVER}/ingest`, token: INGEST_TOKEN, intervalMs: REPORT_INTERVAL_MS });
 	if (report.status !== 200) throw new Error(`the hub's report settings: HTTP ${report.status}`);
 	const sync = await hub("PUT", "/api/settings/sync", { enabled: true });
 	if (sync.status !== 200) throw new Error(`the hub's remote sync: HTTP ${sync.status}`);
@@ -509,16 +529,21 @@ async function caseC1(rec) {
 	results.created.push({ what: "hub workflow (C1)", id });
 	await waitUntil(async () => (await listedRow(id))?.agent === "claude", CASE_WAIT_MS, "the server does not list the hub's workflow as claude");
 
+	// A refused change sends nothing: the workflow's events are the same after five more reports of the hub.
+	const idsOf = async () => JSON.stringify((await eventsOf(id)).map((e) => e.id).sort());
+	await sleep(3 * REPORT_INTERVAL_MS);
+	const settled = await idsOf();
 	const unknown = await hub("PATCH", `/api/workflows/${id}/agent`, { runner: "gemini" });
 	check(rec, unknown.status === 400, `a runner the hub does not know is refused: HTTP ${unknown.status}`);
 	const current = await hub("PATCH", `/api/workflows/${id}/agent`, { runner: "claude" });
 	check(rec, current.status === 400, `the agent it already runs is refused: HTTP ${current.status}`);
-	await sleep(3_000);
-	check(rec, (await eventsOf(id, "workflow.agent_changed")).length === 0, "the refused changes report nothing");
+	await sleep(5 * REPORT_INTERVAL_MS);
+	check(rec, settled !== "[]" && (await idsOf()) === settled, `the refused changes report nothing: the same ${JSON.parse(settled).length} event(s) five reports later`);
 
 	const changed = await hub("PATCH", `/api/workflows/${id}/agent`, { runner: "codex" });
 	check(rec, changed.status === 200 && changed.json?.applied === true, `the change to codex is applied at rest: HTTP ${changed.status}, applied ${changed.json?.applied}`);
 	await waitUntil(async () => (await listedRow(id))?.agent === "codex", CASE_WAIT_MS, "the server's list does not say codex");
+	await waitUntil(async () => (await eventsOf(id, "workflow.agent_changed")).length > 0, CASE_WAIT_MS, "the server did not receive workflow.agent_changed");
 	const detail = await detailOf(id);
 	check(rec, detail?.workflow?.agent === "codex", `the server's detail says codex: ${JSON.stringify(detail?.workflow?.agent)}`);
 
@@ -534,7 +559,30 @@ async function caseC1(rec) {
 	const updated = all.findIndex((e) => e.kind === "workflow.updated" && e.data?.agent === "codex");
 	const changedAt = all.findIndex((e) => e.kind === "workflow.agent_changed");
 	check(rec, updated >= 0 && changedAt >= 0 && updated > changedAt, "the workflow.updated with codex came before it (the activity lists newest first)");
+	const updates = all.filter((e) => e.kind === "workflow.updated" && e.data?.agent === "codex");
+	check(rec, updates.length === 1 && !JSON.stringify(all).includes("gemini"), `one workflow.updated names codex, and no event names the refused agent: ${updates.length}`);
 	check(rec, (await listedRow(id))?.agent === "codex", "the list keeps codex");
+
+	// The same change with two steps pending, a model and an effort: the event names the first step that will run.
+	const steppedDir = path.join(WORK, "c1-steps");
+	fs.mkdirSync(steppedDir, { recursive: true });
+	const stepped = (await hub("POST", "/api/workflows", { name: qa("c1-steps"), runner: "claude", workdir: steppedDir, sandbox: "host" })).json?.workflow;
+	need(rec, stepped?.id, "the hub creates the workflow with steps");
+	results.created.push({ what: "hub workflow (C1, with steps)", id: stepped.id });
+	const steps = [];
+	for (const text of ["QA- the first step", "QA- the second step"]) {
+		const res = await hub("POST", `/api/workflows/${stepped.id}/steps`, { description: text });
+		need(rec, res.status === 200 && res.json?.step?.id, `the hub adds a step (never run): HTTP ${res.status}`);
+		steps.push(res.json.step.id);
+	}
+	const runners = (await hub("GET", "/api/runners?models=1")).json?.runners ?? [];
+	const model = runners.find((r) => r.id === "codex")?.models?.[0]?.id;
+	need(rec, model, "the hub has an enabled codex model");
+	const full = await hub("PATCH", `/api/workflows/${stepped.id}/agent`, { runner: "codex", model, effort: "low" });
+	check(rec, full.status === 200 && full.json?.applied === true, `the change with a model and an effort is applied: HTTP ${full.status}`);
+	const event = await waitUntil(async () => (await eventsOf(stepped.id, "workflow.agent_changed"))[0], CASE_WAIT_MS, "the server did not receive the second workflow.agent_changed");
+	check(rec, JSON.stringify(event.data) === JSON.stringify({ from: "claude", to: "codex", model, effort: "low", step_id: steps[0], step_number: 1 }), `its data names the model, the effort and the first pending step: ${JSON.stringify(event.data)}`);
+	check(rec, (await listedRow(stepped.id))?.agent === "codex" && (await detailOf(stepped.id))?.workflow?.agent === "codex", "the list and the detail say codex for it too");
 }
 
 /** C2: the remote workflows, created on the server and changed on the hub. */
@@ -615,49 +663,78 @@ async function caseC3(rec) {
 	check(rec, cost[qa("c3-claude")] === 1.5, `the claude conversation is priced at its own agent's rate: ${cost[qa("c3-claude")]} (the late snapshot, claude $1/M)`);
 	check(rec, cost[qa("c3-codex")] === 2, `the codex conversation is priced at codex's rate: ${cost[qa("c3-codex")]} (codex $2/M)`);
 	check(rec, row.costUsd === 3.5, `the workflow's cost is the two conversations' sum: ${row.costUsd}`);
+	// The claude conversation's last reports were also taken after the change: its judge and its last snapshot.
+	await ingest([
+		ev("usage.snapshot", wf, usage("claude", 1.75), 40, qa("c3-claude")),
+		ev("step.output", wf, { step_id: qa("c3-step"), agent: "claude", output: "late" }, 41),
+	]);
+	await waitUntil(async () => (await listedRow(wf))?.costUsd === 3.75, CASE_WAIT_MS, "the snapshot taken after the change is not in the workflow's cost");
+	const last = await detailOf(wf);
+	check(rec, (await listedRow(wf))?.agent === "codex" && last?.workflow?.agent === "codex", `the list and the detail still say codex after a claude snapshot taken after the change: ${last?.workflow?.agent}`);
+	const sessionOf = (id) => (last?.usage?.sessions ?? []).find((s) => s.sessionId === id);
+	check(rec, sessionOf(qa("c3-claude"))?.agent === "claude" && sessionOf(qa("c3-claude"))?.costUsd === 1.75, "the claude conversation names claude and keeps its price ($1/M)");
+	check(rec, sessionOf(qa("c3-codex"))?.agent === "codex" && sessionOf(qa("c3-codex"))?.costUsd === 2, "the codex conversation names codex and keeps its price ($2/M)");
+	// The same agent everywhere: a Target that names the workflow as its planner shows the planner's agent.
+	const target = qa("c3-target");
+	await ingest([ev("target.snapshot", null, { target_id: target, name: "QA- target", status: "active", goal: "QA", done_criteria: "QA", planner_workflow_id: wf, milestones: [] }, 50)]);
+	const planner = await waitUntil(async () => (await srv("GET", `/api/targets/${encodeURIComponent(target)}`)).json?.target?.planner, CASE_WAIT_MS, "the server does not show the Target's planner");
+	check(rec, planner.workflowId === wf && planner.agent === "codex", `the Target whose planner it is shows codex too: ${planner.agent}`);
 	const lateStep = await eventsOf(wf, "step.done");
 	check(rec, lateStep.some((e) => e.data?.agent === "claude"), "the late step event of the claude conversation is stored");
 	const byClaude = await listAll("agent=claude", (w) => w.workflowId === wf);
 	const byCodex = await listAll("agent=codex", (w) => w.workflowId === wf);
 	check(rec, byClaude !== null, "the filter by claude finds it");
 	check(rec, byCodex !== null, "the filter by codex finds it");
+	check(rec, (await listAll("agent=free-code", (w) => w.workflowId === wf)) === null, "the filter by an agent that did not work on it does not find it");
+	const activityBy = async (agent) => ((await srv("GET", `/api/events?agent=${agent}&workflow=${encodeURIComponent(wf)}&limit=200`)).json?.events ?? []).length;
+	const counts = { claude: await activityBy("claude"), codex: await activityBy("codex"), other: await activityBy("free-code") };
+	check(rec, counts.claude > 0 && counts.claude === counts.codex && counts.other === 0, `the activity's filter finds its events by claude and by codex, and none by another agent: ${counts.claude}, ${counts.codex}, ${counts.other}`);
 }
 
 /** C4: the estimate's sample for each agent, before and after four completed workflows. */
 async function caseC4(rec) {
-	const before = { codex: await sampleSize("codex"), claude: await sampleSize("claude") };
 	const completed = (wf, t) => ev("workflow.status_changed", wf, { from: "running", to: "completed", manual: false }, t);
 	const single = qa("c4-single");
 	const twoAgents = qa("c4-two-agents");
 	const changedFirst = qa("c4-changed-first");
 	const standaloneOther = qa("c4-standalone-other");
-	await ingest([
+	const sizes = async () => ({ codex: await sampleSize("codex"), claude: await sampleSize("claude") });
+	/** Sends one completed workflow and says how many workflows the two estimates gained with it. */
+	const gained = async (id, events) => {
+		const before = await sizes();
+		await ingest(events);
+		await waitUntil(async () => (await listedRow(id))?.status === "completed", CASE_WAIT_MS, `the server does not list ${id} as completed`);
+		const after = await sizes();
+		return `codex +${after.codex - before.codex}, claude +${after.claude - before.claude}`;
+	};
+	const singleGain = await gained(single, [
 		ev("workflow.created", single, { name: "single", agent: "codex", sandbox: "host" }, 0),
 		ev("usage.snapshot", single, usage("codex", 1), 10, qa("c4-s1")),
 		completed(single, 20),
-
+	]);
+	check(rec, singleGain === "codex +1, claude +0", `a single agent counts, for its agent: ${singleGain}`);
+	const twoGain = await gained(twoAgents, [
 		ev("workflow.created", twoAgents, { name: "two", agent: "claude", sandbox: "host" }, 0),
 		ev("usage.snapshot", twoAgents, usage("claude", 1), 10, qa("c4-s2a")),
 		ev("workflow.updated", twoAgents, { name: "two", agent: "codex", sandbox: "host" }, 20),
 		ev("usage.snapshot", twoAgents, usage("codex", 1), 30, qa("c4-s2b")),
 		completed(twoAgents, 40),
-
+	]);
+	check(rec, twoGain === "codex +0, claude +0", `two agents in the main conversation count for neither: ${twoGain}`);
+	const changedGain = await gained(changedFirst, [
 		ev("workflow.created", changedFirst, { name: "changed first", agent: "claude", sandbox: "host" }, 0),
 		ev("workflow.updated", changedFirst, { name: "changed first", agent: "codex", sandbox: "host" }, 5),
 		ev("usage.snapshot", changedFirst, usage("codex", 1), 10, qa("c4-s3")),
 		completed(changedFirst, 20),
-
+	]);
+	check(rec, changedGain === "codex +1, claude +0", `one whose agent changed before anything ran counts, for the agent that ran: ${changedGain}`);
+	const standaloneGain = await gained(standaloneOther, [
 		ev("workflow.created", standaloneOther, { name: "standalone", agent: "claude", sandbox: "host" }, 0),
 		ev("usage.snapshot", standaloneOther, usage("claude", 1), 10, qa("c4-s4main")),
 		ev("usage.snapshot", standaloneOther, usage("codex", 1, { standalone: true, step_id: qa("c4-step") }), 15, qa("c4-s4step")),
 		completed(standaloneOther, 20),
 	]);
-	const after = { codex: await waitUntil(async () => {
-		const n = await sampleSize("codex");
-		return n >= before.codex + 2 ? n : null;
-	}, CASE_WAIT_MS, "the estimate for codex does not count the completed workflows"), claude: await sampleSize("claude") };
-	check(rec, after.codex - before.codex === 2, `codex's estimate counts two more workflows, not three (the two-agent one is left out): +${after.codex - before.codex}`);
-	check(rec, after.claude - before.claude === 1, `claude's estimate counts the standalone-step one, whose conversation is claude: +${after.claude - before.claude}`);
+	check(rec, standaloneGain === "codex +0, claude +1", `one with a standalone step on another agent counts, for its conversation's agent: ${standaloneGain}`);
 	for (const [id, label] of [[single, "single agent"], [changedFirst, "changed before anything ran"], [standaloneOther, "standalone step on another agent"]]) {
 		const row = await listedRow(id);
 		check(rec, row?.status === "completed", `the ${label} workflow is completed on the server: ${row?.status}`);
@@ -679,6 +756,10 @@ async function caseC5(rec) {
 		return d && Object.prototype.hasOwnProperty.call(d.workflow, "recoveryAgent") && d.workflow.recoveryAgent === expected ? d : null;
 	}, CASE_WAIT_MS, `the server's recoveryAgent does not become ${JSON.stringify(expected)}`);
 
+	// A3: the hub sends the key also when it is null, in every one of the three kinds (a step makes it send a plan).
+	const stepAdded = await hub("POST", `/api/workflows/${id}/steps`, { description: "QA- a step that never runs" });
+	need(rec, stepAdded.status === 200, `the hub adds a step (never run): HTTP ${stepAdded.status}`);
+	await recoveryIs(null);
 	const setIt = await hub("PATCH", `/api/workflows/${id}/recovery-agent`, { recoveryRunner: "codex" });
 	check(rec, setIt.status === 200, `the hub sets the recovery agent to codex: HTTP ${setIt.status}`);
 	await recoveryIs("codex");
@@ -692,6 +773,14 @@ async function caseC5(rec) {
 	check(rec, cleared.status === 200, `the hub clears it (null): HTTP ${cleared.status}`);
 	await recoveryIs(null);
 	check(rec, (await listedRow(id))?.recoveryAgent === null, "the list says null: the workflow's own agent");
+	check(rec, (await detailOf(id))?.workflow?.agent === "claude", "the workflow's own agent is claude all along: its recovery's is another thing");
+	for (const kind of ["workflow.created", "workflow.updated", "workflow.plan"]) {
+		const sent = await waitUntil(async () => {
+			const list = await eventsOf(id, kind);
+			return list.length > 0 ? list : null;
+		}, CASE_WAIT_MS, `the hub sent no ${kind}`);
+		check(rec, sent.every((e) => Object.prototype.hasOwnProperty.call(e.data ?? {}, "recovery_agent")), `${kind} carries recovery_agent (${sent.length}: ${sent.map((e) => JSON.stringify(e.data?.recovery_agent)).join(", ")})`);
+	}
 
 	const older = qa("c5-older");
 	await ingest([ev("workflow.created", older, { name: "older hub", agent: "claude", sandbox: "host" }, 0), ev("usage.snapshot", older, usage("claude", 0.1), 5, qa("c5-old-s"))]);
@@ -772,15 +861,39 @@ async function caseC6(rec) {
 		});
 		check(rec, agreeWithGolden && rows(listNew).length === golden.answers.workflows.length, "the list agrees with main's golden answers (agents, costs, tokens)");
 
+		const eventsNew = (await get("new", "/api/events?limit=500")).json?.events ?? [];
+		const eventsMain = (await get("main", "/api/events?limit=500")).json?.events ?? [];
+		check(rec, eventsNew.length === golden.events && JSON.stringify(eventsNew) === JSON.stringify(eventsMain), `every event main stored is kept and listed the same: ${eventsNew.length} of ${golden.events}`);
+
+		// A usage session now says which agent ran it (contract S3). Main has no such key: it is taken out to compare
+		// everything else, and its values are checked on their own.
+		const sessionAgents = {};
+		const withoutAgents = (id, usageOf) => {
+			if (!usageOf) return usageOf;
+			const out = { ...usageOf };
+			for (const key of ["sessions", "standaloneSessions"]) {
+				if (Array.isArray(out[key])) out[key] = out[key].map(({ agent, ...rest }) => {
+					sessionAgents[`${id}/${rest.sessionId}`] = agent;
+					return rest;
+				});
+			}
+			return out;
+		};
 		let details = 0;
-		let detailMismatch = null;
+		const detailMismatch = [];
 		for (const w of rows(listNew)) {
 			const a = await get("new", `/api/workflows/${encodeURIComponent(w.workflowId)}`);
 			const b = await get("main", `/api/workflows/${encodeURIComponent(w.workflowId)}`);
 			details += 1;
-			if (JSON.stringify(a.json?.workflow ?? null) !== JSON.stringify(b.json?.workflow ?? null) || JSON.stringify(a.json?.usage ?? null) !== JSON.stringify(b.json?.usage ?? null)) detailMismatch = w.workflowId;
+			const now = { ...a.json, usage: withoutAgents(w.workflowId, a.json?.usage) };
+			for (const key of new Set([...Object.keys(now), ...Object.keys(b.json ?? {})])) {
+				if (JSON.stringify(now[key] ?? null) !== JSON.stringify(b.json?.[key] ?? null)) detailMismatch.push(`${w.workflowId}.${key}`);
+			}
 		}
-		check(rec, details > 0 && detailMismatch === null, `the details are the same on both (${details} workflows)${detailMismatch ? `, differs at ${detailMismatch}` : ""}`);
+		check(rec, details > 0 && detailMismatch.length === 0, `the details are the same on both (${details} workflows, every key)${detailMismatch.length ? `, differ at ${detailMismatch.join(", ")}` : ""}`);
+		const wantAgents = { "fx-api/fx-api-s1": "claude-code", "fx-api/fx-api-sa": "codex", "fx-docs/fx-docs-s1": "codex", "fx-plan/fx-plan-s1": "free-code", "fx-noname/fx-noname-s1": "gemini-cli", "fx-old/fx-old-s1": "codex" };
+		const agentPairs = (map) => JSON.stringify(Object.entries(map).sort(([x], [y]) => x.localeCompare(y)));
+		check(rec, agentPairs(sessionAgents) === agentPairs(wantAgents), `the one key main did not send, each session's agent, names the agent that ran it: ${agentPairs(sessionAgents)}`);
 
 		const remoteNew = await get("new", "/api/sync/remote-workflows");
 		const remoteMain = await get("main", "/api/sync/remote-workflows");
@@ -804,16 +917,62 @@ async function caseC6(rec) {
 		const expectedCodex = [...new Set([...codexMain, "fx-api"])].sort();
 		check(rec, filterDiff.length === 0 && JSON.stringify(codexNew) === JSON.stringify(expectedCodex), `the agent filters are main's, and codex also finds fx-api, the workflow with a standalone codex step${filterDiff.length ? ` (differ: ${filterDiff.join(", ")})` : ""}`);
 
+		const send = (name, events) => request(originOf(name), "POST", "/ingest", { body: { batch_id: randomBytes(8).toString("hex"), instance_id: INSTANCE, version: "0.9.0", schema_version: 1, sent_at: at(0), user: { display_name: "QA" }, events }, bearer: INGEST_TOKEN });
+
+		// The same events of an older hub (no recovery_agent, no workflow.agent_changed, usage without an agent, one
+		// workflow that no event names) go to both copies: the same agents, costs and statuses come out.
+		const oldUsage = (extra = {}) => ({ model: "m-fx", input_tokens: 1000, output_tokens: 700_000, cache_read: 0, cache_creation: 0, turns: 2, cost_usd: null, ...extra });
+		const olderHub = [
+			ev("workflow.created", qa("c6-old"), { name: "older hub", agent: "claude-code", sandbox: "docker" }, 0),
+			ev("step.added", qa("c6-old"), { step_id: qa("c6-old-1"), order_index: 0, description: "one" }, 1),
+			ev("usage.snapshot", qa("c6-old"), oldUsage(), 10, qa("c6-old-s")),
+			ev("workflow.updated", qa("c6-old"), { name: "older hub", agent: "claude-code", sandbox: "docker" }, 12),
+			ev("workflow.status_changed", qa("c6-old"), { from: "running", to: "completed", manual: false }, 20),
+			ev("step.added", qa("c6-unnamed"), { step_id: qa("c6-unnamed-1"), order_index: 0, description: "one" }, 1),
+			ev("usage.snapshot", qa("c6-unnamed"), oldUsage({ agent: "codex" }), 10, qa("c6-unnamed-s")),
+		];
+		const taken = [await send("new", olderHub), await send("main", olderHub)];
+		check(rec, taken.every((r) => r.status === 200 && (r.json?.accepted ?? []).length === olderHub.length), `both copies take the older hub's events: HTTP ${taken.map((r) => r.status).join(", ")}`);
+		const plain = async (name, id) => {
+			const res = await get(name, `/api/workflows/${encodeURIComponent(id)}`);
+			const w = res.json?.workflow ?? {};
+			return { keys: Object.keys(w).sort(), name: w.name, agent: w.agent, status: w.status, cost: w.costUsd, tokens: w.tokens, steps: w.stepsTotal, sessions: (res.json?.usage?.sessions ?? []).map((x) => [x.sessionId, x.costUsd, x.costSource]) };
+		};
+		for (const [id, agent] of [[qa("c6-old"), "claude-code"], [qa("c6-unnamed"), "codex"]]) {
+			const [a, b] = [await plain("new", id), await plain("main", id)];
+			check(rec, a.agent === agent && a.cost > 0 && JSON.stringify(a) === JSON.stringify(b), `an older hub's workflow gives what main gives: agent ${a.agent}, cost ${a.cost}, status ${a.status}, no new key`);
+		}
+
+		// S2, for a row that was in the database: its hub reports another agent, and the server's answers follow.
+		const remoteA = (remoteNew.json?.remote_workflows ?? []).find((r) => r.local_id === "fx-api");
+		need(rec, remoteA?.agent === "claude-code", "a remote workflow written by main is claude-code before its hub's change");
+		const change = await send("new", [ev("workflow.updated", "fx-api", { name: "Fixture API", agent: "codex", sandbox: "docker" }, 30)]);
+		check(rec, change.status === 200 && (change.json?.accepted ?? []).length === 1, `its hub's change is taken: HTTP ${change.status}`);
+		const remoteAfter = (await get("new", "/api/sync/remote-workflows")).json?.remote_workflows ?? [];
+		const oneAfter = (await get("new", `/api/sync/remote-workflows/${remoteA.id}`)).json?.remote_workflow;
+		check(rec, remoteAfter.find((r) => r.id === remoteA.id)?.agent === "codex" && oneAfter?.agent === "codex", `the row that existed already says codex in the list and in its detail: ${oneAfter?.agent}`);
+		const others = (list) => JSON.stringify(list.filter((r) => r.id !== remoteA.id));
+		check(rec, others(remoteAfter) === others(remoteNew.json?.remote_workflows ?? []), "the other remote workflows are as they were");
+
 		// Malformed workflow.agent_changed payloads: stored, and no answer breaks.
-		const malformed = [{ from: 5 }, null, ["an", "array"]].map((data, i) => ({ id: randomBytes(12).toString("hex"), kind: "workflow.agent_changed", workflow_id: "fx-docs", created_at: at(100 + i), data }));
-		const sent = await request(originOf("new"), "POST", "/ingest", { body: { batch_id: randomBytes(8).toString("hex"), instance_id: INSTANCE, version: "0.9.0", schema_version: 1, sent_at: at(0), user: { display_name: "QA" }, events: malformed }, bearer: INGEST_TOKEN });
+		const payloads = [{ from: 5 }, null, ["an", "array"], "text", 7, {}, { from: {}, to: [], model: 1, effort: false, step_id: 9, step_number: "x" }, { from: "claude", to: null, step_number: -1 }, { agent: 5 }, { agent: "" }];
+		const malformed = payloads.map((data, i) => ({ id: randomBytes(12).toString("hex"), kind: "workflow.agent_changed", workflow_id: "fx-docs", created_at: at(100 + i), data }));
+		malformed.push({ id: randomBytes(12).toString("hex"), kind: "workflow.agent_changed", workflow_id: "fx-docs" });
+		const sent = await send("new", malformed);
 		check(rec, sent.status === 200 && (sent.json?.rejected ?? []).length === 0, `the malformed payloads are accepted and stored: HTTP ${sent.status}`);
 		const after = await get("new", "/api/events?workflow=fx-docs&kind=workflow.agent_changed&limit=50");
-		check(rec, (after.json?.events ?? []).length >= malformed.length, `the malformed events are listed: ${(after.json?.events ?? []).length}`);
+		const storedIds = new Set((after.json?.events ?? []).map((e) => e.id));
+		check(rec, after.status === 200 && malformed.every((e) => storedIds.has(e.id)), `the ${malformed.length} malformed events are listed by the filter of their kind: ${storedIds.size}`);
 		const docAfter = await get("new", "/api/workflows/fx-docs");
 		check(rec, docAfter.status === 200 && docAfter.json?.workflow?.agent === "codex", "the workflow still answers with codex after them");
 		const listAfter = await get("new", "/api/workflows?limit=1000");
 		check(rec, listAfter.status === 200 && (listAfter.json?.workflows ?? []).find((w) => w.workflowId === "fx-docs")?.agent === "codex", "the list still answers with codex after them");
+		const broken = [];
+		for (const route of ["/api/stats", "/api/events?limit=500", "/api/events?agent=codex&limit=500", "/api/workflows?limit=1000&agent=codex", "/api/pricing/estimate?agent=codex", "/api/settings/pricing", "/api/sync/remote-workflows"]) {
+			const res = await get("new", route);
+			if (res.status !== 200 || res.json === null) broken.push(`${route}: HTTP ${res.status}`);
+		}
+		check(rec, broken.length === 0, `every other answer still comes: stats, activity, filters, estimate, prices, remote workflows${broken.length ? ` (${broken.join(", ")})` : ""}`);
 	} finally {
 		await stopChild(newChild, "the copy of this code (C6)");
 		await stopChild(mainChild, "the copy of main (C6)");
@@ -824,36 +983,64 @@ const CASE_FUNCTIONS = { C1: caseC1, C2: caseC2, C3: caseC3, C4: caseC4, C5: cas
 
 // --- Seeding for the browser cases (C7, C8) ----------------------------------------------------
 
+/** A model id as long as the longest real ones: it must wrap at 390 px, not widen the page. */
+const LONG_MODEL = "QA-seed-provider/qa-coder-ultra-long-context-preview-2026-12-30-with-extended-thinking-1m";
+
 async function seed() {
 	// Idempotent: the QA-seed rows of an earlier seed go first, then the same data is written again.
 	purge({ pattern: "QA-seed-%" });
 	const prices = await createPrices(SEED_MODEL);
-	const s = (name) => `QA-seed-${name}`;
+	const s = s0;
+	const planStep = (i, status) => ({ step_id: i === 5 ? s("step") : s(`step-${i}`), kind: "agent", order_index: i - 1, description: `QA- step ${i}`, status, phase: null, selected: true, recover_on_failure: true });
+	const plan = (statuses) => statuses.map((status, i) => planStep(i + 1, status));
+	const changed = (from, to, extra = {}) => ({ from, to, model: null, effort: null, step_id: null, step_number: null, ...extra });
 	await ingest([
-		ev("workflow.created", s("changed"), { name: "QA-seed changed", agent: "claude", sandbox: "host", recovery_agent: "codex" }, 0),
+		// The two conversations, the change at step 5, the recovery's own agent, then a late snapshot of claude's.
+		ev("workflow.created", s("changed"), { name: "QA-seed changed", agent: "claude", sandbox: "host", recovery_agent: null }, 0),
 		ev("usage.snapshot", s("changed"), usage("claude", 1, { model: SEED_MODEL }), 10, s("changed-claude")),
-		ev("workflow.updated", s("changed"), { name: "QA-seed changed", agent: "codex", sandbox: "host", recovery_agent: "codex" }, 20),
+		ev("workflow.updated", s("changed"), { name: "QA-seed changed", agent: "codex", sandbox: "host", recovery_model: null, recovery_effort: "high", recovery_agent: "codex" }, 20),
+		ev("workflow.agent_changed", s("changed"), changed("claude", "codex", { step_id: s("step"), step_number: 5 }), 21),
+		ev("workflow.plan", s("changed"), { name: "QA-seed changed", status: "running", status_manual: false, recovery_model: null, recovery_effort: "high", recovery_agent: "codex", steps: plan(["done", "done", "done", "done", "running"]), quota_wait: null }, 22),
 		ev("usage.snapshot", s("changed"), usage("codex", 1, { model: SEED_MODEL }), 30, s("changed-codex")),
-		ev("workflow.agent_changed", s("changed"), { from: "claude", to: "codex", model: null, effort: null, step_id: s("step"), step_number: 5 }, 21),
-		ev("workflow.created", s("no-step"), { name: "QA-seed no step", agent: "claude", sandbox: "host" }, 0),
-		ev("workflow.agent_changed", s("no-step"), { from: "claude", to: "codex", model: "gpt-x", effort: "xhigh", step_id: null, step_number: null }, 5),
+		ev("usage.snapshot", s("changed"), usage("claude", 1.25, { model: SEED_MODEL }), 31, s("changed-claude")),
+		// No step pending; a model and an effort; the recovery runs with the workflow's agent.
+		ev("workflow.created", s("no-step"), { name: "QA-seed no step", agent: "claude", sandbox: "host", recovery_agent: "claude" }, 0),
 		ev("workflow.updated", s("no-step"), { name: "QA-seed no step", agent: "codex", sandbox: "host", recovery_agent: null }, 4),
+		ev("workflow.agent_changed", s("no-step"), changed("claude", "codex", { model: "gpt-x", effort: "xhigh" }), 5),
+		// A long model id, for the width.
+		ev("workflow.created", s("long"), { name: "QA-seed long model", agent: "free-code", sandbox: "docker", recovery_agent: "free-code" }, 0),
+		ev("workflow.agent_changed", s("long"), changed("claude", "free-code", { model: LONG_MODEL, effort: "medium", step_id: s("long-step"), step_number: 12 }), 6),
+		// Partial and wrong payloads: every line must still read.
 		ev("workflow.created", s("malformed"), { name: "QA-seed malformed", agent: "codex", sandbox: "host" }, 0),
 		ev("workflow.agent_changed", s("malformed"), { from: 5, to: {}, step_number: "x" }, 5),
 		ev("workflow.agent_changed", s("malformed"), {}, 6),
+		ev("workflow.agent_changed", s("malformed"), null, 7),
+		ev("workflow.agent_changed", s("malformed"), ["an", "array"], 8),
+		ev("workflow.agent_changed", s("malformed"), "text", 9),
+		ev("workflow.agent_changed", s("malformed"), { from: "claude", to: null, model: 7, effort: false, step_number: -1 }, 10),
+		// An older hub: no recovery_agent, no change.
 		ev("workflow.created", s("older"), { name: "QA-seed older hub", agent: "claude", sandbox: "host" }, 0),
+		ev("usage.snapshot", s("older"), usage("claude", 0.5, { model: SEED_MODEL }), 5, s("older-claude")),
 	], SEED_INSTANCE);
-	const remote = await srv("POST", "/api/sync/remote-workflows", { client_id: await seedClient(), name: s("remote"), agent: "codex" });
-	return { prices, remote: remote.json?.remote_workflow?.id ?? null };
-}
 
-async function seedClient() {
-	const existing = ((await srv("GET", "/api/sync/clients")).json?.clients ?? []).find((c) => c.name === s0("client"));
-	if (existing) return existing.id;
-	const reg = await srv("POST", "/api/sync/register", { name: s0("client") });
+	// Two remote workflows of one client: the hub took the first (its local workflow is QA-seed-changed, created with
+	// claude and now codex) and has reported nothing about the second.
+	const reg = await srv("POST", "/api/sync/register", { name: s("client") });
 	if (reg.status !== 201) throw new Error(`register the seed client: HTTP ${reg.status}`);
 	addSecret(reg.json.client_token);
-	return reg.json.client_id;
+	const create = async (name, agent) => {
+		const res = await srv("POST", "/api/sync/remote-workflows", { client_id: reg.json.client_id, name, agent });
+		if (!res.json?.remote_workflow?.id) throw new Error(`create the remote workflow ${name}: HTTP ${res.status}`);
+		return res.json.remote_workflow.id;
+	};
+	const remotes = { changed: await create(s("remote-changed"), "claude") };
+	const client = (method, route, body) => request(SERVER, method, route, { body, bearer: reg.json.client_token });
+	const command = ((await client("GET", "/api/sync/commands")).json?.commands ?? []).find((c) => c.type === "workflow.create");
+	if (!command) throw new Error("the seed client was given no workflow.create");
+	const ack = await client("POST", `/api/sync/commands/${command.id}/ack`, { status: "applied", remote_id: remotes.changed, local_id: s("changed") });
+	if (ack.status !== 200) throw new Error(`acknowledge the seed client's workflow.create: HTTP ${ack.status} ${JSON.stringify(ack.json)}`);
+	remotes.unreported = await create(s("remote-unreported"), "free-code");
+	return { prices, remotes };
 }
 const s0 = (name) => `QA-seed-${name}`;
 
@@ -894,6 +1081,8 @@ function purge({ pattern, hubWorkflowIds = [], hubInstanceIds = [], remoteIds = 
 			clients: count(`SELECT COUNT(*) AS n FROM clients WHERE name LIKE ?`, [like]),
 			remote_workflows: count(`SELECT COUNT(*) AS n FROM remote_workflows WHERE name LIKE ?`, [like]),
 			pricing_rules: count(`SELECT COUNT(*) AS n FROM pricing_rules WHERE model LIKE ?`, [like]),
+			instances: count(`SELECT COUNT(*) AS n FROM instances WHERE instance_id LIKE ? OR instance_id IN (${ids(hubInstanceIds)})`, [like, ...hubInstanceIds]),
+			named_events: count(`SELECT COUNT(*) AS n FROM events WHERE json_extract(data, '$.name') LIKE ?`, [like]),
 		};
 		return { deleted: counts, left };
 	} catch (err) {
@@ -926,7 +1115,16 @@ async function cleanupRun(state) {
 		report.hubStopped = true;
 	}
 	const hubInstanceIds = [];
-	const hubWorkflowIds = state.hubWorkflowIds;
+	const hubWorkflowIds = [...state.hubWorkflowIds];
+	if (state.all) {
+		// A run that was cut short leaves its hub's workflows, whose ids say nothing: they are found by their names.
+		const db = new DatabaseSync(SERVER_DB, { readOnly: true });
+		try {
+			for (const row of db.prepare("SELECT DISTINCT workflow_id AS id FROM events WHERE json_extract(data, '$.name') LIKE 'QA-%'").all()) if (row.id) hubWorkflowIds.push(row.id);
+		} finally {
+			db.close();
+		}
+	}
 	if (hubWorkflowIds.length > 0) {
 		const db = new DatabaseSync(SERVER_DB, { readOnly: true });
 		try {
@@ -981,9 +1179,7 @@ async function main() {
 	if (MODE === "clean") {
 		state.all = true;
 		const report = await cleanupRun(state);
-		results.cleanup = report;
 		say(`cleanup: ${Object.entries(report.purge?.deleted ?? {}).map(([k, v]) => `${k} ${v}`).join(", ") || "nothing"}; left ${report.left ? Object.values(report.left).reduce((a, b) => a + b, 0) : "unknown"}${report.errors.length ? `; errors: ${report.errors.join("; ")}` : ""}`);
-		writeResults();
 		removeRoot();
 		process.exit(report.errors.length === 0 ? 0 : 1);
 	}
@@ -991,9 +1187,7 @@ async function main() {
 	if (MODE === "seed") {
 		const seeded = await seed();
 		state.priceIds = seeded.prices;
-		results.seed = { remote: seeded.remote, prices: seeded.prices.length, note: "the seeded data stays: run --clean to remove it" };
-		say(`seed: QA-seed workflows changed, no-step, malformed, older; remote ${seeded.remote ?? "none"}; prices ${seeded.prices.length}. Data kept: run with --clean to remove it.`);
-		writeResults();
+		say(`seed: QA-seed workflows changed, no-step, long, malformed, older; remote workflows changed ${seeded.remotes.changed}, unreported ${seeded.remotes.unreported}; prices ${seeded.prices.length}. Data kept: run with --clean to remove it.`);
 		removeRoot();
 		process.exit(0);
 	}
@@ -1024,7 +1218,8 @@ async function main() {
 			for (const id of planned) results.cases.push({ id, title: CASE_TITLES[id], status: "failed", checks: [], failures: [`the QA prices were not created: ${priceError.message}`] });
 		} else if (!hubError) {
 			const started = await Promise.allSettled(planned.map(async (id) => {
-				const rec = { id, title: CASE_TITLES[id], status: "running", checks: [], failures: [] };
+				const rec = { id, title: CASE_TITLES[id], status: "running", seconds: null, checks: [], failures: [] };
+				const since = Date.now();
 				results.cases.push(rec);
 				try {
 					await Promise.race([
@@ -1035,6 +1230,7 @@ async function main() {
 					rec.failures.push(err instanceof CaseFailed ? err.message : `error: ${err.message}`);
 				}
 				rec.status = rec.failures.length === 0 ? "passed" : "failed";
+				rec.seconds = Math.round((Date.now() - since) / 1000);
 				return rec;
 			}));
 			for (const outcome of started) if (outcome.status === "rejected") exitCode = 1;
@@ -1075,10 +1271,12 @@ function writeResults() {
 }
 
 main().catch((err) => {
-	say(`FAIL setup: ${err.message}`);
-	results.notes.push(`unexpected: ${err.message}`);
-	say(`QA SUMMARY planned=${PLANNED_CASES.length} passed=0 failed=${PLANNED_CASES.length}`);
-	writeResults();
+	say(`FAIL ${MODE === "run" ? "setup" : MODE}: ${err.message}`);
+	if (MODE === "run") {
+		results.notes.push(`unexpected: ${err.message}`);
+		say(`QA SUMMARY planned=${PLANNED_CASES.length} passed=0 failed=${PLANNED_CASES.length}`);
+		writeResults();
+	}
 	removeRoot();
 	process.exit(1);
 });

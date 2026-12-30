@@ -1,0 +1,102 @@
+{
+  "status": "passed",
+  "updatedAt": "2026-12-30T04:40:22.567Z",
+  "commit": "0805478",
+  "targetCommit": "057a909",
+  "planned": 8,
+  "executed": 8,
+  "passed": 8,
+  "cases": {
+    "C1": {
+      "result": "pass",
+      "run": "my9n870p1e8f",
+      "checks": 21,
+      "blockedBy": null
+    },
+    "C2": {
+      "result": "pass",
+      "run": "my9n870p1e8f",
+      "checks": 15,
+      "blockedBy": null
+    },
+    "C3": {
+      "result": "pass",
+      "run": "my9n870p1e8f",
+      "checks": 14,
+      "blockedBy": null
+    },
+    "C4": {
+      "result": "pass",
+      "run": "my9n870p1e8f",
+      "checks": 8,
+      "blockedBy": null
+    },
+    "C5": {
+      "result": "pass",
+      "run": "my9n870p1e8f",
+      "checks": 13,
+      "blockedBy": null
+    },
+    "C6": {
+      "result": "pass",
+      "run": "my9n870p1e8f",
+      "checks": 23,
+      "blockedBy": null
+    },
+    "C7": {
+      "390x844": {
+        "result": "pass",
+        "checks": 25,
+        "blockedBy": null
+      },
+      "1440x900": {
+        "result": "pass",
+        "checks": 25,
+        "blockedBy": null
+      }
+    },
+    "C8": {
+      "390x844": {
+        "result": "pass",
+        "checks": 32,
+        "blockedBy": null
+      },
+      "1440x900": {
+        "result": "pass",
+        "checks": 32,
+        "blockedBy": null
+      }
+    }
+  },
+  "firstRunFailures": [
+    "C6: the script compared the new `agent` key of a usage session with main's answer, which has none"
+  ],
+  "fixes": [
+    {
+      "where": "QA/change-agent/api-cases.mjs · C6",
+      "what": "The first run failed C6: the detail of every usage session now has the key `agent` (added by the review fixes), and the script compared it byte for byte with the answer of main. The case now compares every key of the detail except that one, and checks its value for each of the six sessions. The comparison is wider than before: it covered two keys, and now covers all of them."
+    },
+    {
+      "where": "QA/change-agent/api-cases.mjs · hub timer",
+      "what": "The hub sets its report timer once, when it starts, so the interval the script set later had no effect: each report took up to 30 s and C5 used 118 s of its 120 s limit. The interval is now in the hub's .env before it starts. A run takes 15 s instead of 2 minutes."
+    },
+    {
+      "where": "QA/change-agent/api-cases.mjs · results file",
+      "what": "--seed and --clean wrote over api-results.json, so cleaning after a run erased its result. They now only print."
+    },
+    {
+      "where": "QA/change-agent/api-cases.mjs · sign-in limit",
+      "what": "Several runs in a row reach the server's sign-in limit (HTTP 429). The script now waits the time the server asks, once, instead of refusing."
+    },
+    {
+      "where": "QA/change-agent/api-cases.mjs · machine paths",
+      "what": "The results no longer carry the absolute path of the machine that ran them."
+    },
+    {
+      "where": "QA/change-agent/api-cases.mjs · checks added",
+      "what": "C1: a change with two pending steps, a model and an effort; the events are the same after a refused change. C3: a snapshot taken after the change, the agent of each session, the filter by an agent that did not work on it, the activity's filter, a Target's planner. C4: each workflow is sent alone, so each one's effect on the estimate is seen. C5: the key in the three kinds of event. C6: the stored events, an older hub's events sent to both versions, a remote workflow that was already in the database, eleven malformed payloads and seven other answers after them."
+    }
+  ],
+  "appCodeChanged": false,
+  "qaDataLeft": 0
+}
