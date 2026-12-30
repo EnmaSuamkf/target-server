@@ -1,0 +1,242 @@
+{
+  "run": "my9ndyxydb3f",
+  "mode": "run",
+  "startedAt": "2026-12-30T04:41:28.103Z",
+  "server": "http://127.0.0.1:8990",
+  "hub": {
+    "source": "../target",
+    "branch": "feat/change-agent",
+    "commit": "057a909",
+    "started": true,
+    "port": 36633
+  },
+  "cases": [
+    {
+      "id": "C1",
+      "title": "a real change: the hub's workflow goes claude → codex; the server's answers and the activity say so; a refused change reports nothing",
+      "status": "passed",
+      "seconds": 11,
+      "checks": [
+        "the hub creates a claude workflow: HTTP 200",
+        "a runner the hub does not know is refused: HTTP 400",
+        "the agent it already runs is refused: HTTP 400",
+        "the refused changes report nothing: the same 2 event(s) five reports later",
+        "the change to codex is applied at rest: HTTP 200, applied true",
+        "the server's detail says codex: \"codex\"",
+        "exactly one workflow.agent_changed in the activity: 1",
+        "its six fields and no agent key: effort, from, model, step_id, step_number, to",
+        "from claude to codex: claude → codex",
+        "a null model and effort (the CLI default)",
+        "no step number: no step is pending",
+        "the workflow.updated with codex came before it (the activity lists newest first)",
+        "one workflow.updated names codex, and no event names the refused agent: 1",
+        "the list keeps codex",
+        "the hub creates the workflow with steps",
+        "the hub adds a step (never run): HTTP 200",
+        "the hub adds a step (never run): HTTP 200",
+        "the hub has an enabled codex model",
+        "the change with a model and an effort is applied: HTTP 200",
+        "its data names the model, the effort and the first pending step: {\"from\":\"claude\",\"to\":\"codex\",\"model\":\"gpt-5.6-sol\",\"effort\":\"low\",\"step_id\":\"8bc85335-735b-4c73-9686-2a096cb4ad7e\",\"step_number\":1}",
+        "the list and the detail say codex for it too"
+      ],
+      "failures": []
+    },
+    {
+      "id": "C2",
+      "title": "a remote workflow changed on its hub is codex on the server's remote answers; the unchanged and the unreported keep their agents",
+      "status": "passed",
+      "seconds": 10,
+      "checks": [
+        "register a client with no hub behind it: HTTP 201",
+        "the server creates the remote workflow to change",
+        "the remote workflow to change is created with claude: claude",
+        "the server creates the remote workflow that does not change",
+        "the server creates the remote workflow of the client with no hub",
+        "the silent one is created with free-code and no local id: free-code, none",
+        "the remote workflow to change starts as claude on the server",
+        "the hub changes its workflow to codex: HTTP 200",
+        "the server's remote detail says codex too",
+        "the remote list says codex",
+        "the unchanged one keeps claude on the server",
+        "the silent one has reported nothing: no local id (none)",
+        "its create is still queued, because nothing takes that client's commands (1 pending)",
+        "no workflow of the server carries its name: nothing reported it",
+        "the silent one keeps the agent it was created with: free-code"
+      ],
+      "failures": []
+    },
+    {
+      "id": "C3",
+      "title": "a late usage.snapshot and a late step event of the claude conversation change nothing: codex, each conversation at its own price, both filters find it",
+      "status": "passed",
+      "seconds": 1,
+      "checks": [
+        "the list says codex after the late events: codex",
+        "the detail says codex after the late events: codex",
+        "the claude conversation is priced at its own agent's rate: 1.5 (the late snapshot, claude $1/M)",
+        "the codex conversation is priced at codex's rate: 2 (codex $2/M)",
+        "the workflow's cost is the two conversations' sum: 3.5",
+        "the list and the detail still say codex after a claude snapshot taken after the change: codex",
+        "the claude conversation names claude and keeps its price ($1/M)",
+        "the codex conversation names codex and keeps its price ($2/M)",
+        "the Target whose planner it is shows codex too: codex",
+        "the late step event of the claude conversation is stored",
+        "the filter by claude finds it",
+        "the filter by codex finds it",
+        "the filter by an agent that did not work on it does not find it",
+        "the activity's filter finds its events by claude and by codex, and none by another agent: 8, 8, 0"
+      ],
+      "failures": []
+    },
+    {
+      "id": "C4",
+      "title": "the estimate leaves out the two-agent workflow, and counts the single-agent, the changed-before-anything-ran and the standalone-step ones",
+      "status": "passed",
+      "seconds": 1,
+      "checks": [
+        "a single agent counts, for its agent: codex +1, claude +0",
+        "two agents in the main conversation count for neither: codex +0, claude +0",
+        "one whose agent changed before anything ran counts, for the agent that ran: codex +1, claude +0",
+        "one with a standalone step on another agent counts, for its conversation's agent: codex +0, claude +1",
+        "the single agent workflow is completed on the server: completed",
+        "the changed before anything ran workflow is completed on the server: completed",
+        "the standalone step on another agent workflow is completed on the server: completed",
+        "the two-agent workflow is still listed, with its current agent"
+      ],
+      "failures": []
+    },
+    {
+      "id": "C5",
+      "title": "recoveryAgent follows the hub's set, change and clear (id, then null); a workflow whose hub never sent the key has none",
+      "status": "passed",
+      "seconds": 4,
+      "checks": [
+        "the hub creates the C5 workflow: HTTP 200",
+        "the hub adds a step (never run): HTTP 200",
+        "the hub sets the recovery agent to codex: HTTP 200",
+        "the list says codex too",
+        "the hub changes the recovery agent to claude: HTTP 200",
+        "the hub clears it (null): HTTP 200",
+        "the list says null: the workflow's own agent",
+        "the workflow's own agent is claude all along: its recovery's is another thing",
+        "workflow.created carries recovery_agent (1: null)",
+        "workflow.updated carries recovery_agent (3: null, \"claude\", \"codex\")",
+        "workflow.plan carries recovery_agent (1: null)",
+        "a workflow whose hub never sent the key has no recoveryAgent in the detail",
+        "and none in the list"
+      ],
+      "failures": []
+    },
+    {
+      "id": "C6",
+      "title": "a database written by main opens with this code and answers as main's code does; malformed workflow.agent_changed payloads break nothing",
+      "status": "passed",
+      "seconds": 2,
+      "checks": [
+        "the fixture written by main is in the repository",
+        "both copies start on the fixture's copy and sign in",
+        "both copies list their workflows",
+        "the workflow list is the same on both: agents, costs, tokens, statuses",
+        "the list agrees with main's golden answers (agents, costs, tokens)",
+        "every event main stored is kept and listed the same: 20 of 20",
+        "the details are the same on both (5 workflows, every key)",
+        "the one key main did not send, each session's agent, names the agent that ran it: [[\"fx-api/fx-api-s1\",\"claude-code\"],[\"fx-api/fx-api-sa\",\"codex\"],[\"fx-docs/fx-docs-s1\",\"codex\"],[\"fx-noname/fx-noname-s1\",\"gemini-cli\"],[\"fx-old/fx-old-s1\",\"codex\"],[\"fx-plan/fx-plan-s1\",\"free-code\"]]",
+        "the remote workflows are the same on both, with their agents",
+        "the estimates are the same on both",
+        "the agent filters are main's, and codex also finds fx-api, the workflow with a standalone codex step",
+        "both copies take the older hub's events: HTTP 200, 200",
+        "an older hub's workflow gives what main gives: agent claude-code, cost 0.701, status completed, no new key",
+        "an older hub's workflow gives what main gives: agent codex, cost 1.402, status draft, no new key",
+        "a remote workflow written by main is claude-code before its hub's change",
+        "its hub's change is taken: HTTP 200",
+        "the row that existed already says codex in the list and in its detail: codex",
+        "the other remote workflows are as they were",
+        "the malformed payloads are accepted and stored: HTTP 200",
+        "the 11 malformed events are listed by the filter of their kind: 11",
+        "the workflow still answers with codex after them",
+        "the list still answers with codex after them",
+        "every other answer still comes: stats, activity, filters, estimate, prices, remote workflows"
+      ],
+      "failures": []
+    }
+  ],
+  "created": [
+    {
+      "what": "sync client (hub link)",
+      "id": "1922c393-231a-402e-8045-21660fb28a75"
+    },
+    {
+      "what": "prices (C3, C4, C6 model)",
+      "model": "QA-model-my9ndyxydb3f",
+      "ids": [
+        13,
+        14
+      ]
+    },
+    {
+      "what": "sync client (silent, C2)",
+      "id": "1e79e5da-29e9-4abe-890d-47c4c572a65d"
+    },
+    {
+      "what": "hub workflow (C1)",
+      "id": "ebabb4e4-990f-4c5a-b74b-06d9832d4cba"
+    },
+    {
+      "what": "hub workflow (C5)",
+      "id": "29c4e60e-c6cd-481f-9685-c1c126cd1221"
+    },
+    {
+      "what": "remote workflows (C2)",
+      "ids": [
+        "f2cb0f5d-6a4c-4b02-8871-e566a1bbd209",
+        "e7fdfda9-a1d9-4aa3-95f9-0b5e5c79cd0f",
+        "6504ea3a-c827-47f2-89ab-2bf9c6118927"
+      ]
+    },
+    {
+      "what": "hub workflow (C1, with steps)",
+      "id": "e6646833-9d1c-460a-b113-1745790909e0"
+    }
+  ],
+  "cleanup": {
+    "remotesDeleted": 3,
+    "pricesDeleted": 2,
+    "hubStopped": true,
+    "purge": {
+      "deleted": {
+        "remote_workflow_steps": 0,
+        "commands": 6,
+        "remote_workflows": 3,
+        "remote_resources": 0,
+        "sync_events": 4,
+        "clients": 2,
+        "events": 62,
+        "instances": 2,
+        "pricing_rules": 0
+      },
+      "left": {
+        "events": 0,
+        "clients": 0,
+        "remote_workflows": 0,
+        "pricing_rules": 0,
+        "instances": 0,
+        "named_events": 0
+      }
+    },
+    "left": {
+      "events": 0,
+      "clients": 0,
+      "remote_workflows": 0,
+      "pricing_rules": 0,
+      "instances": 0,
+      "named_events": 0
+    },
+    "errors": []
+  },
+  "notes": [
+    "the copy of this code (C6) (pid 3547662) stopped",
+    "the copy of main (C6) (pid 3547663) stopped",
+    "the hub this script started (pid 3547545) stopped"
+  ],
+  "finishedAt": "2026-12-30T04:41:42.909Z"
+}

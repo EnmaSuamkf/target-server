@@ -8,6 +8,10 @@
  * pre-rewrite implementation against test/dashboard-queries.fixture.mjs. They
  * are compared with deep equality, one test per case, so a regression names the
  * query that changed. Index and plan checks live further down this file.
+ *
+ * The agent cases (stats.agentCodex, stats.ownerAda, names.agentCodex) were re-recorded when the
+ * agent filter began to find a workflow by the agent of its standalone steps (contract S1, change-agent
+ * program): wf-01 api and wf-07 deploy ran standalone steps on codex, so codex now finds them.
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -77,7 +81,7 @@ for (const [facet, index] of [
 			const detail = db
 				.open()
 				.prepare(`EXPLAIN QUERY PLAN ${sql[facet]}`)
-				.all(...sql.params)
+				.all(...(facet === "agents" ? sql.agentParams : sql.params))
 				.map((r) => r.detail);
 			assert.ok(detail.some((line) => line.includes(index)), `plan does not use ${index}: ${detail.join(" | ")}`);
 			const fullScans = detail.filter((line) => /^SCAN events(?! USING)/.test(line));

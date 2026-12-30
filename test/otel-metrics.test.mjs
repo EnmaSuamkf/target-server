@@ -272,3 +272,15 @@ test("buildMetrics: target.org.name on the resource and every data point only wi
 	assert.ok(!JSON.stringify(off).includes("Acme Corp"));
 	assert.deepEqual(off, run(undefined));
 });
+
+test("the metrics' runner is the workflow's current agent, also when workflow.created named another (contract S1)", () => {
+	const events = [
+		ev("workflow.created", 0, { name: "n", agent: "claude", step_count: 1 }),
+		snap(6, S2),
+		ev("workflow.status_changed", 9, { from: "running", to: "completed", manual: false }),
+	];
+	const { request } = buildMetrics({ events, orgId: "demo", serviceVersion: "0.1.0", rules: RULES, runnerByWorkflow: { [WF]: "codex" } });
+	const runners = request.resourceMetrics[0].scopeMetrics[0].metrics.flatMap((m) => (m.sum ?? m.histogram).dataPoints).map((p) => attrOf(p, "target.runner")?.stringValue);
+	assert.ok(runners.length > 0);
+	assert.deepEqual([...new Set(runners)], ["codex"]);
+});

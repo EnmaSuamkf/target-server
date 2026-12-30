@@ -19,6 +19,10 @@ export const KIND_INFO: Record<string, KindInfo> = {
 		label: "Workflow updated",
 		tip: "The workflow's name, agent or sandbox changed — also sent when the hub starts, to re-announce the workflows it knows.",
 	},
+	"workflow.agent_changed": {
+		label: "Agent changed",
+		tip: "The workflow's agent was changed on its hub. The next step runs with the new agent, in a new conversation that is handed the work done so far. A change made while a step runs waits for that step to end. Retrying one failed step with another agent runs only that step on it: the workflow keeps its agent, and nothing is sent for it.",
+	},
 	"workflow.status_changed": {
 		label: "Workflow status changed",
 		tip: "The workflow moved to a new state (running, completed, failed, cancelled...).",

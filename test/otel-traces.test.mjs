@@ -223,6 +223,13 @@ test("runner falls back to runnerByWorkflow when the events do not name one", ()
 	assert.equal(attrOf(session, "target.cost.source").stringValue, "pricing");
 });
 
+test("the runner is the workflow's current agent: after a change it is the agent now in charge, not the one workflow.created named", () => {
+	const events = [created(0), snap(5, "s"), status(9, "completed")];
+	const payload = buildTraces({ events, orgId: "o", runnerByWorkflow: { [WF]: "codex" }, options: { rules: RULES } });
+	const session = spansOf(payload).find((s) => hasKey(s, /^gen_ai\.usage\./));
+	assert.equal(attrOf(session, "gen_ai.provider.name").stringValue, "codex");
+});
+
 test("retried step: two attempts give two distinct span ids", () => {
 	const events = [
 		created(0),

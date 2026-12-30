@@ -166,6 +166,7 @@
           {
             "sessionId": "sess-api-1",
             "receivedAt": "2026-01-05T11:05:00.000Z",
+            "agent": "claude-code",
             "inputTokens": 2000,
             "outputTokens": 500,
             "inputTokensUncached": 2000,
@@ -186,6 +187,7 @@
           {
             "sessionId": "sess-api-sa",
             "receivedAt": "2026-01-05T11:10:00.000Z",
+            "agent": "codex",
             "inputTokens": 300,
             "outputTokens": 50,
             "inputTokensUncached": 300,
@@ -1444,6 +1446,7 @@
           {
             "sessionId": "sess-lint",
             "receivedAt": "2026-01-05T10:15:00.000Z",
+            "agent": "codex",
             "inputTokens": 4000,
             "outputTokens": 900,
             "inputTokensUncached": 4000,
@@ -1702,6 +1705,7 @@
           {
             "sessionId": "sess-noname",
             "receivedAt": "2026-01-05T12:10:00.000Z",
+            "agent": "claude-code",
             "inputTokens": 700,
             "outputTokens": 80,
             "inputTokensUncached": 700,
@@ -2032,6 +2036,7 @@
           {
             "sessionId": "sess-deploy-sa",
             "receivedAt": "2026-01-05T11:30:00.000Z",
+            "agent": "codex",
             "inputTokens": 900,
             "outputTokens": 120,
             "inputTokensUncached": 900,
