@@ -76,6 +76,14 @@ real **`model`** and an **`agent`**. Until it ships:
 Nothing needs changing on this server when the hub ships; more specific rules
 simply start to match.
 
+Since the change of agent (`target` branch `feat/change-agent`), a workflow's
+agent is the newest of its `workflow.created`, `workflow.updated` and
+`workflow.plan` events that name one, and each session keeps the price of the
+agent that ran it. The estimate leaves out a workflow whose main conversation
+two agents worked on. The rules are in `docs/pricing.md` ("Which agent is used"
+and "Which workflows the estimate uses"); the events are in
+`docs/remote-sync.md`.
+
 ## Verified end to end (temp DB)
 
 Seeded workflow with an old-shape and a new-shape snapshot, no model, agent only

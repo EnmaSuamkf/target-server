@@ -247,37 +247,57 @@
     }
   },
   "agentCodex": {
-    "totalEvents": 8,
+    "totalEvents": 32,
     "totalInstances": 3,
-    "workflows": 1,
+    "workflows": 3,
     "failures": 1,
     "byKind": [
       {
-        "kind": "step.added",
-        "count": 2
-      },
-      {
-        "kind": "workflow.status_changed",
-        "count": 1
-      },
-      {
-        "kind": "workflow.plan",
-        "count": 1
-      },
-      {
-        "kind": "workflow.created",
-        "count": 1
-      },
-      {
         "kind": "usage.snapshot",
-        "count": 1
+        "count": 5
       },
       {
         "kind": "step.started",
-        "count": 1
+        "count": 5
+      },
+      {
+        "kind": "step.added",
+        "count": 5
+      },
+      {
+        "kind": "workflow.plan",
+        "count": 4
+      },
+      {
+        "kind": "workflow.status_changed",
+        "count": 3
+      },
+      {
+        "kind": "workflow.created",
+        "count": 2
       },
       {
         "kind": "step.failed",
+        "count": 2
+      },
+      {
+        "kind": "step.done",
+        "count": 2
+      },
+      {
+        "kind": "workflow.updated",
+        "count": 1
+      },
+      {
+        "kind": "step.note.added",
+        "count": 1
+      },
+      {
+        "kind": "step.judged",
+        "count": 1
+      },
+      {
+        "kind": "conversation.snapshot",
         "count": 1
       }
     ],
@@ -301,10 +321,10 @@
       "host"
     ],
     "usage": {
-      "inputTokens": 4000,
-      "outputTokens": 900,
+      "inputTokens": 7200,
+      "outputTokens": 1570,
       "costUsd": null,
-      "unpricedSessions": 1
+      "unpricedSessions": 4
     }
   },
   "sandboxHost": {
@@ -683,6 +703,7 @@
     ],
     "agents": [
       "claude-code",
+      "codex",
       "free-code"
     ],
     "sandboxes": [

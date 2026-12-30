@@ -641,6 +641,24 @@ const DASHBOARD_INDEXES = Object.freeze([
 		"CREATE INDEX IF NOT EXISTS idx_events_sandbox ON events(json_extract(data, '$.sandbox')) WHERE json_extract(data, '$.sandbox') IS NOT NULL",
 	],
 	["idx_events_workflow_kind_received", "CREATE INDEX IF NOT EXISTS idx_events_workflow_kind_received ON events(workflow_id, kind, received_at)"],
+	// The workflow's agent and its recovery agent (contract S1, S4): the naming rows that carry the key, by
+	// workflow and kind, newest first. The conditions are the ones the agent reads repeat (see NEWEST_NAMING).
+	[
+		"idx_events_agent_naming",
+		`CREATE INDEX IF NOT EXISTS idx_events_agent_naming ON events(workflow_id, kind, COALESCE(created_at, received_at))
+		 WHERE json_extract(data, '$.agent') IS NOT NULL`,
+	],
+	// A standalone step's runner (see workflowsOfAgentSql): only the standalone rows that name one.
+	[
+		"idx_events_standalone_runner",
+		`CREATE INDEX IF NOT EXISTS idx_events_standalone_runner ON events(json_extract(data, '$.runner'))
+		 WHERE json_extract(data, '$.standalone') IS 1 AND json_extract(data, '$.runner') IS NOT NULL`,
+	],
+	[
+		"idx_events_recovery_naming",
+		`CREATE INDEX IF NOT EXISTS idx_events_recovery_naming ON events(workflow_id, kind, COALESCE(created_at, received_at))
+		 WHERE json_type(data, '$.recovery_agent') IS NOT NULL`,
+	],
 	[
 		"idx_events_target",
 		`CREATE INDEX IF NOT EXISTS idx_events_target ON events(kind, json_extract(data, '$.target_id'))
@@ -2644,12 +2662,15 @@ function eventFilterWhere({ kind = null, instanceId = null, workflowId = null, w
 		params.push(...workflowIds);
 	}
 	// Agent/sandbox live inside workflow-scoped event payloads (workflow.created/
-	// workflow.updated), not in columns — so filtering by them means "events of
-	// the workflows that reported this value". Instance-level events (heartbeat)
-	// have no workflow and drop out, which is correct: they belong to no agent.
+	// workflow.updated, the usage of each conversation, a standalone step's start), not in
+	// columns — so filtering by them means "events of the workflows that reported this value".
+	// An agent that worked on a workflow finds it whatever agent the workflow has now
+	// (contract S1), and a standalone step's agent counts too: it worked on the workflow (see
+	// workflowsOfAgentSql). Instance-level events (heartbeat) have no workflow and drop out,
+	// which is correct: they belong to no agent.
 	if (agent) {
-		clauses.push(`workflow_id IN (SELECT workflow_id FROM events WHERE json_extract(data, '$.agent') = ? AND ${notStandalone()})`);
-		params.push(agent);
+		clauses.push(`workflow_id IN (${workflowsOfAgentSql()})`);
+		params.push(agent, agent);
 	}
 	if (sandbox) {
 		clauses.push("workflow_id IN (SELECT workflow_id FROM events WHERE json_extract(data, '$.sandbox') = ?)");
@@ -2744,16 +2765,37 @@ function rowToEvent(r) {
 }
 
 /**
- * The agent and sandbox facet queries behind the dropdowns. The expressions are
- * the ones DASHBOARD_INDEXES indexes, so these scans read only the rows that
- * carry the field. Exported so the index test can EXPLAIN this exact text.
+ * The workflows an agent worked on, as a subquery of workflow ids (the agent filter's
+ * IN, bound twice: the agent, then the same agent for a standalone step). Two ways:
+ *  - an event that names the agent: its usage, a naming event, or a step that carries it;
+ *  - a standalone step's start, which names the agent that ran it as `runner`. Its usage
+ *    may never have been reported (an unreadable transcript), so the start counts too.
+ * Neither way makes the agent the workflow's own: that is latestWorkflowAgents' rule.
+ * Each branch is an index lookup (idx_events_agent, idx_events_standalone_runner).
+ */
+export function workflowsOfAgentSql() {
+	return `SELECT workflow_id FROM events WHERE json_extract(data, '$.agent') = ?
+		UNION SELECT workflow_id FROM events WHERE json_extract(data, '$.standalone') IS 1 AND json_extract(data, '$.runner') = ?`;
+}
+
+/**
+ * The agent and sandbox facet queries behind the dropdowns: the agents the filter can find
+ * (the same two ways as workflowsOfAgentSql) and the sandboxes. The expressions are the
+ * ones DASHBOARD_INDEXES indexes, so these scans read only the rows that carry the field.
+ * Exported so the index test can EXPLAIN this exact text.
  */
 export function statsFacetSql(ownerUserId = null) {
 	const own = ownerScope(ownerUserId);
 	return {
-		agents: `SELECT DISTINCT json_extract(data, '$.agent') AS a FROM events WHERE json_extract(data, '$.agent') IS NOT NULL AND ${notStandalone()}${own.and} ORDER BY a`,
+		agents: `SELECT a FROM (
+		  SELECT json_extract(data, '$.agent') AS a FROM events WHERE json_extract(data, '$.agent') IS NOT NULL${own.and}
+		  UNION
+		  SELECT json_extract(data, '$.runner') AS a FROM events WHERE json_extract(data, '$.standalone') IS 1 AND json_extract(data, '$.runner') IS NOT NULL${own.and}
+		) ORDER BY a`,
 		sandboxes: `SELECT DISTINCT json_extract(data, '$.sandbox') AS s FROM events WHERE json_extract(data, '$.sandbox') IS NOT NULL${own.and} ORDER BY s`,
+		// `agents` has the owner clause in both of its branches; `sandboxes` has it once.
 		params: own.params,
+		agentParams: [...own.params, ...own.params],
 	};
 }
 
@@ -2834,7 +2876,7 @@ export function stats({ kind = null, instanceId = null, workflowId = null, user 
 	const facets = statsFacetSql(ownerUserId);
 	const agents = d
 		.prepare(facets.agents)
-		.all(...facets.params)
+		.all(...facets.agentParams)
 		.map((r) => r.a);
 	const sandboxes = d
 		.prepare(facets.sandboxes)
@@ -3103,23 +3145,145 @@ function snapshotAgent(data) {
 	return typeof data?.agent === "string" && data.agent ? data.agent : null;
 }
 
-/** The latest agent each workflow's events announced (the RUNNER, not the LLM). */
-function latestWorkflowAgents(workflowIds, ownerUserId = null) {
-	if (workflowIds.length === 0) return new Map();
-	const own = ownerScope(ownerUserId);
-	const rows = open()
-		.prepare(
-			`SELECT workflow_id AS wf, agent FROM (
-			   SELECT workflow_id, json_extract(data, '$.agent') AS agent,
-			          ROW_NUMBER() OVER (PARTITION BY workflow_id ORDER BY received_at DESC, rowid DESC) AS rn
-			   FROM events
-			   WHERE json_extract(data, '$.agent') IS NOT NULL AND ${notStandalone()}
-			     AND workflow_id IN (${workflowIds.map(() => "?").join(",")})${own.and}
-			 ) WHERE rn = 1`,
-		)
-		.all(...workflowIds, ...own.params);
-	return new Map(rows.map((r) => [r.wf, r.agent]));
+// --- The agent of a workflow (contract S1, S3, S4) ---------------------------------
+//
+// A hub reports a workflow's agent in `workflow.created`, `workflow.updated` and
+// `workflow.plan` (the key `agent`, or `recovery_agent` for the Failure recovery's own).
+// The newest of those that names one is the workflow's agent. Any other event that
+// names an agent, except a standalone step's, fills it in only when none of those does,
+// as a hub from before needs. The usage of an earlier conversation can arrive after a
+// change, so it decides the agent only for a workflow that has no naming event.
+//
+// "Newest" is the hub's own clock (created_at), with the receipt time for a hub
+// that sends none. A hub sends in batches and can deliver an old batch late (a
+// retry), so the order of arrival is not the order of the change.
+
+/** The kinds that name a workflow's agent (contract A1). */
+const AGENT_NAMING_KINDS = "('workflow.created', 'workflow.updated', 'workflow.plan')";
+
+/**
+ * The two partial indexes these reads are forced onto (`INDEXED BY`, as the per-kind read in
+ * workflowAggregates is). Each holds only the naming rows that carry the key, so a plan
+ * snapshot that never named an agent is not visited for one. Their conditions are the ones
+ * the WHERE clauses below repeat.
+ */
+const AGENT_INDEX = "idx_events_agent_naming";
+const RECOVERY_AGENT_INDEX = "idx_events_recovery_naming";
+
+/**
+ * The newest naming row of each workflow. `from` is the partial index the rows come from,
+ * `where` keeps the rows that name the field, `value(t)` reads the field of the alias t, and
+ * the rank is `NEWEST_FIRST` (the hub's clock, then the receipt, then the insert order). The
+ * rank reads no JSON: the field is read for the winning row alone, since a plan snapshot is
+ * large and carries the recovery key on every plan.
+ */
+const NEWEST_NAMING = {
+	/** The agent the newest naming event gives (A1). */
+	agent: {
+		from: AGENT_INDEX,
+		where: `kind IN ${AGENT_NAMING_KINDS} AND json_extract(data, '$.agent') IS NOT NULL AND typeof(json_extract(data, '$.agent')) = 'text' AND trim(json_extract(data, '$.agent')) <> ''`,
+		value: (t) => `json_extract(${t}.data, '$.agent')`,
+	},
+	/** The Failure recovery's agent the newest naming event carries (A3); null = the workflow's own agent. */
+	recovery: {
+		from: RECOVERY_AGENT_INDEX,
+		where: `kind IN ${AGENT_NAMING_KINDS} AND json_type(data, '$.recovery_agent') IS NOT NULL`,
+		value: (t) => `json_extract(${t}.data, '$.recovery_agent')`,
+	},
+};
+const NEWEST_FIRST = "COALESCE(created_at, received_at) DESC, rowid DESC";
+
+/** The SQL of one newest-naming read over `idCount` workflow ids, in `scope` (an owner's rows, or none). */
+function newestNamingSql(idCount, scope, spec) {
+	const marks = Array.from({ length: idCount }, () => "?").join(",");
+	return `SELECT e.workflow_id AS wf, ${spec.value("e")} AS v
+		FROM events e
+		JOIN (
+		  SELECT rid FROM (
+		    SELECT rowid AS rid, ROW_NUMBER() OVER (PARTITION BY workflow_id ORDER BY ${NEWEST_FIRST}) AS rn
+		    FROM events INDEXED BY ${spec.from}
+		    WHERE ${spec.where} AND workflow_id IN (${marks})${scope.and}
+		  ) WHERE rn = 1
+		) w ON e.rowid = w.rid`;
 }
+
+/**
+ * The fallback of S1, for ONE workflow: the agent of its newest event that names one, of any
+ * kind except a standalone step's. Walked newest first, so it stops at the first such event
+ * (the usage of its conversation, usually), as the list always has.
+ */
+function otherAgentSql(scope) {
+	return `SELECT json_extract(data, '$.agent') AS v FROM events
+		WHERE workflow_id = ? AND instr(data, 'agent') > 0 AND typeof(json_extract(data, '$.agent')) = 'text'
+		  AND ${notStandalone()}${scope.and}
+		ORDER BY received_at DESC, rowid DESC LIMIT 1`;
+}
+
+/**
+ * The text of the agent queries, for the tests that read their query plans: the same SQL
+ * the reads run, with one workflow id bound.
+ */
+export function workflowAgentSql(ownerUserId = null) {
+	const scope = ownerScope(ownerUserId);
+	return {
+		agent: newestNamingSql(1, scope, NEWEST_NAMING.agent),
+		other: otherAgentSql(scope),
+		recovery: newestNamingSql(1, scope, NEWEST_NAMING.recovery),
+		params: scope.params,
+	};
+}
+
+/**
+ * The newest naming row's value of each workflow in `workflowIds` (the ids with one only), in
+ * chunks so the bound parameters stay under SQLite's limit. `scope` is the owner's rows
+ * (`ownerScope`), the unowned rows, or every row.
+ */
+function newestNamingPerWorkflow(workflowIds, scope, spec) {
+	const out = new Map();
+	for (let i = 0; i < workflowIds.length; i += 500) {
+		const chunk = workflowIds.slice(i, i + 500);
+		const rows = open().prepare(newestNamingSql(chunk.length, scope, spec)).all(...chunk, ...scope.params);
+		for (const r of rows) out.set(r.wf, r.v);
+	}
+	return out;
+}
+
+/** A read's owner scope: the owner's rows, the unowned rows (a client with no owner), or every row. */
+function scopeOf(ownerUserId, unowned = false) {
+	return unowned ? { and: " AND owner_user_id IS NULL", params: [] } : ownerScope(ownerUserId);
+}
+
+/**
+ * The agent of each workflow in `workflowIds` (the RUNNER, not the LLM), as a Map of workflow
+ * id → agent, for the ids that have one. The rule is the one above: the newest naming event
+ * first, the other events only for a workflow with none.
+ */
+function latestWorkflowAgents(workflowIds, ownerUserId = null, { unowned = false } = {}) {
+	const ids = [...new Set(workflowIds.filter(Boolean))];
+	const out = new Map();
+	if (ids.length === 0) return out;
+	const scope = scopeOf(ownerUserId, unowned);
+	const named = newestNamingPerWorkflow(ids, scope, NEWEST_NAMING.agent);
+	const other = open().prepare(otherAgentSql(scope));
+	for (const id of ids) {
+		if (named.has(id)) {
+			out.set(id, named.get(id));
+			continue;
+		}
+		const row = other.get(id, ...scope.params);
+		if (row?.v != null) out.set(id, row.v);
+	}
+	return out;
+}
+
+/** The Failure recovery's agent of each workflow that has a naming event with the key: its id, or null (the workflow's own). */
+function recoveryAgentsOf(workflowIds, ownerUserId = null) {
+	const ids = [...new Set(workflowIds.filter(Boolean))];
+	return newestNamingPerWorkflow(ids, ownerScope(ownerUserId), NEWEST_NAMING.recovery);
+}
+
+/** A reported agent id: a non-blank string, else null. */
+const readAgentId = (value) => (typeof value === "string" && value.trim() !== "" ? value : null);
 
 /**
  * The LAST usage.snapshot of each (workflow, session), priced. Same
@@ -3337,32 +3501,46 @@ export function estimateHistory(ownerUserId = null) {
 	const rules = listPricingRules();
 	const agents = latestWorkflowAgents(ids, ownerUserId);
 	const costsBySession = new Map();
+	// The agents that ran each workflow's main conversation (not a standalone step's), from its usage.
+	const mainAgents = new Map();
 	for (const r of all) {
 		const data = parseJson(r.data);
 		const usage = normalizeUsageSnapshot(data);
 		const agent = snapshotAgent(data) ?? agents.get(r.workflowId) ?? null;
+		if (data.standalone !== true && agent) {
+			if (!mainAgents.has(r.workflowId)) mainAgents.set(r.workflowId, new Set());
+			mainAgents.get(r.workflowId).add(agent);
+		}
 		const { costUsd } = priceSession(rules, { agent, at: r.receivedAt, usage });
 		if (costUsd == null) continue;
 		const key = `${r.workflowId}\u0000${r.sessionId}`;
 		if (!costsBySession.has(key)) costsBySession.set(key, []);
 		costsBySession.get(key).push(costUsd);
 	}
-	return done.map((r) => {
-		const sessions = latest.filter((s) => s.workflowId === r.workflowId);
-		const model = sessions.filter((s) => !s.standalone).sort((a, b) => String(b.receivedAt).localeCompare(String(a.receivedAt))).find((s) => s.usage.model)?.usage.model ?? null;
-		const stepCosts = [...costsBySession]
-			.filter(([key]) => key.startsWith(`${r.workflowId}\u0000`))
-			.flatMap(([, costs]) => stepCostDeltas(costs));
-		return {
-			workflowId: r.workflowId,
-			agent: r.agent ?? agents.get(r.workflowId) ?? null,
-			model,
-			templateId: links.get(r.workflowId) ?? null,
-			steps: r.stepsTotal,
-			totalCostUsd: sumCosts(sessions.map((s) => s.priced)).costUsd,
-			stepCosts,
-		};
-	});
+	// The whole cost of a workflow goes to one agent, so a workflow whose main conversation
+	// two agents worked on is left out (contract S3). One whose agent changed before anything
+	// ran has one agent in its conversation and counts; so does one with standalone steps on
+	// another agent, whose cost is in the total as before.
+	return done
+		.filter((r) => (mainAgents.get(r.workflowId)?.size ?? 0) <= 1)
+		.map((r) => {
+			const sessions = latest.filter((s) => s.workflowId === r.workflowId);
+			const model = sessions.filter((s) => !s.standalone).sort((a, b) => String(b.receivedAt).localeCompare(String(a.receivedAt))).find((s) => s.usage.model)?.usage.model ?? null;
+			const stepCosts = [...costsBySession]
+				.filter(([key]) => key.startsWith(`${r.workflowId}\u0000`))
+				.flatMap(([, costs]) => stepCostDeltas(costs));
+			// The agent of the conversation that ran; the workflow's current agent when no conversation ran yet.
+			const [conversationAgent = null] = mainAgents.get(r.workflowId) ?? [];
+			return {
+				workflowId: r.workflowId,
+				agent: conversationAgent ?? r.agent ?? agents.get(r.workflowId) ?? null,
+				model,
+				templateId: links.get(r.workflowId) ?? null,
+				steps: r.stepsTotal,
+				totalCostUsd: sumCosts(sessions.map((s) => s.priced)).costUsd,
+				stepCosts,
+			};
+		});
 }
 
 /** Per-workflow token totals, same counting rule as `latestUsageTotals`. */
@@ -3420,7 +3598,7 @@ function workflowMetadataReader(d, ownerUserId) {
 		readers[field] = (workflowId) => stmt.get(workflowId, ...scope.params)?.v ?? null;
 	};
 	define("name", "c", "json_extract(c.data, '$.name')", `c.kind IN ${CREATED_KINDS} AND json_extract(c.data, '$.name') IS NOT NULL`);
-	define("agent", "a", "json_extract(a.data, '$.agent')", `json_extract(a.data, '$.agent') IS NOT NULL AND ${notStandalone("a")}`);
+	// The agent is not read here: latestWorkflowAgents resolves a page's agents in one pass (contract S1).
 	define("sandbox", "b", "json_extract(b.data, '$.sandbox')", `json_extract(b.data, '$.sandbox') IS NOT NULL`);
 	define("image", "i", "json_extract(i.data, '$.image')", `json_extract(i.data, '$.image') IS NOT NULL`);
 	define("statusTo", "s", "json_extract(s.data, '$.to')", `s.kind = 'workflow.status_changed' AND json_extract(s.data, '$.to') IS NOT NULL`);
@@ -3620,15 +3798,7 @@ export function remoteQuotaWaits(rows) {
 	const live = rows.filter((r) => r && r.localId);
 	if (live.length === 0) return out;
 	const d = open();
-	const clientIds = [...new Set(live.map((r) => r.clientId).filter(Boolean))];
-	const owners = new Map();
-	for (let i = 0; i < clientIds.length; i += 500) {
-		const chunk = clientIds.slice(i, i + 500);
-		const found = d
-			.prepare(`SELECT id, owner_user_id AS ownerUserId FROM clients WHERE id IN (${chunk.map(() => "?").join(",")})`)
-			.all(...chunk);
-		for (const c of found) owners.set(c.id, c.ownerUserId ?? null);
-	}
+	const owners = clientOwnersOf(live.map((r) => r.clientId));
 	// Keyed by the owner, `null` for an unowned client (or one not found, which reads the same way).
 	const readers = new Map();
 	for (const r of live) {
@@ -3639,6 +3809,50 @@ export function remoteQuotaWaits(rows) {
 		out.set(r.id, readers.get(owner)(r.localId));
 	}
 	return out;
+}
+
+/** The owner of each client id (`clients.owner_user_id`), one lookup per chunk. A client not found has no entry. */
+function clientOwnersOf(clientIds) {
+	const ids = [...new Set(clientIds.filter(Boolean))];
+	const owners = new Map();
+	for (let i = 0; i < ids.length; i += 500) {
+		const chunk = ids.slice(i, i + 500);
+		const found = open()
+			.prepare(`SELECT id, owner_user_id AS ownerUserId FROM clients WHERE id IN (${chunk.map(() => "?").join(",")})`)
+			.all(...chunk);
+		for (const c of found) owners.set(c.id, c.ownerUserId ?? null);
+	}
+	return owners;
+}
+
+/**
+ * The agent each remote workflow's hub reports (contract S2): the agent its local workflow's
+ * newest naming event gives, read in the owner's scope like the quota wait. Keyed by the remote
+ * workflow's `id`. A remote workflow with no `local_id`, or whose hub has reported no agent, has
+ * no entry: it keeps the agent it was created with.
+ */
+function remoteReportedAgents(rows) {
+	const out = new Map();
+	const live = rows.filter((r) => r && r.localId);
+	if (live.length === 0) return out;
+	const owners = clientOwnersOf(live.map((r) => r.clientId));
+	const byOwner = new Map(); // owner (null = an unowned client) → its remote rows
+	for (const r of live) {
+		const owner = owners.get(r.clientId) ?? null;
+		if (!byOwner.has(owner)) byOwner.set(owner, []);
+		byOwner.get(owner).push(r);
+	}
+	for (const [owner, group] of byOwner) {
+		const agents = latestWorkflowAgents(group.map((r) => r.localId), owner, { unowned: owner === null });
+		for (const r of group) if (agents.has(r.localId)) out.set(r.id, agents.get(r.localId));
+	}
+	return out;
+}
+
+/** The remote workflows with the agent their hub reports in place of the stored one (contract S2). */
+function withReportedAgents(rows) {
+	const reported = remoteReportedAgents(rows);
+	return rows.map((r) => (reported.has(r.id) ? { ...r, agent: reported.get(r.id) } : r));
 }
 
 /** Reporting-user name of each instance id, one lookup for a whole page of rows. */
@@ -3735,11 +3949,13 @@ function workflowAggregates({
 	}
 	// Phase 3 — the metadata of the page's rows, one index lookup per field.
 	const read = workflowMetadataReader(d, ownerUserId);
+	const agents = latestWorkflowAgents(pageIds, ownerUserId);
+	const recoveryAgents = recoveryAgentsOf(pageIds, ownerUserId);
 	const rows = pageRows.map((r) => ({
 		...r,
 		...columns.get(r.workflowId),
 		name: read.name(r.workflowId),
-		agent: read.agent(r.workflowId),
+		agent: agents.get(r.workflowId) ?? null,
 		sandbox: read.sandbox(r.workflowId),
 		image: read.image(r.workflowId),
 		statusTo: read.statusTo(r.workflowId),
@@ -3874,6 +4090,9 @@ function workflowAggregates({
 			recoveryModel: readRecoveryModel(plan && "recovery_model" in plan ? plan.recovery_model : r.recoveryModel),
 			// The same for the effort: the snapshot's when it has the key, else the newest event's.
 			recoveryEffort: readRecoveryEffort(plan && "recovery_effort" in plan ? plan.recovery_effort : r.recoveryEffort),
+			// The Failure recovery's own agent (contract S4): an id, or null = the workflow's agent. The key is
+			// absent when no event of the workflow ever carried it (a hub from before A3), so the answer omits it.
+			...(recoveryAgents.has(r.workflowId) ? { recoveryAgent: readAgentId(recoveryAgents.get(r.workflowId)) } : {}),
 			// The Target milestone the workflow is in, as its hub last said (null = none, or
 			// a hub from before Targets), and how to name it. `target` is null when this
 			// server holds no snapshot of it (removed, or not reported yet).
@@ -5030,7 +5249,8 @@ export function insertSyncEvent({
 
 /** Look up a remote workflow by id. */
 export function getRemoteWorkflowById(id) {
-	return rowToRemoteWorkflow(open().prepare("SELECT * FROM remote_workflows WHERE id = ?").get(id));
+	const row = rowToRemoteWorkflow(open().prepare("SELECT * FROM remote_workflows WHERE id = ?").get(id));
+	return row ? withReportedAgents([row])[0] : null;
 }
 
 /** Insert a remote workflow row. */
@@ -5584,8 +5804,8 @@ export function listRemoteWorkflows({ clientId = null } = {}) {
 		)
 		.all();
 	const pendingMap = Object.fromEntries(pendingByRemote.map((p) => [p.remote_id, p.steps_pending_sync]));
-	return rows.map((row) =>
-		rowToRemoteWorkflow({ ...row, steps_pending_sync: pendingMap[row.id] ?? 0 }),
+	return withReportedAgents(
+		rows.map((row) => rowToRemoteWorkflow({ ...row, steps_pending_sync: pendingMap[row.id] ?? 0 })),
 	);
 }
 
@@ -5747,10 +5967,11 @@ export function listSeriesByClient(clientId = null) {
 
 /** Remote workflows that are instances of a series, oldest first (execution order). */
 export function listSeriesInstances(seriesId) {
-	return open()
+	const rows = open()
 		.prepare("SELECT * FROM remote_workflows WHERE series_id = ? ORDER BY created_at ASC, rowid ASC")
 		.all(seriesId)
 		.map(rowToRemoteWorkflow);
+	return withReportedAgents(rows);
 }
 
 const REMOTE_SCHEDULE_FIELD_COLUMNS = Object.freeze({

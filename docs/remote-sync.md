@@ -354,7 +354,9 @@ Workflow controls remain under:
   `client.workflows.manage`, see [Scheduled series](#scheduled-series))
 
 `GET` list and detail include `tcp_selections` and `resource_selections` on
-each remote workflow.
+each remote workflow. They also include `agent`: the agent the workflow runs
+with as its hub reports it, or the one it was created with while its hub has
+reported none (see "What the hub reports through `POST /ingest`" below).
 
 Clients report supported workflow commands through `capabilities.commands`.
 Resource support is additional; it does not imply workflow support.
@@ -468,8 +470,30 @@ What the hub reports through `POST /ingest`:
   `usage.standaloneSessions` lists the others, each with `standalone: true` and
   `stepId`. Token totals and costs include both. The agent of a standalone step
   is never shown as the workflow's.
+- The agent of a workflow (the change of agent, contracts A1 to A3). A workflow
+  that is created or changed on its hub reports `agent`, the runner its steps run
+  with, in `workflow.created` and `workflow.updated`. When a change of agent is
+  applied, the hub sends `workflow.updated` with the new `agent`, and then one
+  `workflow.agent_changed` with exactly `{ from, to, model, effort, step_id,
+  step_number }`: `from` and `to` are agent ids; a null `model` or `effort` is the
+  CLI default; `step_id` and `step_number` name the first step that will run with
+  the new agent, and both are null when no step is pending. The event has no
+  `agent` key. A pending or cancelled change sends neither event, and a retry of
+  one step with another agent sends no `workflow.agent_changed` either: the
+  workflow keeps its agent.
+- `recovery_agent` is in `workflow.created`, `workflow.updated` and the
+  `workflow.plan` snapshot: the agent id the Failure recovery runs with, or null
+  for the workflow's own agent. A hub from before it does not send the key, and
+  the server's `GET /api/workflows` answer then omits `recoveryAgent`.
+- The server reads a workflow's agent from the newest `workflow.created`,
+  `workflow.updated` or `workflow.plan` that names one, ordered by the hub's
+  `created_at` (a batch delivered late does not bring an old agent back). Any
+  other event that names an agent fills it in only when none of these does, so a
+  workflow with one of these events keeps its agent whatever the usage of its
+  earlier conversations says. A standalone step's events never name the agent.
 
-See `test/standalone-steps.test.mjs`.
+See `test/standalone-steps.test.mjs`, `test/change-agent-server.test.mjs` and
+`test/change-agent-upgrade.test.mjs`.
 
 ### Efforts
 

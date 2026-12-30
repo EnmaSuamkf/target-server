@@ -63,6 +63,14 @@ export function recoveryModelLabel(model: string | null | undefined): string {
 }
 
 /**
+ * The workflow's Failure recovery agent as the detail shows it: the agent's id, or "Workflow's
+ * agent" when none is set (null: the workflow's own agent runs its recoveries too).
+ */
+export function recoveryAgentLabel(agent: string | null | undefined): string {
+	return typeof agent === "string" && agent.trim() !== "" ? agent.trim() : "Workflow's agent";
+}
+
+/**
  * The workflow's recovery effort as the detail shows it: the level as the hub sent it
  * (an unknown one too, unchanged), or "CLI default" when none is set.
  */

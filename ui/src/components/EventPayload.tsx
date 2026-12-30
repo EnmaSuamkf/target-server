@@ -11,8 +11,9 @@ import { summarizeEvent } from "../lib/eventSummary.ts";
  * lost.
  */
 export function EventPayload({ kind, data }: { kind: string; data: Record<string, unknown> }) {
-	if (!data || Object.keys(data).length === 0) return null;
 	const s = summarizeEvent(kind, data);
+	// No payload has no line, except an agent change, whose line is its headline alone (see summarizeEvent).
+	if (!s.headline && (!data || Object.keys(data).length === 0)) return null;
 	return (
 		<div className="ev-payload">
 			{s.headline ? <div className={`ev-headline${s.tone ? ` ev-headline--${s.tone}` : ""}`}>{s.headline}</div> : null}

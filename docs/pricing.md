@@ -120,9 +120,33 @@ the new one. Editing the existing rule instead reprices everything it covers.
 
 ### Which agent is used
 
-The agent is the runner, announced in `workflow.created` / `workflow.updated`
-events (`data.agent`). The server uses `data.agent` **inside the snapshot** when
-the hub sends it, otherwise the latest agent announced by the workflow's events.
+A session is priced with the agent that ran it. Its `usage.snapshot` names that
+agent in `data.agent`, and the server uses it, so a conversation that ran before
+a change of agent keeps the price of its own agent, and the conversation after
+the change is priced with the new one. A standalone step's session is priced the
+same way, with the agent that ran that step.
+
+A snapshot without `agent` (a hub from before it) is priced with the workflow's
+agent. That is the agent in the newest `workflow.created`, `workflow.updated` or
+`workflow.plan` that names one (ordered by the hub's `created_at`); the other
+events fill it in only when none of these does. A standalone step's events never
+name the workflow's agent. The change of agent itself is described in
+`docs/remote-sync.md` ("What the hub reports through `POST /ingest`").
+
+### Which workflows the estimate uses
+
+`GET /api/pricing/estimate` is made from completed workflows with at least one
+priced session. Each workflow is given to one agent, the agent of its main
+conversation (the sessions that are not standalone steps'):
+
+- a workflow whose main conversation two or more agents worked on is **left
+  out**: its whole cost cannot be given to one agent;
+- a workflow with one agent in its main conversation counts with that agent;
+- a workflow whose agent changed before anything ran counts with the agent its
+  conversation ran with, which is the new one;
+- a workflow with standalone steps on another agent counts with the agent of its
+  conversation, and its total includes the cost of the standalone steps;
+- a workflow with no conversation yet counts with its current agent.
 
 ### Known limitation: `model` is null until the hub reports it
 

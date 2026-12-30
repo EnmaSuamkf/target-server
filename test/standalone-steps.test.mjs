@@ -763,13 +763,15 @@ test("row 5: the main conversation is never a standalone step's session; its usa
 	assert.equal(stats.usage.inputTokens, 1057);
 	assert.equal(stats.usage.outputTokens, 106);
 
-	// And a standalone step's agent is not the workflow's.
+	// A standalone step's agent is not the workflow's agent (the list and the detail keep claude), but the
+	// agents that ran its standalone steps worked on the workflow: the filter finds it by each (contract S1).
 	assert.equal(detail.workflow.agent, "claude");
 	assert.equal((await listedWorkflow(wf)).agent, "claude");
-	assert.ok(!stats.agents.includes("cursor") && !stats.agents.includes("copilot"));
+	assert.ok(stats.agents.includes("cursor") && stats.agents.includes("copilot"), "the agent filter's options include the standalone steps' agents");
 	const byAgent = (agent) => operator(`/api/workflows?limit=200&agent=${agent}`).then((r) => r.body.workflows.map((w) => w.workflowId));
 	assert.ok((await byAgent("claude")).includes(wf));
-	assert.ok(!(await byAgent("cursor")).includes(wf));
+	assert.ok((await byAgent("cursor")).includes(wf), "cursor ran a standalone step of the workflow");
+	assert.ok((await byAgent("copilot")).includes(wf), "copilot ran another one");
 
 	// The events themselves keep the mark and the step.
 	const { events } = (await operator(`/api/events?workflow=${wf}&limit=50`)).body;

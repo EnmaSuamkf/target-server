@@ -65,6 +65,16 @@
   ],
   "agentCodex": [
     {
+      "workflowId": "wf-07-deploy",
+      "name": "wf-07-de",
+      "quotaWait": null
+    },
+    {
+      "workflowId": "wf-01-api",
+      "name": "Build API v2",
+      "quotaWait": null
+    },
+    {
       "workflowId": "wf-04-lint",
       "name": "Lint",
       "quotaWait": null

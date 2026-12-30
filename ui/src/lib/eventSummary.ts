@@ -15,6 +15,7 @@
  */
 
 import { compactNumber, formatDuration, shortId } from "./format.ts";
+import { recoveryAgentLabel } from "./recovery.ts";
 import { workflowStatusLabel } from "./workflowStatus.ts";
 
 /** Tone for the headline, borrowed from the badge palette. */
@@ -87,6 +88,7 @@ const LABELS: Record<string, string> = {
 	max_recoveries: "Max recoveries",
 	recover_on_failure: "Recover on failure",
 	recovery_count: "Recoveries used",
+	recovery_agent: "Recovery agent",
 	recovery_effort: "Recovery effort",
 	recovery_id: "Recovery id",
 	recovery_model: "Recovery model",
@@ -131,6 +133,7 @@ const MONO_KEYS = new Set([
 	"pipeline_id",
 	"model",
 	"agent_name",
+	"recovery_agent",
 	"recovery_effort",
 	"recovery_id",
 	"recovery_model",
@@ -198,6 +201,19 @@ function restFacts(data: Record<string, unknown>, used: Set<string>): EventFact[
 		facts.push({ label: labelFor(key), value: text, mono: MONO_KEYS.has(key) });
 	}
 	return facts;
+}
+
+/** The Failure recovery agent of a workflow event: its id, "Workflow's agent" for null, nothing for another type. */
+function recoveryAgentFact(value: unknown): EventFact | null {
+	if (value === null) return { label: "Recovery agent", value: recoveryAgentLabel(null) };
+	const id = asStr(value);
+	return id ? { label: "Recovery agent", value: id, mono: true } : null;
+}
+
+/** The step an agent change takes effect at: a whole step number from 1, else none. */
+function agentChangeStep(value: unknown): number | null {
+	const n = asNum(value);
+	return n != null && Number.isInteger(n) && n >= 1 ? n : null;
 }
 
 /** `order_index` → how the hub numbers that step out loud. */
@@ -335,8 +351,11 @@ export function recoverySummary(data: Record<string, unknown>): RecoverySummary 
 const EMPTY: EventSummary = { headline: null, tone: null, text: null, facts: [], plan: null };
 
 /** Fold one event's payload into the headline / text / facts a human reads. */
-export function summarizeEvent(kind: string, data: Record<string, unknown> | null | undefined): EventSummary {
-	if (!data || Object.keys(data).length === 0) return EMPTY;
+export function summarizeEvent(kind: string, input: Record<string, unknown> | null | undefined): EventSummary {
+	// An agent change reads as a line even with no payload: its headline is the event itself.
+	if (kind !== "workflow.agent_changed" && (!isRecord(input) || Object.keys(input).length === 0)) return EMPTY;
+	// Only an object is a payload: a string or an array from another program reads as no fields at all.
+	const data: Record<string, unknown> = isRecord(input) ? input : {};
 	const used = new Set<string>();
 	const take = (...keys: string[]) => {
 		for (const key of keys) used.add(key);
@@ -347,6 +366,13 @@ export function summarizeEvent(kind: string, data: Record<string, unknown> | nul
 	let plan: PlanBlock | null = null;
 	/** Facts lifted out of nested values, which `restFacts` deliberately skips. */
 	const extra: EventFact[] = [];
+	/** The workflow's Failure recovery agent, when the event carries the key (null = the workflow's own agent). */
+	const recoveryAgentPart = () => {
+		if (!("recovery_agent" in data)) return;
+		take("recovery_agent");
+		const fact = recoveryAgentFact(data.recovery_agent);
+		if (fact) extra.push(fact);
+	};
 
 	const step = stepName(data);
 	const name = asStr(data.name);
@@ -373,6 +399,7 @@ export function summarizeEvent(kind: string, data: Record<string, unknown> | nul
 			headline = name ? `${verb} "${name}"` : verb;
 			tone = kind === "workflow.removed" ? "warn" : "info";
 			take("name");
+			recoveryAgentPart();
 			// A hub that sends the key with null has said the CLI default: say so, as the detail does.
 			if ("recovery_effort" in data && data.recovery_effort == null) {
 				take("recovery_effort");
@@ -388,6 +415,21 @@ export function summarizeEvent(kind: string, data: Record<string, unknown> | nul
 			take("from", "to", "manual");
 			break;
 		}
+		case "workflow.agent_changed": {
+			// The two agents and the step the change takes effect at. A field that is missing, null or of another
+			// type reads as absent (and as the CLI default for the model and the effort): the line still reads.
+			const from = asStr(data.from);
+			const to = asStr(data.to);
+			const at = agentChangeStep(data.step_number);
+			headline = `Agent changed${from ? ` from ${from}` : ""}${to ? ` to ${to}` : ""}${at != null ? ` at step ${at}` : ""}`;
+			tone = "info";
+			const model = asStr(data.model);
+			const effort = asStr(data.effort);
+			extra.push({ label: "Model", value: model ?? "CLI default", mono: model != null });
+			extra.push({ label: "Effort", value: effort ?? "CLI default", mono: effort != null });
+			take("from", "to", "step_number", "step_id", "model", "effort");
+			break;
+		}
 		case "workflow.plan": {
 			plan = planBlock(data.steps);
 			const status = asStr(data.status);
@@ -397,6 +439,7 @@ export function summarizeEvent(kind: string, data: Record<string, unknown> | nul
 			headline = `Plan snapshot${bits.length > 0 ? ` · ${bits.join(" · ")}` : ""}`;
 			tone = status ? (STATUS_TONES[status] ?? "info") : "info";
 			take("name", "status", "steps");
+			recoveryAgentPart();
 			break;
 		}
 		case "step.added": {

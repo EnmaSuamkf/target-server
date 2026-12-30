@@ -1,0 +1,1126 @@
+{
+ "writtenBy": "main 9f420ad",
+ "events": 20,
+ "answers": {
+  "workflows": [
+   {
+    "workflowId": "fx-plan",
+    "name": "Fixture plan",
+    "user": null,
+    "instanceId": "inst-fixture",
+    "agent": "free-code",
+    "sandbox": "docker",
+    "image": null,
+    "firstSeenAt": "2026-12-28T10:00:00.000Z",
+    "lastActivityAt": "2026-12-28T10:00:00.000Z",
+    "stepsAdded": 0,
+    "stepsStarted": 0,
+    "stepsDone": 1,
+    "stepsFailed": 0,
+    "stepsTotal": 1,
+    "tokens": {
+     "input": 1000,
+     "output": 300000
+    },
+    "costUsd": 0.4515,
+    "costPartial": false,
+    "status": "completed",
+    "hasPlan": true,
+    "quotaWait": null,
+    "recoveryModel": null,
+    "recoveryEffort": null,
+    "targetId": null,
+    "milestoneId": null,
+    "target": null
+   },
+   {
+    "workflowId": "fx-old",
+    "name": "Fixture old hub",
+    "user": null,
+    "instanceId": "inst-fixture",
+    "agent": "codex",
+    "sandbox": null,
+    "image": null,
+    "firstSeenAt": "2026-12-28T10:00:00.000Z",
+    "lastActivityAt": "2026-12-28T10:00:00.000Z",
+    "stepsAdded": 0,
+    "stepsStarted": 0,
+    "stepsDone": 0,
+    "stepsFailed": 0,
+    "stepsTotal": 0,
+    "tokens": {
+     "input": 1000,
+     "output": 400000
+    },
+    "costUsd": 0.802,
+    "costPartial": false,
+    "status": "draft",
+    "hasPlan": false,
+    "quotaWait": null,
+    "recoveryModel": null,
+    "recoveryEffort": null,
+    "targetId": null,
+    "milestoneId": null,
+    "target": null
+   },
+   {
+    "workflowId": "fx-noname",
+    "name": "fx-nonam",
+    "user": null,
+    "instanceId": "inst-fixture",
+    "agent": "gemini-cli",
+    "sandbox": null,
+    "image": null,
+    "firstSeenAt": "2026-12-28T10:00:00.000Z",
+    "lastActivityAt": "2026-12-28T10:00:00.000Z",
+    "stepsAdded": 1,
+    "stepsStarted": 0,
+    "stepsDone": 0,
+    "stepsFailed": 0,
+    "stepsTotal": 1,
+    "tokens": {
+     "input": 1000,
+     "output": 200000
+    },
+    "costUsd": 0.1005,
+    "costPartial": false,
+    "status": "draft",
+    "hasPlan": false,
+    "quotaWait": null,
+    "recoveryModel": null,
+    "recoveryEffort": null,
+    "targetId": null,
+    "milestoneId": null,
+    "target": null
+   },
+   {
+    "workflowId": "fx-docs",
+    "name": "Fixture docs",
+    "user": null,
+    "instanceId": "inst-fixture",
+    "agent": "codex",
+    "sandbox": "host",
+    "image": null,
+    "firstSeenAt": "2026-12-28T10:00:00.000Z",
+    "lastActivityAt": "2026-12-28T10:00:00.000Z",
+    "stepsAdded": 0,
+    "stepsStarted": 1,
+    "stepsDone": 0,
+    "stepsFailed": 0,
+    "stepsTotal": 1,
+    "tokens": {
+     "input": 1000,
+     "output": 50000
+    },
+    "costUsd": 0.102,
+    "costPartial": false,
+    "status": "running",
+    "hasPlan": false,
+    "quotaWait": null,
+    "recoveryModel": null,
+    "recoveryEffort": null,
+    "targetId": null,
+    "milestoneId": null,
+    "target": null
+   },
+   {
+    "workflowId": "fx-api",
+    "name": "Fixture API",
+    "user": null,
+    "instanceId": "inst-fixture",
+    "agent": "claude-code",
+    "sandbox": "docker",
+    "image": null,
+    "firstSeenAt": "2026-12-28T10:00:00.000Z",
+    "lastActivityAt": "2026-12-28T10:00:00.000Z",
+    "stepsAdded": 1,
+    "stepsStarted": 0,
+    "stepsDone": 1,
+    "stepsFailed": 0,
+    "stepsTotal": 1,
+    "tokens": {
+     "input": 2000,
+     "output": 1000000
+    },
+    "costUsd": 1.103,
+    "costPartial": false,
+    "status": "completed",
+    "hasPlan": false,
+    "quotaWait": null,
+    "recoveryModel": "m-recover",
+    "recoveryEffort": "low",
+    "targetId": null,
+    "milestoneId": null,
+    "target": null
+   }
+  ],
+  "details": {
+   "fx-plan": {
+    "workflow": {
+     "workflowId": "fx-plan",
+     "name": "Fixture plan",
+     "user": null,
+     "instanceId": "inst-fixture",
+     "agent": "free-code",
+     "sandbox": "docker",
+     "image": null,
+     "firstSeenAt": "2026-12-28T10:00:00.000Z",
+     "lastActivityAt": "2026-12-28T10:00:00.000Z",
+     "stepsAdded": 0,
+     "stepsStarted": 0,
+     "stepsDone": 1,
+     "stepsFailed": 0,
+     "stepsTotal": 1,
+     "tokens": {
+      "input": 1000,
+      "output": 300000
+     },
+     "costUsd": 0.4515,
+     "costPartial": false,
+     "status": "completed",
+     "hasPlan": true,
+     "quotaWait": null,
+     "recoveryModel": null,
+     "recoveryEffort": null,
+     "targetId": null,
+     "milestoneId": null,
+     "target": null
+    },
+    "steps": [
+     {
+      "stepId": "fx-plan-1",
+      "kind": "task",
+      "pipelineId": null,
+      "pipeline": null,
+      "orderIndex": 0,
+      "description": "one step",
+      "status": "done",
+      "phase": "exec",
+      "statusAt": null,
+      "durationMs": null,
+      "retryAt": null,
+      "retryCount": null,
+      "maxRetries": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "judged": null,
+      "manualReview": false,
+      "hasAcceptanceCriteria": false,
+      "acceptanceCriteria": null,
+      "useSubagent": true,
+      "manualRun": false,
+      "selected": false,
+      "onSuccessTask": null,
+      "onFailureTask": null,
+      "branchFailed": false,
+      "recoverOnFailure": false,
+      "maxRecoveries": 1,
+      "recoveryCount": 0,
+      "notes": []
+     }
+    ],
+    "usage": {
+     "inputTokens": 1000,
+     "outputTokens": 300000,
+     "costUsd": 0.4515,
+     "unpricedSessions": 0,
+     "sessions": [
+      {
+       "sessionId": "fx-plan-s1",
+       "receivedAt": "2026-12-28T10:00:00.000Z",
+       "inputTokens": 1000,
+       "outputTokens": 300000,
+       "inputTokensUncached": 1000,
+       "cacheCreation": 0,
+       "cacheRead": 0,
+       "contextTokens": 0,
+       "contextWindow": 0,
+       "contextPct": 0,
+       "model": "m-fx",
+       "turns": 3,
+       "includesSubagents": false,
+       "compacted": false,
+       "costUsd": 0.4515,
+       "costSource": "pricing"
+      }
+     ],
+     "standaloneSessions": []
+    },
+    "events": [
+     {
+      "id": "fx-016",
+      "instanceId": "inst-fixture",
+      "kind": "workflow.status_changed",
+      "workflowId": "fx-plan",
+      "sessionId": null,
+      "version": "0.9.0",
+      "createdAt": "2026-12-28T09:23:00.000Z",
+      "receivedAt": "2026-12-28T10:00:00.000Z",
+      "data": {
+       "from": "running",
+       "to": "completed",
+       "manual": false
+      }
+     },
+     {
+      "id": "fx-015",
+      "instanceId": "inst-fixture",
+      "kind": "usage.snapshot",
+      "workflowId": "fx-plan",
+      "sessionId": "fx-plan-s1",
+      "version": "0.9.0",
+      "createdAt": "2026-12-28T09:22:00.000Z",
+      "receivedAt": "2026-12-28T10:00:00.000Z",
+      "data": {
+       "agent": "free-code",
+       "input_tokens": 1000,
+       "output_tokens": 300000,
+       "cache_read": 0,
+       "cache_creation": 0,
+       "model": "m-fx",
+       "turns": 3,
+       "cost_usd": null
+      }
+     },
+     {
+      "id": "fx-014",
+      "instanceId": "inst-fixture",
+      "kind": "workflow.plan",
+      "workflowId": "fx-plan",
+      "sessionId": null,
+      "version": "0.9.0",
+      "createdAt": "2026-12-28T09:21:00.000Z",
+      "receivedAt": "2026-12-28T10:00:00.000Z",
+      "data": {
+       "name": "Fixture plan",
+       "status": "completed",
+       "status_manual": false,
+       "recovery_model": null,
+       "recovery_effort": null,
+       "steps": [
+        {
+         "step_id": "fx-plan-1",
+         "order_index": 0,
+         "kind": "task",
+         "description": "one step",
+         "status": "done",
+         "use_subagent": true
+        }
+       ]
+      }
+     },
+     {
+      "id": "fx-013",
+      "instanceId": "inst-fixture",
+      "kind": "workflow.created",
+      "workflowId": "fx-plan",
+      "sessionId": null,
+      "version": "0.9.0",
+      "createdAt": "2026-12-28T09:20:00.000Z",
+      "receivedAt": "2026-12-28T10:00:00.000Z",
+      "data": {
+       "name": "Fixture plan",
+       "agent": "free-code",
+       "sandbox": "docker"
+      }
+     }
+    ]
+   },
+   "fx-old": {
+    "workflow": {
+     "workflowId": "fx-old",
+     "name": "Fixture old hub",
+     "user": null,
+     "instanceId": "inst-fixture",
+     "agent": "codex",
+     "sandbox": null,
+     "image": null,
+     "firstSeenAt": "2026-12-28T10:00:00.000Z",
+     "lastActivityAt": "2026-12-28T10:00:00.000Z",
+     "stepsAdded": 0,
+     "stepsStarted": 0,
+     "stepsDone": 0,
+     "stepsFailed": 0,
+     "stepsTotal": 0,
+     "tokens": {
+      "input": 1000,
+      "output": 400000
+     },
+     "costUsd": 0.802,
+     "costPartial": false,
+     "status": "draft",
+     "hasPlan": false,
+     "quotaWait": null,
+     "recoveryModel": null,
+     "recoveryEffort": null,
+     "targetId": null,
+     "milestoneId": null,
+     "target": null
+    },
+    "steps": [],
+    "usage": {
+     "inputTokens": 1000,
+     "outputTokens": 400000,
+     "costUsd": 0.802,
+     "unpricedSessions": 0,
+     "sessions": [
+      {
+       "sessionId": "fx-old-s1",
+       "receivedAt": "2026-12-28T10:00:00.000Z",
+       "inputTokens": 1000,
+       "outputTokens": 400000,
+       "inputTokensUncached": 1000,
+       "cacheCreation": 0,
+       "cacheRead": 0,
+       "contextTokens": 0,
+       "contextWindow": 0,
+       "contextPct": 0,
+       "model": "m-fx",
+       "turns": 3,
+       "includesSubagents": false,
+       "compacted": false,
+       "costUsd": 0.802,
+       "costSource": "pricing"
+      }
+     ],
+     "standaloneSessions": []
+    },
+    "events": [
+     {
+      "id": "fx-020",
+      "instanceId": "inst-fixture",
+      "kind": "usage.snapshot",
+      "workflowId": "fx-old",
+      "sessionId": "fx-old-s1",
+      "version": "0.9.0",
+      "createdAt": null,
+      "receivedAt": "2026-12-28T10:00:00.000Z",
+      "data": {
+       "agent": "codex",
+       "input_tokens": 1000,
+       "output_tokens": 400000,
+       "cache_read": 0,
+       "cache_creation": 0,
+       "model": "m-fx",
+       "turns": 3,
+       "cost_usd": null
+      }
+     },
+     {
+      "id": "fx-019",
+      "instanceId": "inst-fixture",
+      "kind": "workflow.created",
+      "workflowId": "fx-old",
+      "sessionId": null,
+      "version": "0.9.0",
+      "createdAt": null,
+      "receivedAt": "2026-12-28T10:00:00.000Z",
+      "data": {
+       "name": "Fixture old hub",
+       "agent": "codex"
+      }
+     }
+    ]
+   },
+   "fx-noname": {
+    "workflow": {
+     "workflowId": "fx-noname",
+     "name": "fx-nonam",
+     "user": null,
+     "instanceId": "inst-fixture",
+     "agent": "gemini-cli",
+     "sandbox": null,
+     "image": null,
+     "firstSeenAt": "2026-12-28T10:00:00.000Z",
+     "lastActivityAt": "2026-12-28T10:00:00.000Z",
+     "stepsAdded": 1,
+     "stepsStarted": 0,
+     "stepsDone": 0,
+     "stepsFailed": 0,
+     "stepsTotal": 1,
+     "tokens": {
+      "input": 1000,
+      "output": 200000
+     },
+     "costUsd": 0.1005,
+     "costPartial": false,
+     "status": "draft",
+     "hasPlan": false,
+     "quotaWait": null,
+     "recoveryModel": null,
+     "recoveryEffort": null,
+     "targetId": null,
+     "milestoneId": null,
+     "target": null
+    },
+    "steps": [
+     {
+      "stepId": "fx-noname-1",
+      "kind": "task",
+      "pipelineId": null,
+      "orderIndex": 0,
+      "description": "no name",
+      "status": "pending",
+      "phase": "exec",
+      "statusAt": null,
+      "durationMs": null,
+      "retryCount": null,
+      "maxRetries": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "judged": null,
+      "manualReview": false,
+      "hasAcceptanceCriteria": false,
+      "acceptanceCriteria": null,
+      "useSubagent": true,
+      "selected": true,
+      "recoverOnFailure": false,
+      "maxRecoveries": 1,
+      "recoveryCount": 0,
+      "pipeline": null,
+      "notes": []
+     }
+    ],
+    "usage": {
+     "inputTokens": 1000,
+     "outputTokens": 200000,
+     "costUsd": 0.1005,
+     "unpricedSessions": 0,
+     "sessions": [
+      {
+       "sessionId": "fx-noname-s1",
+       "receivedAt": "2026-12-28T10:00:00.000Z",
+       "inputTokens": 1000,
+       "outputTokens": 200000,
+       "inputTokensUncached": 1000,
+       "cacheCreation": 0,
+       "cacheRead": 0,
+       "contextTokens": 0,
+       "contextWindow": 0,
+       "contextPct": 0,
+       "model": "m-fx",
+       "turns": 3,
+       "includesSubagents": false,
+       "compacted": false,
+       "costUsd": 0.1005,
+       "costSource": "pricing"
+      }
+     ],
+     "standaloneSessions": []
+    },
+    "events": [
+     {
+      "id": "fx-018",
+      "instanceId": "inst-fixture",
+      "kind": "usage.snapshot",
+      "workflowId": "fx-noname",
+      "sessionId": "fx-noname-s1",
+      "version": "0.9.0",
+      "createdAt": "2026-12-28T09:31:00.000Z",
+      "receivedAt": "2026-12-28T10:00:00.000Z",
+      "data": {
+       "agent": "gemini-cli",
+       "input_tokens": 1000,
+       "output_tokens": 200000,
+       "cache_read": 0,
+       "cache_creation": 0,
+       "model": "m-fx",
+       "turns": 3,
+       "cost_usd": null
+      }
+     },
+     {
+      "id": "fx-017",
+      "instanceId": "inst-fixture",
+      "kind": "step.added",
+      "workflowId": "fx-noname",
+      "sessionId": null,
+      "version": "0.9.0",
+      "createdAt": "2026-12-28T09:30:00.000Z",
+      "receivedAt": "2026-12-28T10:00:00.000Z",
+      "data": {
+       "step_id": "fx-noname-1",
+       "order_index": 0,
+       "description": "no name"
+      }
+     }
+    ]
+   },
+   "fx-docs": {
+    "workflow": {
+     "workflowId": "fx-docs",
+     "name": "Fixture docs",
+     "user": null,
+     "instanceId": "inst-fixture",
+     "agent": "codex",
+     "sandbox": "host",
+     "image": null,
+     "firstSeenAt": "2026-12-28T10:00:00.000Z",
+     "lastActivityAt": "2026-12-28T10:00:00.000Z",
+     "stepsAdded": 0,
+     "stepsStarted": 1,
+     "stepsDone": 0,
+     "stepsFailed": 0,
+     "stepsTotal": 1,
+     "tokens": {
+      "input": 1000,
+      "output": 50000
+     },
+     "costUsd": 0.102,
+     "costPartial": false,
+     "status": "running",
+     "hasPlan": false,
+     "quotaWait": null,
+     "recoveryModel": null,
+     "recoveryEffort": null,
+     "targetId": null,
+     "milestoneId": null,
+     "target": null
+    },
+    "steps": [
+     {
+      "stepId": "fx-docs-1",
+      "kind": "task",
+      "pipelineId": null,
+      "orderIndex": 0,
+      "description": null,
+      "status": "running",
+      "phase": "exec",
+      "statusAt": "2026-12-28T09:11:00.000Z",
+      "durationMs": null,
+      "retryCount": null,
+      "maxRetries": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "judged": null,
+      "manualReview": false,
+      "hasAcceptanceCriteria": false,
+      "acceptanceCriteria": null,
+      "useSubagent": true,
+      "selected": true,
+      "recoverOnFailure": false,
+      "maxRecoveries": 1,
+      "recoveryCount": 0,
+      "pipeline": null,
+      "notes": []
+     }
+    ],
+    "usage": {
+     "inputTokens": 1000,
+     "outputTokens": 50000,
+     "costUsd": 0.102,
+     "unpricedSessions": 0,
+     "sessions": [
+      {
+       "sessionId": "fx-docs-s1",
+       "receivedAt": "2026-12-28T10:00:00.000Z",
+       "inputTokens": 1000,
+       "outputTokens": 50000,
+       "inputTokensUncached": 1000,
+       "cacheCreation": 0,
+       "cacheRead": 0,
+       "contextTokens": 0,
+       "contextWindow": 0,
+       "contextPct": 0,
+       "model": "m-fx",
+       "turns": 3,
+       "includesSubagents": false,
+       "compacted": false,
+       "costUsd": 0.102,
+       "costSource": "pricing"
+      }
+     ],
+     "standaloneSessions": []
+    },
+    "events": [
+     {
+      "id": "fx-012",
+      "instanceId": "inst-fixture",
+      "kind": "workflow.status_changed",
+      "workflowId": "fx-docs",
+      "sessionId": null,
+      "version": "0.9.0",
+      "createdAt": "2026-12-28T09:11:00.000Z",
+      "receivedAt": "2026-12-28T10:00:00.000Z",
+      "data": {
+       "from": "draft",
+       "to": "running",
+       "manual": false
+      }
+     },
+     {
+      "id": "fx-011",
+      "instanceId": "inst-fixture",
+      "kind": "usage.snapshot",
+      "workflowId": "fx-docs",
+      "sessionId": "fx-docs-s1",
+      "version": "0.9.0",
+      "createdAt": "2026-12-28T09:12:00.000Z",
+      "receivedAt": "2026-12-28T10:00:00.000Z",
+      "data": {
+       "agent": "codex",
+       "input_tokens": 1000,
+       "output_tokens": 50000,
+       "cache_read": 0,
+       "cache_creation": 0,
+       "model": "m-fx",
+       "turns": 3,
+       "cost_usd": null
+      }
+     },
+     {
+      "id": "fx-010",
+      "instanceId": "inst-fixture",
+      "kind": "step.started",
+      "workflowId": "fx-docs",
+      "sessionId": null,
+      "version": "0.9.0",
+      "createdAt": "2026-12-28T09:11:00.000Z",
+      "receivedAt": "2026-12-28T10:00:00.000Z",
+      "data": {
+       "step_id": "fx-docs-1",
+       "order_index": 0,
+       "description": "write the docs"
+      }
+     },
+     {
+      "id": "fx-009",
+      "instanceId": "inst-fixture",
+      "kind": "workflow.created",
+      "workflowId": "fx-docs",
+      "sessionId": null,
+      "version": "0.9.0",
+      "createdAt": "2026-12-28T09:10:00.000Z",
+      "receivedAt": "2026-12-28T10:00:00.000Z",
+      "data": {
+       "name": "Fixture docs",
+       "agent": "codex",
+       "sandbox": "host"
+      }
+     }
+    ]
+   },
+   "fx-api": {
+    "workflow": {
+     "workflowId": "fx-api",
+     "name": "Fixture API",
+     "user": null,
+     "instanceId": "inst-fixture",
+     "agent": "claude-code",
+     "sandbox": "docker",
+     "image": null,
+     "firstSeenAt": "2026-12-28T10:00:00.000Z",
+     "lastActivityAt": "2026-12-28T10:00:00.000Z",
+     "stepsAdded": 1,
+     "stepsStarted": 0,
+     "stepsDone": 1,
+     "stepsFailed": 0,
+     "stepsTotal": 1,
+     "tokens": {
+      "input": 2000,
+      "output": 1000000
+     },
+     "costUsd": 1.103,
+     "costPartial": false,
+     "status": "completed",
+     "hasPlan": false,
+     "quotaWait": null,
+     "recoveryModel": "m-recover",
+     "recoveryEffort": "low",
+     "targetId": null,
+     "milestoneId": null,
+     "target": null
+    },
+    "steps": [
+     {
+      "stepId": "fx-api-1",
+      "kind": "task",
+      "pipelineId": null,
+      "orderIndex": 0,
+      "description": "plan the API",
+      "status": "done",
+      "phase": "exec",
+      "statusAt": "2026-12-28T09:03:00.000Z",
+      "durationMs": 1200,
+      "retryCount": 0,
+      "maxRetries": 0,
+      "startedAt": null,
+      "finishedAt": null,
+      "judged": null,
+      "manualReview": false,
+      "hasAcceptanceCriteria": false,
+      "acceptanceCriteria": null,
+      "useSubagent": true,
+      "selected": true,
+      "recoverOnFailure": false,
+      "maxRecoveries": 1,
+      "recoveryCount": 0,
+      "pipeline": null,
+      "notes": []
+     }
+    ],
+    "usage": {
+     "inputTokens": 2000,
+     "outputTokens": 1000000,
+     "costUsd": 1.103,
+     "unpricedSessions": 0,
+     "sessions": [
+      {
+       "sessionId": "fx-api-s1",
+       "receivedAt": "2026-12-28T10:00:00.000Z",
+       "inputTokens": 1000,
+       "outputTokens": 900000,
+       "inputTokensUncached": 1000,
+       "cacheCreation": 0,
+       "cacheRead": 0,
+       "contextTokens": 0,
+       "contextWindow": 0,
+       "contextPct": 0,
+       "model": "m-fx",
+       "turns": 3,
+       "includesSubagents": false,
+       "compacted": false,
+       "costUsd": 0.901,
+       "costSource": "pricing"
+      }
+     ],
+     "standaloneSessions": [
+      {
+       "sessionId": "fx-api-sa",
+       "receivedAt": "2026-12-28T10:00:00.000Z",
+       "inputTokens": 1000,
+       "outputTokens": 100000,
+       "inputTokensUncached": 1000,
+       "cacheCreation": 0,
+       "cacheRead": 0,
+       "contextTokens": 0,
+       "contextWindow": 0,
+       "contextPct": 0,
+       "model": "m-fx",
+       "turns": 3,
+       "includesSubagents": false,
+       "compacted": false,
+       "costUsd": 0.202,
+       "costSource": "pricing",
+       "standalone": true,
+       "stepId": "fx-api-sa"
+      }
+     ]
+    },
+    "events": [
+     {
+      "id": "fx-008",
+      "instanceId": "inst-fixture",
+      "kind": "workflow.status_changed",
+      "workflowId": "fx-api",
+      "sessionId": null,
+      "version": "0.9.0",
+      "createdAt": "2026-12-28T09:09:00.000Z",
+      "receivedAt": "2026-12-28T10:00:00.000Z",
+      "data": {
+       "from": "running",
+       "to": "completed",
+       "manual": false
+      }
+     },
+     {
+      "id": "fx-007",
+      "instanceId": "inst-fixture",
+      "kind": "workflow.agent_changed",
+      "workflowId": "fx-api",
+      "sessionId": null,
+      "version": "0.9.0",
+      "createdAt": "2026-12-28T09:08:00.000Z",
+      "receivedAt": "2026-12-28T10:00:00.000Z",
+      "data": {
+       "from": 5
+      }
+     },
+     {
+      "id": "fx-006",
+      "instanceId": "inst-fixture",
+      "kind": "usage.snapshot",
+      "workflowId": "fx-api",
+      "sessionId": "fx-api-sa",
+      "version": "0.9.0",
+      "createdAt": "2026-12-28T09:07:00.000Z",
+      "receivedAt": "2026-12-28T10:00:00.000Z",
+      "data": {
+       "agent": "codex",
+       "input_tokens": 1000,
+       "output_tokens": 100000,
+       "cache_read": 0,
+       "cache_creation": 0,
+       "model": "m-fx",
+       "turns": 3,
+       "cost_usd": null,
+       "standalone": true,
+       "step_id": "fx-api-sa"
+      }
+     },
+     {
+      "id": "fx-005",
+      "instanceId": "inst-fixture",
+      "kind": "usage.snapshot",
+      "workflowId": "fx-api",
+      "sessionId": "fx-api-s1",
+      "version": "0.9.0",
+      "createdAt": "2026-12-28T09:06:00.000Z",
+      "receivedAt": "2026-12-28T10:00:00.000Z",
+      "data": {
+       "agent": "claude-code",
+       "input_tokens": 1000,
+       "output_tokens": 900000,
+       "cache_read": 0,
+       "cache_creation": 0,
+       "model": "m-fx",
+       "turns": 3,
+       "cost_usd": null
+      }
+     },
+     {
+      "id": "fx-004",
+      "instanceId": "inst-fixture",
+      "kind": "usage.snapshot",
+      "workflowId": "fx-api",
+      "sessionId": "fx-api-s1",
+      "version": "0.9.0",
+      "createdAt": "2026-12-28T09:04:00.000Z",
+      "receivedAt": "2026-12-28T10:00:00.000Z",
+      "data": {
+       "agent": "claude-code",
+       "input_tokens": 1000,
+       "output_tokens": 800000,
+       "cache_read": 0,
+       "cache_creation": 0,
+       "model": "m-fx",
+       "turns": 3,
+       "cost_usd": null
+      }
+     },
+     {
+      "id": "fx-003",
+      "instanceId": "inst-fixture",
+      "kind": "step.done",
+      "workflowId": "fx-api",
+      "sessionId": null,
+      "version": "0.9.0",
+      "createdAt": "2026-12-28T09:03:00.000Z",
+      "receivedAt": "2026-12-28T10:00:00.000Z",
+      "data": {
+       "step_id": "fx-api-1",
+       "order_index": 0,
+       "duration_ms": 1200,
+       "retry_count": 0,
+       "max_retries": 0
+      }
+     },
+     {
+      "id": "fx-002",
+      "instanceId": "inst-fixture",
+      "kind": "step.added",
+      "workflowId": "fx-api",
+      "sessionId": null,
+      "version": "0.9.0",
+      "createdAt": "2026-12-28T09:01:00.000Z",
+      "receivedAt": "2026-12-28T10:00:00.000Z",
+      "data": {
+       "step_id": "fx-api-1",
+       "order_index": 0,
+       "description": "plan the API"
+      }
+     },
+     {
+      "id": "fx-001",
+      "instanceId": "inst-fixture",
+      "kind": "workflow.created",
+      "workflowId": "fx-api",
+      "sessionId": null,
+      "version": "0.9.0",
+      "createdAt": "2026-12-28T09:00:00.000Z",
+      "receivedAt": "2026-12-28T10:00:00.000Z",
+      "data": {
+       "name": "Fixture API",
+       "agent": "claude-code",
+       "sandbox": "docker",
+       "recovery_model": "m-recover",
+       "recovery_effort": "low"
+      }
+     }
+    ]
+   }
+  },
+  "estimates": [
+   {
+    "workflowId": "fx-plan",
+    "agent": "free-code",
+    "model": "m-fx",
+    "templateId": null,
+    "steps": 1,
+    "totalCostUsd": 0.4515,
+    "stepCosts": [
+     0.4515
+    ]
+   },
+   {
+    "workflowId": "fx-api",
+    "agent": "claude-code",
+    "model": "m-fx",
+    "templateId": null,
+    "steps": 1,
+    "totalCostUsd": 1.103,
+    "stepCosts": [
+     0.801,
+     0.09999999999999998,
+     0.202
+    ]
+   }
+  ],
+  "stats": {
+   "totalEvents": 20,
+   "totalInstances": 0,
+   "workflows": 5,
+   "failures": 0,
+   "byKind": [
+    {
+     "kind": "usage.snapshot",
+     "count": 7
+    },
+    {
+     "kind": "workflow.created",
+     "count": 4
+    },
+    {
+     "kind": "workflow.status_changed",
+     "count": 3
+    },
+    {
+     "kind": "step.added",
+     "count": 2
+    },
+    {
+     "kind": "step.done",
+     "count": 1
+    },
+    {
+     "kind": "step.started",
+     "count": 1
+    },
+    {
+     "kind": "workflow.agent_changed",
+     "count": 1
+    },
+    {
+     "kind": "workflow.plan",
+     "count": 1
+    }
+   ],
+   "byVersion": [],
+   "agents": [
+    "claude-code",
+    "codex",
+    "free-code",
+    "gemini-cli"
+   ],
+   "sandboxes": [
+    "docker",
+    "host"
+   ],
+   "usage": {
+    "inputTokens": 6000,
+    "outputTokens": 1950000,
+    "costUsd": 2.559,
+    "unpricedSessions": 0
+   }
+  },
+  "remote": [
+   {
+    "id": "c97d0650-4aee-4ec0-9c24-3ea39d9b6ed0",
+    "clientId": "c-fx",
+    "name": "Fixture remote C",
+    "status": "pending",
+    "localId": null,
+    "conversationContext": null,
+    "sandbox": "docker",
+    "stepCount": 0,
+    "stepsPendingSync": 0,
+    "agent": "gemini-cli",
+    "templateId": null,
+    "recoveryModel": null,
+    "recoveryEffort": null,
+    "tcpSelections": [],
+    "resourceSelections": [],
+    "seriesId": null,
+    "scheduledFor": null,
+    "scheduleState": null,
+    "nextRunAt": null,
+    "archivedAt": null,
+    "createdBy": "server",
+    "createdAt": "2026-12-28T09:32:00.000Z"
+   },
+   {
+    "id": "864477c9-bf17-4687-a35c-28b4c5a5a086",
+    "clientId": "c-fx",
+    "name": "Fixture remote B",
+    "status": "pending",
+    "localId": "fx-docs",
+    "conversationContext": null,
+    "sandbox": "docker",
+    "stepCount": 0,
+    "stepsPendingSync": 0,
+    "agent": "codex",
+    "templateId": null,
+    "recoveryModel": null,
+    "recoveryEffort": null,
+    "tcpSelections": [],
+    "resourceSelections": [],
+    "seriesId": null,
+    "scheduledFor": null,
+    "scheduleState": null,
+    "nextRunAt": null,
+    "archivedAt": null,
+    "createdBy": "server",
+    "createdAt": "2026-12-28T09:31:00.000Z"
+   },
+   {
+    "id": "169b492d-48a4-4f75-92f6-e35dc8ba37e8",
+    "clientId": "c-fx",
+    "name": "Fixture remote A",
+    "status": "completed",
+    "localId": "fx-api",
+    "conversationContext": null,
+    "sandbox": "docker",
+    "stepCount": 0,
+    "stepsPendingSync": 0,
+    "agent": "claude-code",
+    "templateId": null,
+    "recoveryModel": null,
+    "recoveryEffort": null,
+    "tcpSelections": [],
+    "resourceSelections": [],
+    "seriesId": null,
+    "scheduledFor": null,
+    "scheduleState": null,
+    "nextRunAt": null,
+    "archivedAt": null,
+    "createdBy": "server",
+    "createdAt": "2026-12-28T09:30:00.000Z"
+   }
+  ],
+  "agentFilters": {
+   "claude-code": [
+    "fx-api"
+   ],
+   "codex": [
+    "fx-docs",
+    "fx-old"
+   ],
+   "free-code": [
+    "fx-plan"
+   ],
+   "gemini-cli": [
+    "fx-noname"
+   ]
+  }
+ }
+}

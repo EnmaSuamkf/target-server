@@ -135,6 +135,11 @@ export interface WorkflowRow {
 	 * CLI default, which is also what a hub from before efforts reads as.
 	 */
 	recoveryEffort?: string | null;
+	/**
+	 * The agent Failure recovery runs with (the hub's `recovery_agent`): an agent id, or null = the workflow's own
+	 * agent. Absent when no event of the workflow ever carried the key (a hub from before it): the detail shows nothing.
+	 */
+	recoveryAgent?: string | null;
 	/** The Target and milestone the workflow is in, as its hub reported; null = none. Optional: an older server sends none. */
 	targetId?: string | null;
 	milestoneId?: string | null;

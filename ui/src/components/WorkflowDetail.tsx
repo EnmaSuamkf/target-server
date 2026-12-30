@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { WorkflowDetailResponse } from "../api/types.ts";
 import { compactNumber, formatUsd, shortId } from "../lib/format.ts";
-import { recoveryEffortLabel, recoveryModelLabel } from "../lib/recovery.ts";
+import { recoveryAgentLabel, recoveryEffortLabel, recoveryModelLabel } from "../lib/recovery.ts";
 import { sessionTotals, standaloneSessionStep } from "../lib/standalone.ts";
 import { AgentBadge, SandboxBadge, StatusBadge } from "./Badges.tsx";
 import { EventFeed } from "./EventFeed.tsx";
@@ -84,6 +84,17 @@ export function WorkflowDetail({ detail, error, onClose, embedded = false, onOpe
 					<span className="wf-recovery-model__label">Recovery effort</span>
 					<span className={`mono${w.recoveryEffort ? "" : " wf-recovery-model__default"}`}>{recoveryEffortLabel(w.recoveryEffort)}</span>
 				</span>
+				{/* Absent from a hub that never sent the key: then there is no agent to show. */}
+				{w.recoveryAgent !== undefined ? (
+					<span
+						className="wf-recovery-model"
+						data-recovery-agent
+						title="The agent a Failure recovery runs with when a step with Recover on failure fails for good. Workflow's agent = the agent the workflow's own steps run with."
+					>
+						<span className="wf-recovery-model__label">Recovery agent</span>
+						<span className={`mono${w.recoveryAgent ? "" : " wf-recovery-model__default"}`}>{recoveryAgentLabel(w.recoveryAgent)}</span>
+					</span>
+				) : null}
 				{embedded ? null : (
 					<button type="button" className="btn btn--ghost wf-close" onClick={onClose}>
 						Close
