@@ -354,7 +354,8 @@ function buildRootSpan(workflowId, events, traceId, sessions, ctx) {
  * Event rows → an ExportTraceServiceRequest body, or null when there is
  * nothing to send. `options`: `{rules, sendContent, langfuse, userId, orgName}`;
  * `orgName` is exported as target.org.name only when `sendContent` is true.
- * `runnerByWorkflow` is the fallback runner when an event does not name one.
+ * `runnerByWorkflow` is the workflow's current agent (contract S1), so a change of agent is
+ * exported as the agent now in charge; the agent of its workflow.created is the fallback.
  */
 export function buildTraces({ events, orgId, serviceVersion, runnerByWorkflow = {}, options = {} } = {}) {
 	const { rules = [], sendContent = false, langfuse = false, userId = null, orgName = null } = options;
@@ -371,7 +372,7 @@ export function buildTraces({ events, orgId, serviceVersion, runnerByWorkflow = 
 		const traceId = traceIdFor(workflowId);
 		const rootId = rootSpanId(workflowId);
 		const created = rows.find((r) => r.kind === "workflow.created");
-		const runner = (created && dataOf(created).agent) || runnerByWorkflow[workflowId] || null;
+		const runner = runnerByWorkflow[workflowId] || (created && dataOf(created).agent) || null;
 		const ctx = { runner, rules, sendContent, langfuse, userId };
 		const sessions = buildSessionSpans(workflowId, rows, traceId, rootId, ctx);
 		const root = buildRootSpan(workflowId, rows, traceId, sessions, ctx);
@@ -545,7 +546,7 @@ export function buildMetrics({ events, orgId, serviceVersion, stateBySession = {
 	for (const row of rows) {
 		if (row.kind === "workflow.created" && row.workflow_id && typeof dataOf(row).agent === "string") runners.set(row.workflow_id, dataOf(row).agent);
 	}
-	const runnerOf = (workflowId) => runners.get(workflowId) ?? runnerByWorkflow[workflowId] ?? null;
+	const runnerOf = (workflowId) => runnerByWorkflow[workflowId] ?? runners.get(workflowId) ?? null;
 	const dims = (workflowId, model = null, runner = runnerOf(workflowId)) =>
 		attrs({ "target.org": orgId, "target.org.name": exportedOrgName, "target.runner": runner, "gen_ai.request.model": model });
 

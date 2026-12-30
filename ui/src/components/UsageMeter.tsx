@@ -63,6 +63,7 @@ export function UsageMeter({ usage }: { usage: UsageSession }) {
 			</p>
 			<p className="usage__parts">
 				{usage.sessionId ? <span className="mono usage__session">{shortId(usage.sessionId)}</span> : null}
+				{usage.agent ? <span className="mono usage__agent" data-usage-agent>{usage.agent}</span> : null}
 				{usage.model ? <span className="mono">{usage.model}</span> : null}
 				<span>{`in = ${usage.inputTokensUncached.toLocaleString()} new + ${usage.cacheCreation.toLocaleString()} cache write + ${usage.cacheRead.toLocaleString()} cache read`}</span>
 				{usage.compacted ? <span>compacted</span> : null}

@@ -327,6 +327,62 @@ test("a workflow.agent_changed with a malformed payload is stored and breaks no 
 
 // ==== The agent queries use their indexes (no scan of the events table) ====================================
 
+test("S1: an event dated ahead of its arrival does not hide a later change of agent or recovery agent", async () => {
+	const wf = "s1-future-clock";
+	// The created event's hub clock is four hours ahead of its arrival; the change arrives after it, dated later.
+	await ingest([ev("workflow.created", wf, { name: "S1 future", agent: "claude-code", recovery_agent: "codex" }, { t: 18000 })]);
+	await ingest([ev("workflow.updated", wf, { name: "S1 future", agent: "codex", recovery_agent: null }, { t: 4200 })]);
+	assert.equal((await rowOf(wf))?.agent, "codex", "the list says the change that came after");
+	assert.equal((await detailOf(wf)).workflow.agent, "codex", "and so does the detail");
+	assert.equal((await rowOf(wf))?.recoveryAgent, null, "the recovery agent of the newer event (the workflow's own) wins too");
+	assert.equal((await detailOf(wf)).workflow.recoveryAgent, null);
+});
+
+/** A usage snapshot from a hub from before it reported the agent: no agent of its own, `millions` of output tokens. */
+const bareUsage = (millions) => ({ input_tokens: 0, output_tokens: millions * 1_000_000, cache_read: 0, cache_creation: 0, model: "m-x", cost_usd: null });
+
+test("S3: a usage snapshot with no agent is priced with the agent that ran it when it was taken, not the workflow's current one", async () => {
+	const wf = "s3-agentless";
+	await ingest([
+		ev("workflow.created", wf, { name: "S3 agentless", agent: "claude-code" }, { t: 0 }),
+		ev("usage.snapshot", wf, bareUsage(1), { t: 10, sessionId: "s3-old-claude" }),
+		ev("workflow.updated", wf, { name: "S3 agentless", agent: "codex" }, { t: 20 }),
+	]);
+	// The claude conversation's usage arrives late, after the change; the codex one comes last.
+	await ingest([ev("usage.snapshot", wf, bareUsage(1), { t: 15, sessionId: "s3-late-claude" })]);
+	await ingest([ev("usage.snapshot", wf, usage("codex", 1), { t: 30, sessionId: "s3-codex" })]);
+	const detail = await detailOf(wf);
+	const byId = Object.fromEntries(detail.usage.sessions.map((s) => [s.sessionId, s]));
+	assert.equal(byId["s3-old-claude"].agent, "claude-code", "the session names the agent that ran it");
+	assert.equal(byId["s3-old-claude"].costUsd, 1, "priced at the claude rate, $1 per million output tokens");
+	assert.equal(byId["s3-late-claude"].agent, "claude-code");
+	assert.equal(byId["s3-late-claude"].costUsd, 1);
+	assert.equal(byId["s3-codex"].agent, "codex");
+	assert.equal(byId["s3-codex"].costUsd, 2);
+	assert.equal((await rowOf(wf))?.costUsd, 4, "the list adds the same three sessions");
+});
+
+test("S3: an estimate leaves out a workflow whose main conversation ran on two agents, one of them a hub from before", async () => {
+	const completed = (wf, t) => ev("workflow.status_changed", wf, { from: "running", to: "completed", manual: false }, { t });
+	const two = "s3-agentless-two";
+	const one = "s3-agentless-one";
+	await ingest([
+		ev("workflow.created", two, { name: "two", agent: "claude-code" }, { t: 0 }),
+		ev("usage.snapshot", two, bareUsage(1), { t: 10, sessionId: "s3-two-old" }),
+		ev("workflow.updated", two, { name: "two", agent: "codex" }, { t: 20 }),
+		ev("usage.snapshot", two, usage("codex", 1), { t: 30, sessionId: "s3-two-new" }),
+		completed(two, 40),
+
+		ev("workflow.created", one, { name: "one", agent: "codex" }, { t: 0 }),
+		ev("usage.snapshot", one, bareUsage(1), { t: 10, sessionId: "s3-one" }),
+		completed(one, 20),
+	]);
+	const estimates = new Map(db.estimateHistory().map((e) => [e.workflowId, e]));
+	assert.equal(estimates.has(two), false, "two agents in its main conversation: left out, as S3 says");
+	assert.equal(estimates.get(one)?.agent, "codex", "one agent, though its usage carries none: it counts");
+	assert.equal(estimates.get(one)?.totalCostUsd, 2, "priced at the codex rate");
+});
+
 test("the agent reads use the partial naming indexes and the newest-first walk, not a scan of events", () => {
 	const sql = db.workflowAgentSql(null);
 	const plan = (text) =>
@@ -343,4 +399,12 @@ test("the agent reads use the partial naming indexes and the newest-first walk, 
 	assert.deepEqual(recovery.filter((line) => /^SCAN events(?! USING)/.test(line)), []);
 	const other = plan(sql.other);
 	assert.ok(other.some((line) => line.includes("idx_events_workflow_received")), `fallback plan: ${other.join(" | ")}`);
+	// The agent of a snapshot without one: the naming rows of its workflow taken at or before it.
+	const taken = db
+		.open()
+		.prepare(`EXPLAIN QUERY PLAN SELECT ${sql.whenTaken} AS v FROM (SELECT ? AS workflow_id, ? AS data, ? AS takenAt) t`)
+		.all(...sql.params, "wf-plan-probe", "{}", at(10))
+		.map((r) => r.detail);
+	assert.ok(taken.some((line) => line.includes("idx_events_agent_naming")), `taken plan: ${taken.join(" | ")}`);
+	assert.deepEqual(taken.filter((line) => /^SCAN events(?! USING)/.test(line)), []);
 });

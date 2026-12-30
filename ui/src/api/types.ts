@@ -375,6 +375,8 @@ export interface UsageSession {
 	contextEstimated?: boolean;
 	reasoningTokens?: number;
 	model: string | null;
+	/** The agent that ran this session (contract S3), or null when none is known. */
+	agent?: string | null;
 	turns: number;
 	includesSubagents: boolean;
 	compacted: boolean;

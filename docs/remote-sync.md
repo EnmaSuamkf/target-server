@@ -487,7 +487,8 @@ What the hub reports through `POST /ingest`:
   the server's `GET /api/workflows` answer then omits `recoveryAgent`.
 - The server reads a workflow's agent from the newest `workflow.created`,
   `workflow.updated` or `workflow.plan` that names one, ordered by the hub's
-  `created_at` (a batch delivered late does not bring an old agent back). Any
+  `created_at`, never later than the time the server received it (a batch
+  delivered late does not bring an old agent back). Any
   other event that names an agent fills it in only when none of these does, so a
   workflow with one of these events keeps its agent whatever the usage of its
   earlier conversations says. A standalone step's events never name the agent.

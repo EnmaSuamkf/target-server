@@ -3092,11 +3092,12 @@ function latestUsageTotals(extraWhere, params) {
  */
 export function workflowUsage(workflowId, ownerUserId = null) {
 	const own = ownerScope(ownerUserId);
+	const when = agentWhenTaken("t", "t.takenAt", ownerUserId);
 	const rows = open()
 		.prepare(
-			`SELECT t.session_id AS sessionId, t.data AS data, t.received_at AS receivedAt
+			`SELECT t.session_id AS sessionId, t.data AS data, t.received_at AS receivedAt, ${when.sql} AS agentWhenTaken
 			 FROM (
-			   SELECT session_id, data, received_at,
+			   SELECT session_id, data, received_at, workflow_id, ${takenAtSql()} AS takenAt,
 			          ROW_NUMBER() OVER (
 			            PARTITION BY COALESCE(session_id, '')
 			            ORDER BY received_at DESC, rowid DESC
@@ -3107,16 +3108,17 @@ export function workflowUsage(workflowId, ownerUserId = null) {
 			 WHERE t.rn = 1
 			 ORDER BY t.received_at DESC`,
 		)
-		.all(workflowId, ...own.params);
+		.all(...when.params, workflowId, ...own.params);
 	const rules = listPricingRules();
 	const fallbackAgent = latestWorkflowAgents([workflowId], ownerUserId).get(workflowId) ?? null;
 	const sessions = rows.map((r) => {
 		const data = parseJson(r.data);
 		const usage = normalizeUsageSnapshot(data);
-		const priced = priceSession(rules, { agent: snapshotAgent(data) ?? fallbackAgent, at: r.receivedAt, usage });
+		const agent = snapshotAgent(data) ?? r.agentWhenTaken ?? fallbackAgent;
+		const priced = priceSession(rules, { agent, at: r.receivedAt, usage });
 		// `costUsd` is the PRICED figure: it replaces the hub's raw value, which
 		// only survives through priceSession (source "hub").
-		const session = { sessionId: r.sessionId ?? null, receivedAt: r.receivedAt, ...usage, costUsd: priced.costUsd, costSource: priced.source };
+		const session = { sessionId: r.sessionId ?? null, receivedAt: r.receivedAt, agent, ...usage, costUsd: priced.costUsd, costSource: priced.source };
 		if (data.standalone !== true) return session;
 		return { ...session, standalone: true, stepId: typeof data.step_id === "string" ? data.step_id : null };
 	});
@@ -3140,9 +3142,42 @@ function parseJson(text) {
 	}
 }
 
-/** The agent a snapshot names itself, when the hub sends one. */
+/** The agent a snapshot names itself, when the hub sends one (a blank name is none). */
 function snapshotAgent(data) {
-	return typeof data?.agent === "string" && data.agent ? data.agent : null;
+	return typeof data?.agent === "string" && data.agent.trim() !== "" ? data.agent : null;
+}
+
+/**
+ * The clock of a row for the agent reads: the hub's own time (created_at), never later than the
+ * receipt, so an event dated in the future cannot outrank a change that came after it. `alias`
+ * qualifies the columns inside a join or a correlated subquery.
+ */
+function takenAtSql(alias = "") {
+	const p = alias ? `${alias}.` : "";
+	return `MIN(COALESCE(${p}created_at, ${p}received_at), ${p}received_at)`;
+}
+
+/**
+ * The agent a snapshot that names none (a hub from before) belongs to: the agent of the newest naming
+ * event of its workflow taken at or before the snapshot itself, so a change applied after the
+ * conversation does not reprice it (contract S3). Null when no naming event came first; the caller
+ * then uses the workflow's current agent. `row` is the alias of the snapshot row and `takenAt` the SQL
+ * of its clock. The owner's scope is bound in front of the caller's own parameters (`params`).
+ */
+function agentWhenTaken(row, takenAt, ownerUserId) {
+	const own = ownerScope(ownerUserId, "n");
+	const named = "json_extract(n.data, '$.agent')";
+	return {
+		sql: `CASE WHEN NOT (typeof(json_extract(${row}.data, '$.agent')) = 'text' AND trim(json_extract(${row}.data, '$.agent')) <> '') THEN (
+		        SELECT ${named} FROM events n
+		        WHERE n.workflow_id = ${row}.workflow_id AND n.kind IN ${AGENT_NAMING_KINDS}
+		          AND ${named} IS NOT NULL AND typeof(${named}) = 'text' AND trim(${named}) <> ''
+		          AND ${takenAtSql("n")} <= ${takenAt}${own.and}
+		        ORDER BY ${takenAtSql("n")} DESC, n.rowid DESC
+		        LIMIT 1
+		      ) END`,
+		params: own.params,
+	};
 }
 
 // --- The agent of a workflow (contract S1, S3, S4) ---------------------------------
@@ -3154,9 +3189,10 @@ function snapshotAgent(data) {
 // as a hub from before needs. The usage of an earlier conversation can arrive after a
 // change, so it decides the agent only for a workflow that has no naming event.
 //
-// "Newest" is the hub's own clock (created_at), with the receipt time for a hub
-// that sends none. A hub sends in batches and can deliver an old batch late (a
-// retry), so the order of arrival is not the order of the change.
+// "Newest" is the hub's own clock (created_at), never later than the receipt
+// (takenAtSql), and the receipt for a hub that sends none. A hub sends in batches
+// and can deliver an old batch late (a retry), so the order of arrival is not the
+// order of the change.
 
 /** The kinds that name a workflow's agent (contract A1). */
 const AGENT_NAMING_KINDS = "('workflow.created', 'workflow.updated', 'workflow.plan')";
@@ -3191,7 +3227,7 @@ const NEWEST_NAMING = {
 		value: (t) => `json_extract(${t}.data, '$.recovery_agent')`,
 	},
 };
-const NEWEST_FIRST = "COALESCE(created_at, received_at) DESC, rowid DESC";
+const NEWEST_FIRST = `${takenAtSql()} DESC, rowid DESC`;
 
 /** The SQL of one newest-naming read over `idCount` workflow ids, in `scope` (an owner's rows, or none). */
 function newestNamingSql(idCount, scope, spec) {
@@ -3229,6 +3265,8 @@ export function workflowAgentSql(ownerUserId = null) {
 		agent: newestNamingSql(1, scope, NEWEST_NAMING.agent),
 		other: otherAgentSql(scope),
 		recovery: newestNamingSql(1, scope, NEWEST_NAMING.recovery),
+		/** The agent a snapshot without one takes, over a probe row aliased t (workflow_id, data, takenAt). */
+		whenTaken: agentWhenTaken("t", "t.takenAt", ownerUserId).sql,
 		params: scope.params,
 	};
 }
@@ -3292,11 +3330,12 @@ const readAgentId = (value) => (typeof value === "string" && value.trim() !== ""
  * `extraWhere`/`params` scope it like the token totals do.
  */
 function pricedLatestSessions(extraWhere, params, ownerUserId = null) {
+	const when = agentWhenTaken("t", "t.takenAt", ownerUserId);
 	const rows = open()
 		.prepare(
-			`SELECT t.workflow_id AS workflowId, t.session_id AS sessionId, t.data AS data, t.received_at AS receivedAt
+			`SELECT t.workflow_id AS workflowId, t.session_id AS sessionId, t.data AS data, t.received_at AS receivedAt, ${when.sql} AS agentWhenTaken
 			 FROM (
-			   SELECT workflow_id, session_id, data, received_at,
+			   SELECT workflow_id, session_id, data, received_at, ${takenAtSql()} AS takenAt,
 			          ROW_NUMBER() OVER (
 			            PARTITION BY workflow_id, COALESCE(session_id, '')
 			            ORDER BY received_at DESC, rowid DESC
@@ -3306,13 +3345,13 @@ function pricedLatestSessions(extraWhere, params, ownerUserId = null) {
 			 ) t
 			 WHERE t.rn = 1`,
 		)
-		.all(...params);
+		.all(...when.params, ...params);
 	const rules = listPricingRules();
 	const agents = latestWorkflowAgents([...new Set(rows.map((r) => r.workflowId).filter(Boolean))], ownerUserId);
 	return rows.map((r) => {
 		const data = parseJson(r.data);
 		const usage = normalizeUsageSnapshot(data);
-		const agent = snapshotAgent(data) ?? agents.get(r.workflowId) ?? null;
+		const agent = snapshotAgent(data) ?? r.agentWhenTaken ?? agents.get(r.workflowId) ?? null;
 		return { workflowId: r.workflowId, sessionId: r.sessionId ?? null, receivedAt: r.receivedAt, standalone: data.standalone === true, agent, usage, priced: priceSession(rules, { agent, at: r.receivedAt, usage }) };
 	});
 }
@@ -3468,7 +3507,7 @@ export function importPricingRules(rules, mode = "merge") {
  *    rule as every other cost figure; unpriced sessions add nothing);
  *  - `stepCosts` = per-step deltas between consecutive snapshots of a session
  *    (see `stepCostDeltas`), because each step close emits a cumulative snapshot;
- *  - `agent`/`model` come from the workflow's latest announced agent and the
+ *  - `agent` is the agent its main conversation ran (contract S3) and `model` the
  *    model of its own conversation's most recent session that reported one;
  *  - `templateId` is `remote_workflows.template_id` joined on `local_id`.
  */
@@ -3484,14 +3523,15 @@ export function estimateHistory(ownerUserId = null) {
 		[...ids, ...own.params],
 		ownerUserId,
 	);
+	const when = agentWhenTaken("events", takenAtSql("events"), ownerUserId);
 	const all = open()
 		.prepare(
-			`SELECT workflow_id AS workflowId, COALESCE(session_id, '') AS sessionId, data, received_at AS receivedAt
+			`SELECT workflow_id AS workflowId, COALESCE(session_id, '') AS sessionId, data, received_at AS receivedAt, ${when.sql} AS agentWhenTaken
 			 FROM events
 			 WHERE kind = 'usage.snapshot' AND workflow_id IN (${marks})${own.and}
 			 ORDER BY received_at ASC, rowid ASC`,
 		)
-		.all(...ids, ...own.params);
+		.all(...when.params, ...ids, ...own.params);
 	const links = new Map(
 		open()
 			.prepare(`SELECT local_id AS localId, template_id AS templateId FROM remote_workflows WHERE local_id IN (${marks})`)
@@ -3506,7 +3546,7 @@ export function estimateHistory(ownerUserId = null) {
 	for (const r of all) {
 		const data = parseJson(r.data);
 		const usage = normalizeUsageSnapshot(data);
-		const agent = snapshotAgent(data) ?? agents.get(r.workflowId) ?? null;
+		const agent = snapshotAgent(data) ?? r.agentWhenTaken ?? agents.get(r.workflowId) ?? null;
 		if (data.standalone !== true && agent) {
 			if (!mainAgents.has(r.workflowId)) mainAgents.set(r.workflowId, new Set());
 			mainAgents.get(r.workflowId).add(agent);

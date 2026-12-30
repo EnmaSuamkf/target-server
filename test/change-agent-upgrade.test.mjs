@@ -37,7 +37,7 @@ process.env.TARGET_SKIP_UI_STALE_CHECK = "1";
 
 const { server } = await import("../server.mjs");
 const db = await import("../db.mjs");
-const { answersOf } = await import("./fixtures/change-agent/answers.mjs");
+const { answersOf, withoutSessionAgents } = await import("./fixtures/change-agent/answers.mjs");
 if (!server.listening) await once(server, "listening");
 const base = `http://127.0.0.1:${server.address().port}`;
 after(() => {
@@ -59,7 +59,7 @@ test("the database main wrote opens: its data is kept and the naming indexes are
 });
 
 test("the answers are main's: lists, details, estimates, stats and remote workflows", () => {
-	const { agentFilters: _now, ...answers } = answersOf(db);
+	const { agentFilters: _now, ...answers } = withoutSessionAgents(answersOf(db));
 	const { agentFilters: _then, ...mainAnswers } = GOLDEN.answers;
 	assert.deepEqual(answers, mainAnswers);
 });

@@ -126,11 +126,17 @@ a change of agent keeps the price of its own agent, and the conversation after
 the change is priced with the new one. A standalone step's session is priced the
 same way, with the agent that ran that step.
 
-A snapshot without `agent` (a hub from before it) is priced with the workflow's
-agent. That is the agent in the newest `workflow.created`, `workflow.updated` or
-`workflow.plan` that names one (ordered by the hub's `created_at`); the other
-events fill it in only when none of these does. A standalone step's events never
-name the workflow's agent. The change of agent itself is described in
+A snapshot without `agent` (a hub from before it) is priced with the agent that
+was in charge when it was taken: the agent of the newest `workflow.created`,
+`workflow.updated` or `workflow.plan` that names one and whose time is at or
+before the snapshot's own. A late batch therefore cannot reprice an old
+conversation after a change. When no such event came first, the workflow's
+current agent is used. The other events fill the agent in only when none of
+these does. A standalone step's events never name the workflow's agent.
+
+The time of an event is the hub's `created_at`, but never later than the moment
+the server received it, so an event dated in the future does not outrank a
+change that came after it. The change of agent itself is described in
 `docs/remote-sync.md` ("What the hub reports through `POST /ingest`").
 
 ### Which workflows the estimate uses
@@ -147,6 +153,10 @@ conversation (the sessions that are not standalone steps'):
 - a workflow with standalone steps on another agent counts with the agent of its
   conversation, and its total includes the cost of the standalone steps;
 - a workflow with no conversation yet counts with its current agent.
+
+A snapshot without `agent` counts with the agent that was in charge when it was
+taken (see "Which agent is used"), so the agents of its conversations are told
+apart the same way as the others.
 
 ### Known limitation: `model` is null until the hub reports it
 
